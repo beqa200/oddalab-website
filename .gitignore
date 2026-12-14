@@ -1,0 +1,12 @@
+# dependencies and build output
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+
+# Blender and Python working files
+__pycache__/
+*.pyc
+*.blend1
+blender/.bake/

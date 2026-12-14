@@ -1,0 +1,37 @@
+/* Structure only: swap colours and type for the site's own. */
+:root { --ink: #15181c; --paper: #f4f1ea; --accent: #e4572e; }
+body { margin: 0; font-family: system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+.site-header { position: fixed; inset: 0 0 auto 0; z-index: 5; padding: 16px 24px; }
+.after { min-height: 100vh; padding: 96px 24px; }
+
+.scroll3d { position: relative; }                                  /* height is set by the rig from the timeline length */
+.scroll3d__stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; }
+.scroll3d__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s; }
+.scroll3d.is-ready .scroll3d__canvas { opacity: 1; }
+
+.scroll3d__panel { position: absolute; inset: 0; display: flex; align-items: flex-end; pointer-events: none; }
+.scroll3d__copy {
+  /* keep copy clear of the bottom edge: on phones the browser bar covers part of a 100lvh stage */
+  margin: 0 clamp(20px, 6vw, 96px) max(12svh, 72px); max-width: 34rem; pointer-events: auto;
+  opacity: var(--near, 0); transform: translateY(calc((1 - var(--near, 0)) * 24px));
+  visibility: hidden;
+}
+.scroll3d__panel.is-active .scroll3d__copy { visibility: visible; }
+.scroll3d__copy h1, .scroll3d__copy h2 { margin: 0 0 .4em; font-size: clamp(2rem, 5vw, 4rem); line-height: 1.05; text-wrap: balance; }
+.scroll3d__copy p { margin: 0; font-size: 1.125rem; line-height: 1.5; }
+.scroll3d__cta { display: inline-block; margin-top: 20px; padding: 14px 22px; min-height: 44px; box-sizing: border-box; background: var(--ink); color: var(--paper); text-decoration: none; }
+
+/* Stills: the first one is the poster until the 3D has drawn its first frame */
+.scroll3d__still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; display: none; }
+.scroll3d__panel[data-stop]:first-of-type .scroll3d__still { display: block; }
+.scroll3d.is-ready .scroll3d__panel .scroll3d__still { display: none; }
+/* before the rig has run, show the first panel's copy so the headline is there at first paint */
+.scroll3d:not(.is-ready):not(.scroll3d--static) .scroll3d__panel:first-of-type .scroll3d__copy { visibility: visible; opacity: 1; transform: none; }
+
+/* Static layout: no WebGL (or you opted out of motion). Each stop becomes a normal full-height block with its still. */
+.scroll3d--static { height: auto !important; }
+.scroll3d--static .scroll3d__stage { position: static; height: auto; overflow: visible; }
+.scroll3d--static .scroll3d__canvas { display: none; }
+.scroll3d--static .scroll3d__panel { position: relative; min-height: 100vh; }
+.scroll3d--static .scroll3d__panel .scroll3d__still { display: block; }
+.scroll3d--static .scroll3d__copy { visibility: visible; opacity: 1; transform: none; }

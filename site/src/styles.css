@@ -1,0 +1,502 @@
+/* OddaLab site styles. Colour, type and motion come from the brand book (Brand identity 1.2: colour p.16, type p.17,
+   layout p.23, motion p.31); the brand book wins wherever it is specific.
+
+   The idea: every screen is a scene, as in the brand book itself. A render stands in the brand's light, and the
+   words sit on glass in front of it. The 3D tour is the first scene; the sections after it are built the same way,
+   each around one render. Aqua is the action, lavender is where you are, white is the copy. */
+:root {
+  /* colour: the brand palette, plus two signal tints */
+  --night: #060918;          /* the deep navy of the brand's backgrounds */
+  --navy: #0F172A;           /* text on aqua, and the inside of fields */
+  --white: #FFFFFF;          /* copy */
+  --mist: #E5EAF7;           /* running text */
+  --steel: #94A3B8;          /* captions and notes */
+  --aqua: #1FD4C6;           /* the action */
+  --lavender: #8B9CF7;       /* orientation: where you are */
+  --danger: #FFB4A8;         /* a field that needs attention */
+  --ok: #6EE7B7;             /* "available", as on the brand's own apartment card */
+  --field-edge: rgba(148, 163, 184, 0.6);   /* the edge of a field: 3 to 1 or better against what is around it */
+  /* glass: the surface the words sit on */
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-fill: rgba(13, 19, 44, 0.78);      /* where a browser cannot blur what is behind */
+  --glass-tint: rgba(13, 19, 44, 0.52);      /* where it can */
+  --glass-blur: blur(22px) saturate(1.3);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 30px 60px -30px rgba(0, 0, 0, 0.75);
+  /* type: Arial, bold for headlines, as the brand sets it */
+  --font: Arial, "Helvetica Neue", Helvetica, "Noto Sans Georgian", sans-serif;
+  --font-ka: "SS GEO HAKUNA", "Noto Sans Georgian", Arial, sans-serif;
+  --h1: clamp(2.75rem, 0.9rem + 6.3vw, 6.5rem);
+  --h2-tour: clamp(2.125rem, 1.1rem + 3.7vw, 4.5rem);
+  --h2: clamp(2.125rem, 1.1rem + 3.3vw, 4rem);
+  --h3: 1.25rem;
+  --lead: clamp(1.125rem, 1.02rem + 0.4vw, 1.25rem);
+  /* layout */
+  --gutter: 24px;
+  --edge: clamp(16px, 3.06vw, 44px);
+  --max: 1352px;
+  --side: max(var(--edge), calc((100vw - var(--max)) / 2));     /* from the screen edge to the common edge of the copy */
+  --bar-in: min(20px, calc(var(--edge) - 8px));                 /* the header's glass reaches this far past the common edge */
+  --header-h: 96px;
+  --scene: clamp(72px, 8.4vw, 128px);
+  /* motion */
+  --fade: 180ms;             /* controls */
+  --move: 320ms;             /* a change of view */
+  color-scheme: dark;
+}
+
+/* The brand's Georgian face is licensed: add its web font file to public/fonts and uncomment this block.
+@font-face { font-family: "SS GEO HAKUNA"; src: url(/fonts/ss-geo-hakuna.woff2) format("woff2"); font-display: swap; }
+*/
+@font-face {
+  font-family: "Noto Sans Georgian";
+  src: url(/fonts/noto-sans-georgian.woff2) format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--header-h); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--night); color: var(--white);
+  font-family: var(--font); font-size: 18px; line-height: 1.556;              /* 18/28 */
+  overflow-wrap: break-word; -webkit-font-smoothing: antialiased;
+}
+html[lang="ka"] body { font-family: var(--font-ka); }
+img, svg { max-width: 100%; display: block; }
+img { height: auto; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: 700; text-wrap: balance; }
+h1 { font-size: var(--h1); line-height: 0.98; letter-spacing: -0.04em; }
+h2 { font-size: var(--h2); line-height: 1.04; letter-spacing: -0.035em; }
+h3 { font-size: var(--h3); line-height: 1.3; letter-spacing: -0.01em; }
+p { text-wrap: pretty; }
+/* Georgian words are longer and the script has no capitals: a little smaller, no tightening */
+html[lang="ka"] :is(h1, h2, h3) { letter-spacing: 0; }
+html[lang="ka"] h1 { font-size: calc(var(--h1) * 0.7); line-height: 1.16; }
+html[lang="ka"] h2 { font-size: calc(var(--h2) * 0.76); line-height: 1.22; }
+html[lang="ka"] h3 { font-size: 1.1875rem; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+
+.wrap { width: 100%; max-width: calc(var(--max) + 2 * var(--edge)); margin-inline: auto; padding-inline: var(--edge); }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lead { margin-top: 24px; max-width: 32rem; color: var(--mist); font-size: var(--lead); line-height: 1.5; }
+
+.skip-link { position: fixed; left: 16px; top: -80px; z-index: 40; padding: 12px 20px; background: var(--aqua); color: var(--navy); font-weight: 700; border-radius: 999px; text-decoration: none; transition: top var(--fade); }
+.skip-link:focus { top: 12px; }
+
+/* ---------------------------------------------------------------- glass */
+.glass { border: 1px solid var(--glass-edge); background: var(--glass-fill); box-shadow: var(--glass-shadow); }
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  .glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--glass-tint); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+}
+
+/* ---------------------------------------------------------------- actions: aqua, navy text, the brand's arrow */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 54px; padding: 12px 24px 12px 28px; border-radius: 999px; border: 0;
+  font: inherit; font-weight: 700; font-size: 1rem; line-height: 1.25; text-decoration: none; cursor: pointer;
+  transition: background-color var(--fade), box-shadow var(--fade), transform var(--fade);
+}
+.btn--primary { background: var(--aqua); color: var(--navy); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 14px 40px -10px rgba(31, 212, 198, 0.55); }   /* navy on aqua: 9.6 to 1 */
+.btn--primary:hover { background: #5CE4DA; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 16px 48px -8px rgba(31, 212, 198, 0.75); }
+.btn .icon { transition: transform var(--fade); }
+.btn:hover .icon { transform: translateX(4px); }
+.btn:active { transform: translateY(1px); }
+.btn--small { min-height: 46px; padding: 8px 18px 8px 22px; gap: 10px; font-size: 0.9375rem; }
+.btn--small .icon { width: 18px; height: 18px; }
+.btn:focus-visible { outline-color: var(--white); border-radius: 999px; }
+.link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 1rem; text-decoration: underline; text-decoration-color: var(--aqua); text-decoration-thickness: 2px; text-underline-offset: 7px; }
+.link:hover { text-decoration-color: var(--white); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 10px; }
+.hint { color: var(--steel); font-size: 0.875rem; }
+
+/* ---------------------------------------------------------------- header
+   Over the tour its parts float on their own glass. Once the page moves they come together on one bar. */
+.site-header { position: fixed; inset: 0 0 auto 0; z-index: 30; padding-top: 12px; color: var(--white); pointer-events: none; }
+.site-header::after { content: ""; position: absolute; inset: 0 0 -36px 0; z-index: -2; pointer-events: none; background: linear-gradient(180deg, rgba(6, 9, 24, 0.66), rgba(6, 9, 24, 0)); transition: opacity var(--move); }
+.site-header.is-solid::after { opacity: 0; }
+.site-header__inner {
+  pointer-events: auto; position: relative; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; column-gap: var(--gutter);
+  width: min(100% - 2 * (var(--edge) - var(--bar-in)), var(--max) + 2 * var(--bar-in)); height: 68px; margin-inline: auto; padding-inline: var(--bar-in);
+}
+/* the bar's glass is its own layer, so the blur never becomes the containing block of the phone menu */
+.site-header__inner::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 24px; border: 1px solid var(--glass-edge); background: var(--glass-fill); box-shadow: var(--glass-shadow);
+  opacity: 0; transition: opacity var(--move); pointer-events: none;
+}
+.site-header.is-solid .site-header__inner::before, .no-js .site-header__inner::before { opacity: 1; }
+.no-js .site-header::after { opacity: 0; }
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  /* dense enough that the page under it stays quiet even where a browser claims the blur and does not draw it */
+  .site-header__inner::before { background: rgba(9, 13, 34, 0.76); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+}
+.logo { justify-self: start; flex: none; }
+.logo img { height: 48px; width: auto; }                                       /* above the brand's smallest tested size */
+
+.site-nav { justify-self: center; }
+.site-nav__list { display: flex; gap: 2px; padding: 5px; border-radius: 999px; border: 1px solid var(--glass-edge); background: rgba(9, 13, 34, 0.5); transition: background-color var(--move), border-color var(--move); }
+.site-header.is-solid .site-nav__list, .no-js .site-nav__list { background: transparent; border-color: transparent; }
+.site-nav__list a { display: block; padding: 11px 18px; border-radius: 999px; border: 1px solid transparent; color: var(--mist); font-size: 0.9375rem; line-height: 1.3334; text-decoration: none; white-space: nowrap; transition: color var(--fade), background-color var(--fade), border-color var(--fade); }
+.site-nav__list a:hover { color: var(--white); background: rgba(255, 255, 255, 0.08); }
+/* you are here */
+.site-nav__list a[aria-current] { color: var(--white); background: rgba(139, 156, 247, 0.2); border-color: rgba(139, 156, 247, 0.55); }
+.site-nav__list a:focus-visible { outline-offset: 2px; border-radius: 999px; }
+.site-nav__cta { display: none; }
+
+.site-header__actions { justify-self: end; display: flex; align-items: center; gap: 10px; }
+/* the language switch: two nested contours, like the logo. The inner one slides to the language in use. */
+.lang {
+  position: relative; isolation: isolate; display: inline-grid; grid-template-columns: 1fr 1fr; flex: none; height: 46px; padding: 4px;
+  border: 1px solid var(--glass-edge); border-radius: 999px; background: rgba(9, 13, 34, 0.5);
+}
+.lang::before {
+  content: ""; position: absolute; z-index: -1; inset: 4px auto 4px 4px; width: calc(50% - 4px); border: 1px solid transparent; border-radius: 999px;
+  background: linear-gradient(rgba(9, 13, 34, 0.9), rgba(9, 13, 34, 0.9)) padding-box, linear-gradient(115deg, var(--aqua), var(--lavender)) border-box;
+  transition: transform var(--fade) cubic-bezier(0.3, 0, 0.2, 1);
+}
+.lang[data-active="ka"]::before { transform: translateX(100%); }
+.lang button {
+  position: relative; min-width: 50px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: var(--steel); cursor: pointer;
+  font: 700 0.875rem / 1 var(--font); transition: color var(--fade);
+}
+.lang button::after { content: ""; position: absolute; inset: -5px 0; }                     /* a full 44 px to press */
+.lang button[lang="ka"] { font-family: var(--font-ka); font-weight: 600; }
+.lang button:hover { color: var(--white); }
+.lang button[aria-pressed="true"] { color: var(--white); cursor: default; }
+.lang button:focus-visible { outline-offset: 1px; border-radius: 999px; }
+.no-js .lang { display: none; }
+
+.menu-btn {
+  display: none; position: relative; flex: none; width: 46px; height: 46px; padding: 0; border: 1px solid var(--glass-edge); border-radius: 50%;
+  background: rgba(9, 13, 34, 0.5); color: inherit; cursor: pointer;
+}
+.menu-btn i { position: absolute; left: 14px; right: 14px; top: calc(50% - 0.75px); height: 1.5px; border-radius: 1px; background: currentColor; transition: transform var(--fade); }
+.menu-btn i:first-child { transform: translateY(-3.5px); }
+.menu-btn i:last-child { transform: translateY(3.5px); }
+.menu-btn[aria-expanded="true"] i:first-child { transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] i:last-child { transform: rotate(-45deg); }
+.menu-btn:focus-visible { border-radius: 50%; }
+
+/* ---------------------------------------------------------------- the scroll tour (structure from the scroll-3d-building skill) */
+.scroll3d { position: relative; color: var(--white); }             /* height is set by the rig from the timeline length */
+.scroll3d__stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: var(--night) url(/brand/bg-wave-a.jpg) center / cover no-repeat; }
+.scroll3d__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
+.scroll3d.is-ready .scroll3d__canvas { opacity: 1; }
+/* keeps the copy readable over the model: a wash from the reading edge and from the foot, deeper inside the bright apartment */
+.scroll3d__scrim { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(0deg, rgba(6, 9, 24, 0.9) 0%, rgba(6, 9, 24, 0) 40%),
+    linear-gradient(90deg, rgba(6, 9, 24, 0.88) 0%, rgba(6, 9, 24, 0.56) 30%, rgba(6, 9, 24, 0) 60%); }
+.scroll3d__scrim::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity var(--move);
+  background: linear-gradient(90deg, rgba(6, 9, 24, 0.92) 0%, rgba(6, 9, 24, 0.82) 30%, rgba(6, 9, 24, 0) 62%); }
+.scroll3d:is([data-stop="plan"], [data-stop="inside"]) .scroll3d__scrim::after { opacity: 1; }
+
+.scroll3d__panel { position: absolute; inset: 0; display: flex; align-items: flex-end; pointer-events: none; }
+.scroll3d__copy {
+  --show: min(1, calc(var(--near, 0) * 2.6));                      /* fully visible around the stop, fading half-way to its neighbours */
+  display: grid; gap: 26px; justify-items: start;
+  width: min(48rem, 100% - 2 * var(--edge)); margin-left: var(--side); margin-bottom: 148px;
+  pointer-events: auto; opacity: var(--show); transform: translateY(calc((1 - var(--show)) * 20px)); visibility: hidden;
+}
+.scroll3d__panel.is-active .scroll3d__copy { visibility: visible; }
+.scroll3d__copy h1 span { display: block; }
+.scroll3d__copy h2 { font-size: var(--h2-tour); line-height: 1.02; letter-spacing: -0.035em; max-width: 12em; }
+html[lang="ka"] .scroll3d__copy h2 { font-size: calc(var(--h2-tour) * 0.72); line-height: 1.2; letter-spacing: 0; }
+.scroll3d__copy > p { max-width: 32rem; color: var(--mist); font-size: var(--lead); line-height: 1.5; }
+
+/* stills: the first one is the poster until the 3D has drawn its first frame */
+.scroll3d__still { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; z-index: -1; display: none; }
+.scroll3d__panel:first-of-type .scroll3d__still { display: block; }
+.scroll3d.is-ready .scroll3d__panel .scroll3d__still { display: none; }
+/* before the rig has run, show the first panel's copy so the headline is there at first paint */
+.scroll3d:not(.is-ready):not(.scroll3d--static) .scroll3d__panel:first-of-type .scroll3d__copy { visibility: visible; opacity: 1; transform: none; }
+.scroll3d:not(.is-ready) .scroll3d__panel:first-of-type { z-index: 0; }
+
+/* The tour as a line on a glass bar. --t places each stop where it is on the timeline; --p (set by the rig) fills the line. */
+.tour-rail { position: absolute; left: var(--side); right: var(--side); bottom: 28px; height: 72px; border-radius: 22px; border: 1px solid var(--glass-edge); background: var(--glass-fill); box-shadow: var(--glass-shadow); }
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  .tour-rail { background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--glass-tint); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+}
+.tour-rail ol { position: absolute; inset: 0 112px 0 30px; }
+.tour-rail ol::before, .tour-rail ol::after { content: ""; position: absolute; left: 0; right: 0; top: 22px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+.tour-rail ol::after { background: var(--lavender); box-shadow: 0 0 12px rgba(139, 156, 247, 0.8); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.tour-rail li { position: absolute; z-index: 1; left: calc(var(--t, 0) * 100%); top: 0; bottom: 0; }
+.tour-rail li:nth-child(2) { --t: 0.25; } .tour-rail li:nth-child(3) { --t: 0.5; } .tour-rail li:nth-child(4) { --t: 0.75; } .tour-rail li:nth-child(5) { --t: 1; }
+.tour-rail button {
+  position: relative; display: block; height: 100%; margin-left: -4px; padding: 30px 18px 0 4px; background: none; border: 0; cursor: pointer;
+  color: var(--steel); font: inherit; font-size: 0.9375rem; line-height: 1.2; white-space: nowrap; text-align: left; transition: color var(--fade);
+}
+.tour-rail button::before { content: ""; position: absolute; left: 0; top: 19px; width: 8px; height: 8px; border-radius: 50%; background: #6B7494; transition: background-color var(--fade), box-shadow var(--fade), transform var(--fade); }
+.tour-rail button:hover { color: var(--white); }
+.tour-rail button[aria-current] { color: var(--white); font-weight: 700; }
+.tour-rail button[aria-current]::before { background: var(--lavender); box-shadow: 0 0 0 4px rgba(139, 156, 247, 0.28), 0 0 16px rgba(139, 156, 247, 0.9); transform: scale(1.25); }
+.tour-rail button:focus-visible { outline-offset: -6px; border-radius: 12px; }
+.tour-note { position: absolute; right: var(--side); bottom: 116px; max-width: 16rem; color: var(--mist); font-size: 0.8125rem; line-height: 1.4; text-align: right; text-shadow: 0 0 10px rgba(6, 9, 24, 0.9), 0 0 2px rgba(6, 9, 24, 0.9); }
+
+/* static layout: no WebGL, no script, or data saving. Each stop becomes a normal full-height block with its still. */
+:is(.scroll3d--static, .no-js .scroll3d) { height: auto !important; }
+:is(.scroll3d--static, .no-js .scroll3d) .scroll3d__stage { position: static; height: auto; overflow: visible; background: var(--night); }
+:is(.scroll3d--static, .no-js .scroll3d) :is(.scroll3d__canvas, .scroll3d__scrim, .tour-rail) { display: none; }
+:is(.scroll3d--static, .no-js .scroll3d) .scroll3d__panel { position: relative; min-height: 100vh; min-height: 100svh; isolation: isolate; pointer-events: auto; }
+:is(.scroll3d--static, .no-js .scroll3d) .scroll3d__panel .scroll3d__still { display: block; z-index: -2; }
+:is(.scroll3d--static, .no-js .scroll3d) .scroll3d__panel::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(6, 9, 24, 0.8) 0%, rgba(6, 9, 24, 0) 34%), linear-gradient(90deg, rgba(6, 9, 24, 0.9) 0%, rgba(6, 9, 24, 0.74) 30%, rgba(6, 9, 24, 0) 62%); }
+:is(.scroll3d--static, .no-js .scroll3d) .scroll3d__copy { visibility: visible; opacity: 1; transform: none; margin-bottom: clamp(64px, 10vh, 112px); }
+:is(.scroll3d--static, .no-js .scroll3d) .tour-note { position: static; max-width: none; padding: 16px var(--side) 24px; margin: 0; text-align: left; color: var(--steel); text-shadow: none; }
+
+/* ---------------------------------------------------------------- scenes
+   --v (set by the script, 1 below the screen to -1 above it) lets a render drift a little against its light. */
+.scenes { position: relative; background: var(--night); }
+.scene { position: relative; isolation: isolate; padding-block: var(--scene); overflow: hidden; overflow: clip; }
+.scene__light {
+  position: absolute; z-index: -1; pointer-events: none; background: center / cover no-repeat;
+  -webkit-mask-image: radial-gradient(closest-side, #000 42%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(closest-side, #000 42%, rgba(0, 0, 0, 0) 100%);
+  transform: translate3d(0, calc(var(--v, 0) * -44px), 0);
+}
+.scene h2 { max-width: 11.5em; }
+.scene__head { max-width: 50rem; }
+.scene :is(.viewer__model, .about__model img, .demo__model img) { transform: translate3d(0, calc(var(--v, 0) * 30px), 0); }
+
+/* what arrives on screen settles into place, once */
+.reveals [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity var(--move) ease-out, transform var(--move) cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reveals [data-reveal].is-in { opacity: 1; transform: none; }
+.reveals .roles [data-reveal]:nth-child(2) { transition-delay: 80ms; }
+.reveals .roles [data-reveal]:nth-child(3) { transition-delay: 160ms; }
+
+/* product: the apartment in the ring of light, the card a buyer sees, then the four parts */
+.scene--product .scene__light { right: -18%; top: -160px; width: 1500px; height: 1200px; max-width: 130%; background-image: url(/brand/bg-ring.jpg); }
+.product { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; }
+.product__text { grid-column: 1 / span 6; position: relative; z-index: 1; }
+.viewer { grid-column: 7 / span 6; position: relative; margin: 0 -6% 0 -14%; }
+.viewer__model { width: 100%; filter: drop-shadow(0 50px 50px rgba(0, 0, 0, 0.55)); }
+.viewer figcaption { margin-top: 18px; padding-right: 5%; color: var(--steel); font-size: 0.875rem; line-height: 1.45; text-align: right; }
+.unit { position: absolute; right: 5%; bottom: 8%; width: min(300px, 46%); padding: 22px; border-radius: 22px; }
+.unit.glass { background: linear-gradient(180deg, rgba(15, 23, 42, 0.86), rgba(15, 23, 42, 0.74)); }       /* it lies over a bright model: denser than the rest */
+.unit__name { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.unit__tag { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--ok); color: var(--navy); font-size: 0.75rem; line-height: 1.3; }
+.unit__meta { margin-top: 6px; color: var(--steel); font-size: 0.8125rem; line-height: 1.4; }
+.unit__price { margin-top: 20px; color: var(--steel); font-size: 0.8125rem; line-height: 1.4; }
+.unit__price b { display: block; margin-top: 2px; color: var(--white); font-size: 2.125rem; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.unit__btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; margin-top: 18px; padding: 8px 16px; border-radius: 999px; background: var(--aqua); color: var(--navy); font-size: 0.9375rem; font-weight: 700; line-height: 1.25; text-align: center; }
+.unit__btn .icon { width: 18px; height: 18px; }
+.features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: clamp(56px, 7vw, 104px); border-radius: 26px; }
+.features li { padding: 28px 30px 32px; border-left: 1px solid rgba(255, 255, 255, 0.1); }
+.features li:first-child { border-left: 0; }
+.features p, .steps p, .role > p, .values dd { margin-top: 10px; color: var(--mist); font-size: 1rem; line-height: 1.55; }
+
+/* how it works: four steps in order, and the plan on glass whose route draws as they are read.
+   The brand's tile of light stands behind that glass and stays with it. */
+.how { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+.how__text { grid-column: 1 / span 6; }
+.steps { display: grid; gap: 34px; margin-top: clamp(48px, 5.4vw, 76px); counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); }
+.steps li::before { content: counter(step, decimal-leading-zero); grid-row: 1 / span 2; padding-top: 0.24em; color: var(--steel); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.steps p { max-width: 30rem; }
+.plan-stage { grid-column: 8 / span 5; position: sticky; top: calc(var(--header-h) + 16px); isolation: isolate; }
+.plan-stage__light {
+  position: absolute; z-index: -1; left: 50%; top: 50%; width: 190%; aspect-ratio: 1040 / 704; pointer-events: none; opacity: 0.9;
+  background: url(/brand/bg-tile.jpg) center / cover no-repeat;
+  -webkit-mask-image: radial-gradient(36% 54% at 75% 50%, #000 70%, rgba(0, 0, 0, 0) 100%); mask-image: radial-gradient(36% 54% at 75% 50%, #000 70%, rgba(0, 0, 0, 0) 100%);
+  transform: translate(-75%, -50%) translate3d(0, calc(var(--v, 0) * -30px), 0);          /* the tile's middle is at 75% of the picture */
+}
+.plan { padding: clamp(24px, 3vw, 44px); border-radius: 30px; }
+.plan__drawing { display: block; width: 100%; max-width: 400px; height: auto; margin-inline: auto; overflow: visible; fill: none; stroke-linecap: square; }
+.plan__walls { stroke: rgba(255, 255, 255, 0.92); stroke-width: 4; }
+.plan__fine { stroke: rgba(255, 255, 255, 0.42); stroke-width: 1.25; }
+.plan__hatch { stroke: var(--lavender); stroke-width: 1.25; opacity: 0.8; }
+.plan__route { stroke: var(--aqua); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--route, 1)); filter: drop-shadow(0 0 6px rgba(31, 212, 198, 0.7)); }
+.plan__node { fill: var(--aqua); stroke: none; }
+.plan__node--a { fill: var(--night); stroke: var(--aqua); stroke-width: 3; }
+.plan__node--b { opacity: clamp(0, calc((var(--route, 1) - 0.36) * 30), 1); }
+.plan__node--c { opacity: clamp(0, calc((var(--route, 1) - 0.97) * 40), 1); }
+.plan__names { fill: var(--steel); stroke: none; font-size: 15px; }
+.plan figcaption { margin-top: 22px; color: var(--steel); font-size: 0.875rem; line-height: 1.45; text-align: center; }
+
+/* for your team: three people, each with the frame of the tour they are looking at and the action they are given */
+.scene--team .scene__light { left: -14%; top: 56px; width: 74%; height: 86%; background-image: radial-gradient(closest-side, rgba(43, 70, 255, 0.34), rgba(124, 77, 255, 0.12) 55%, rgba(43, 70, 255, 0)); -webkit-mask-image: none; mask-image: none; }
+.roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); margin-top: clamp(48px, 5.4vw, 76px); }
+.role { position: relative; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 28px; border-radius: 26px; }
+.role::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity var(--move); background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(139, 156, 247, 0.2), rgba(139, 156, 247, 0) 70%); }   /* the light follows the pointer */
+.role:hover::after { opacity: 1; }
+.role__view { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; -webkit-mask-image: linear-gradient(180deg, #000 52%, rgba(0, 0, 0, 0) 100%); mask-image: linear-gradient(180deg, #000 52%, rgba(0, 0, 0, 0) 100%); }
+.role:nth-child(2) .role__view { object-position: 82% 50%; }
+.role:nth-child(3) .role__view { object-position: 72% 50%; }
+.role h3 { margin: 2px 28px 0; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
+html[lang="ka"] .role h3 { font-size: 1.3125rem; }
+.role > p { margin-inline: 28px; }
+.role > .next { display: grid; gap: 4px; margin-top: auto; padding-top: 26px; }
+.next span { color: var(--steel); font-size: 0.875rem; line-height: 1.4; }
+.next strong { display: flex; align-items: baseline; gap: 12px; color: var(--white); font-size: 1.0625rem; }
+.next strong::before { content: ""; flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--aqua); box-shadow: 0 0 12px rgba(31, 212, 198, 0.8); }
+
+/* about: the brand's own building, half built and half still a drawing */
+.scene--about .scene__light { right: -20%; top: 5%; width: 1500px; height: 90%; max-width: 135%; background-image: url(/brand/bg-wave-b.jpg); }
+.about { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); row-gap: 48px; align-items: center; }
+.about__text { grid-column: 1 / span 5; }
+.about__model { grid-column: 6 / span 7; margin-right: -4%; }
+.about__model img { width: 100%; filter: drop-shadow(0 50px 60px rgba(0, 0, 0, 0.6)); }
+.values { display: grid; gap: 26px; margin-top: clamp(40px, 4.6vw, 64px); }
+.values dt { font-size: var(--h3); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+html[lang="ka"] .values dt { font-size: 1.1875rem; letter-spacing: 0; }
+.values dd { margin-top: 6px; max-width: 30rem; }
+
+/* the request: the form on glass, the tower standing in the brand's arc of light */
+.scene--demo .scene__light { right: -16%; bottom: -34%; width: 1400px; height: 1000px; max-width: 130%; background-image: url(/brand/bg-arch.jpg); }
+.demo { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; }
+.demo__panel { grid-column: 1 / span 7; padding: clamp(24px, 3.4vw, 52px); border-radius: 30px; }
+.demo__panel h2 { font-size: calc(var(--h2) * 0.82); }
+html[lang="ka"] .demo__panel h2 { font-size: calc(var(--h2) * 0.66); }
+.demo__model { grid-column: 9 / span 4; }
+.demo__model img { width: 100%; max-height: 680px; object-fit: contain; filter: drop-shadow(0 40px 50px rgba(0, 0, 0, 0.6)); }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 22px var(--gutter); margin-top: clamp(32px, 3.6vw, 48px); }
+.field { min-width: 0; }
+.field--wide, .form__foot, .form__status { grid-column: 1 / -1; }
+/* two fields side by side share their three lines (label, field, message), so a label that wraps never pushes one field below its neighbour */
+@supports (grid-template-rows: subgrid) {
+  .form { row-gap: 0; }
+  .field { display: grid; grid-template-rows: subgrid; grid-row: span 3; margin-bottom: 22px; }
+  .field label { align-self: end; }
+  .form__status { margin-top: 22px; }
+}
+label { display: block; margin-bottom: 8px; color: var(--mist); font-size: 0.9375rem; line-height: 1.4; }
+input, textarea {
+  display: block; width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid var(--field-edge); border-radius: 14px;
+  background: rgba(6, 9, 24, 0.62); color: var(--white); font: inherit; line-height: 1.5; transition: border-color var(--fade), box-shadow var(--fade);
+}
+textarea { resize: vertical; min-height: 108px; }
+input:hover, textarea:hover { border-color: var(--mist); }
+input:focus-visible, textarea:focus-visible { outline: 2px solid var(--aqua); outline-offset: 1px; border-color: var(--aqua); border-radius: 14px; box-shadow: 0 0 0 6px rgba(31, 212, 198, 0.16); }
+input[aria-invalid="true"] { border-color: var(--danger); }
+input:-webkit-autofill { -webkit-text-fill-color: var(--white); box-shadow: 0 0 0 100px var(--navy) inset; caret-color: var(--white); }
+.field__error { margin-top: 8px; color: var(--danger); font-size: 0.9375rem; line-height: 1.4; }
+.form__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 6px; }
+.form__note { flex: 1 1 14rem; color: var(--steel); font-size: 0.9375rem; line-height: 1.45; }
+.form__status { padding: 18px 20px; border: 1px solid var(--aqua); border-radius: 16px; background: rgba(6, 9, 24, 0.62); }
+.form__status[data-kind="warn"] { border-color: var(--danger); }
+.form__status h3 { font-size: 1.125rem; }
+.form__status p { margin-top: 4px; color: var(--mist); font-size: 1rem; }
+.form__status a { color: var(--aqua); }
+.contact { display: grid; gap: 12px; margin-top: 24px; }
+.contact li { display: flex; gap: 12px; align-items: center; color: var(--mist); }
+.contact a { color: var(--white); text-decoration-color: var(--aqua); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.contact .icon { color: var(--aqua); }
+
+/* ---------------------------------------------------------------- footer */
+.site-footer { padding-block: 44px 48px; background: var(--night); border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.site-footer__inner { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 28px clamp(32px, 6vw, 96px); }
+.site-footer__brand img { height: 48px; width: auto; }
+.site-footer__brand p { margin-top: 14px; max-width: 12em; font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+html[lang="ka"] .site-footer__brand p { font-size: 1.125rem; letter-spacing: 0; }
+.site-footer__links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px clamp(20px, 2.6vw, 40px); }
+.site-footer__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mist); font-size: 0.9375rem; text-decoration: none; }
+.site-footer__links a:hover { color: var(--white); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+.site-footer__legal { grid-column: 1 / -1; color: var(--steel); font-size: 0.875rem; line-height: 1.5; }
+
+/* ---------------------------------------------------------------- narrower screens */
+/* the header: below this width the four names (longest in Georgian) no longer fit beside the logo and the actions */
+@media (max-width: 1320px) {
+  .site-header__inner { grid-template-columns: auto 1fr; }
+  .site-nav {
+    position: fixed; inset: 0; z-index: -1; justify-self: stretch; display: flex; flex-direction: column; overflow-y: auto;      /* stretch: a centred box would shrink to its words */
+    padding: 112px var(--edge) max(28px, env(safe-area-inset-bottom)); background: var(--night);
+    visibility: hidden; opacity: 0; transition: opacity var(--move), visibility 0s linear var(--move);
+  }
+  .site-nav.is-open { visibility: visible; opacity: 1; transition-delay: 0s; }
+  .site-nav__list, .site-header.is-solid .site-nav__list { flex-direction: column; gap: 6px; margin-bottom: 40px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .site-nav__list a { padding: 14px 22px; color: var(--white); font-size: calc(var(--h2) * 0.82); font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; white-space: normal; border-radius: 22px; }
+  html[lang="ka"] .site-nav__list a { font-size: calc(var(--h2) * 0.68); letter-spacing: 0; }
+  .site-header.menu-open .site-header__inner::before, .site-header.menu-open::after { opacity: 0; }
+  .menu-btn { display: block; }
+}
+@media (max-width: 1320px) {
+  html[lang="ka"] .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[lang="ka"] .features li:nth-child(3) { border-left: 0; }
+  html[lang="ka"] .features li:nth-child(n + 3) { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+}
+@media (max-width: 1200px) and (min-width: 1081px) {
+  .unit { right: 2%; bottom: 46px; width: min(264px, 47%); padding: 18px; border-radius: 20px; }
+  .unit__name { font-size: 1.0625rem; }
+  .unit__price { margin-top: 14px; }
+  .unit__price b { font-size: 1.75rem; }
+  .unit__btn { min-height: 44px; margin-top: 14px; }
+}
+@media (max-width: 1080px) {
+  .product, .how, .about, .demo { display: block; }
+  .viewer { margin: 44px -4% 0 0; }
+  .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .features li:nth-child(3) { border-left: 0; }
+  .features li:nth-child(n + 3) { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .plan-stage { position: relative; top: auto; max-width: 520px; margin-top: 56px; }
+  .roles { grid-template-columns: 1fr; }
+  .role { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 4px; padding-bottom: 0; }
+  .role__view { grid-row: 1 / span 3; height: 100%; aspect-ratio: auto; min-height: 220px; -webkit-mask-image: linear-gradient(90deg, #000 52%, rgba(0, 0, 0, 0) 100%); mask-image: linear-gradient(90deg, #000 52%, rgba(0, 0, 0, 0) 100%); }
+  .role h3 { margin-top: 28px; }
+  .role > .next { margin: 0 28px; padding-block: 22px 28px; align-self: end; }
+  .about__model { max-width: 640px; margin: 48px -4% 0 auto; }
+  .demo__model { display: none; }
+  .scene--demo .scene__light { bottom: -20%; }
+}
+@media (max-width: 720px) {
+  :root { --header-h: 88px; }
+  .site-header { padding-top: 8px; }
+  .site-header__inner { height: 60px; }
+  .site-header__inner::before { border-radius: 20px; }
+  .logo img { height: 40px; }
+  .site-header__cta { display: none; }                                  /* the request is at the foot of the menu, and of the page */
+  .site-nav__cta { display: inline-flex; margin-top: auto; }
+  .lang, .menu-btn { height: 44px; }
+  .menu-btn { width: 44px; }
+  .lang button { min-width: 46px; padding: 0 11px; }
+  .site-nav { padding-top: 96px; }
+  .scene__light { opacity: 0.8; }
+  .scene--product .scene__light { right: -60%; top: 160px; width: 190%; height: 760px; max-width: none; }
+  .scene--about .scene__light { right: -60%; top: auto; bottom: 56px; width: 200%; height: 640px; max-width: none; }
+  .scene--demo .scene__light { right: -70%; bottom: -12%; width: 210%; height: 640px; max-width: none; }
+  .viewer { margin-right: -2%; }
+  .unit { position: relative; right: auto; bottom: auto; width: auto; margin-top: -18px; }
+  .viewer figcaption { padding-right: 0; text-align: left; }
+  .features, html[lang="ka"] .features, .form { grid-template-columns: 1fr; }
+  .features li, .features li:nth-child(3) { border-left: 0; padding: 22px 22px 24px; }
+  .features li + li { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .steps li { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .plan { padding: 22px; border-radius: 24px; }
+  .role { display: flex; padding-bottom: 26px; }
+  .role__view { height: auto; aspect-ratio: 16 / 10; min-height: 0; -webkit-mask-image: linear-gradient(180deg, #000 52%, rgba(0, 0, 0, 0) 100%); mask-image: linear-gradient(180deg, #000 52%, rgba(0, 0, 0, 0) 100%); }
+  .role h3 { margin: 2px 22px 0; }
+  .role > p { margin-inline: 22px; }
+  .role > .next { align-self: stretch; margin: auto 22px 0; padding-block: 22px 0; }
+  .demo__panel { border-radius: 24px; }
+  .site-footer__inner { grid-template-columns: 1fr; }
+  .site-footer__links { justify-content: flex-start; }
+}
+/* tall screens (phones held upright): the model takes the upper part, the copy sits at the bottom, the line lies flat under it */
+@media (max-aspect-ratio: 4/5) {
+  .scroll3d__stage { background-image: url(/brand/bg-wave-b.jpg); }
+  .scroll3d__scrim, .scroll3d__scrim::after { background: linear-gradient(0deg, rgba(6, 9, 24, 0.97) 0%, rgba(6, 9, 24, 0.9) 34%, rgba(6, 9, 24, 0.55) 50%, rgba(6, 9, 24, 0) 66%); }
+  .scroll3d__copy { width: auto; margin: 0 var(--edge) 104px; gap: 16px; }
+  .hint { display: none; }
+  .tour-rail { left: calc(var(--edge) + 22px); right: calc(var(--edge) + 22px); top: auto; bottom: 46px; height: 1px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tour-rail ol { inset: 0; }
+  .tour-rail ol::before, .tour-rail ol::after { top: 0; height: 1px; }
+  .tour-rail ol::before { background: rgba(255, 255, 255, 0.28); }
+  .tour-rail ol::after { top: -0.5px; height: 2px; }
+  .tour-rail li { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+  .tour-rail button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; }
+  .tour-rail button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tour-rail button::before { position: static; width: 1px; height: 9px; border-radius: 0; background: rgba(255, 255, 255, 0.78); }
+  .tour-rail button[aria-current]::before { width: 2px; height: 19px; background: var(--lavender); box-shadow: 0 0 12px rgba(139, 156, 247, 0.9); transform: none; }
+  .tour-note { left: var(--edge); right: var(--edge); bottom: 12px; max-width: none; color: var(--steel); font-size: 0.75rem; text-align: left; text-shadow: none; }
+  :is(.scroll3d--static, .no-js .scroll3d) .scroll3d__panel::before { background: linear-gradient(0deg, rgba(6, 9, 24, 0.97) 0%, rgba(6, 9, 24, 0.9) 34%, rgba(6, 9, 24, 0) 66%); }
+  :is(.scroll3d--static, .no-js .scroll3d) .scroll3d__copy { margin-bottom: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; transition-delay: 0s !important; animation-duration: 0.01ms !important; }
+  .scroll3d__copy { transform: none; }
+  .scene__light, .scene :is(.viewer__model, .about__model img, .demo__model img) { transform: none; }
+}
+@media print { .reveals [data-reveal] { opacity: 1; transform: none; } }

@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "glb": "scene.glb",
+ "fps": 30,
+ "frame_start": 1,
+ "frame_end": 460,
+ "duration": 15.3,
+ "camera": {
+  "name": "HeroCam",
+  "yfov_deg": 46.4,
+  "aspect": 1.7778
+ },
+ "stops": [
+  {
+   "name": "hero",
+   "frame": 1,
+   "t": 0.0
+  },
+  {
+   "name": "around",
+   "frame": 110,
+   "t": 0.23747
+  },
+  {
+   "name": "floors",
+   "frame": 240,
+   "t": 0.5207
+  },
+  {
+   "name": "plan",
+   "frame": 330,
+   "t": 0.71678
+  },
+  {
+   "name": "inside",
+   "frame": 440,
+   "t": 0.95643
+  }
+ ]
+}

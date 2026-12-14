@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scroll-driven 3D hero: starter</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:,">
+<!-- Preload the first still so the hero paints before any 3D arrives -->
+<link rel="preload" as="image" href="hero/stills/hero.jpg">
+<!-- With a bundler (Vite, Next…): delete this import map and `npm i three` instead. -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="site-header">Your site header</header>
+
+<!-- The tall section: its scroll distance is the Blender timeline. The rig sets its height. -->
+<section class="scroll3d" aria-label="Our work in 3D">
+  <div class="scroll3d__stage">
+    <canvas class="scroll3d__canvas" aria-hidden="true"></canvas>
+
+    <!-- One panel per timeline marker. Real text in the page: readable by search engines and screen readers.
+         The <img> stills (rendered by the export script) are the poster while loading and the whole experience
+         when 3D is off (no WebGL, or the visitor prefers reduced motion and you choose the static layout). -->
+    <article class="scroll3d__panel" data-stop="hero">
+      <img class="scroll3d__still" src="hero/stills/hero.jpg" alt="" width="1600" height="900">
+      <div class="scroll3d__copy">
+        <h1>Walk through it before it is built</h1>
+        <p>Scroll to go around the building, then step inside.</p>
+      </div>
+    </article>
+    <article class="scroll3d__panel" data-stop="around">
+      <img class="scroll3d__still" src="hero/stills/around.jpg" alt="" loading="lazy" width="1600" height="900">
+      <div class="scroll3d__copy"><h2>Every side, every floor</h2><p>The whole building and its surroundings, live in the browser.</p></div>
+    </article>
+    <article class="scroll3d__panel" data-stop="approach">
+      <img class="scroll3d__still" src="hero/stills/approach.jpg" alt="" loading="lazy" width="1600" height="900">
+      <div class="scroll3d__copy"><h2>Pick a home</h2><p>Buyers choose an apartment straight on the model.</p></div>
+    </article>
+    <article class="scroll3d__panel" data-stop="door">
+      <img class="scroll3d__still" src="hero/stills/door.jpg" alt="" loading="lazy" width="1600" height="900">
+      <div class="scroll3d__copy"><h2>Step inside</h2><p>The door opens as you scroll.</p></div>
+    </article>
+    <article class="scroll3d__panel" data-stop="inside">
+      <img class="scroll3d__still" src="hero/stills/inside.jpg" alt="" loading="lazy" width="1600" height="900">
+      <div class="scroll3d__copy"><h2>Stand in the living room</h2><p>Room by room, in daylight or at night.</p><a class="scroll3d__cta" href="#contact">Book a demo</a></div>
+    </article>
+  </div>
+</section>
+
+<main id="contact" class="after">The rest of the page continues here.</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

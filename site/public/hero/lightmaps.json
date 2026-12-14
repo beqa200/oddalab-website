@@ -1,0 +1,10 @@
+{
+ "intensity": 6.2832,
+ "vertex": 2.0,
+ "maps": {
+  "apt": "lm-apt.webp",
+  "ground": "lm-ground.webp",
+  "rooms": "lm-rooms.webp",
+  "shell": "lm-shell.webp"
+ }
+}
