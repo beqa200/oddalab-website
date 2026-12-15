@@ -104,9 +104,12 @@
         <h2 data-i18n="inside.h2">Walk through the plan.</h2>
         <p data-i18n="inside.p">Start at the entrance and see how the rooms connect. Pause at the window for as long as you like.</p>
         <div class="actions">
-          <a class="btn btn--primary" href="#demo"><span data-i18n="cta.demo">Request a demo</span>
+          <!-- offered by src/walk.js once the 3D tour runs; without it the demo button leads, as before -->
+          <button class="btn btn--primary" type="button" data-walk hidden><span data-i18n="inside.walk">Walk around</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
+          <a class="btn btn--primary actions__demo" href="#demo"><span data-i18n="cta.demo">Request a demo</span>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
-          <a class="link" href="#product" data-i18n="inside.link">See the product</a>
+          <a class="link actions__more" href="#product" data-i18n="inside.link">See the product</a>
         </div>
       </div>
     </article>
@@ -122,6 +125,7 @@
       </ol>
     </nav>
     <p class="tour-note" data-i18n="tour.note">Sample building, modelled for illustration.</p>
+
   </div>
 </section>
 
@@ -308,6 +312,31 @@
   </section>
 </div>
 </main>
+
+<!-- The walk-through: at the last stop of the tour the visitor takes the camera (src/walk.js). It lies over the whole
+     screen while it is on, and is hidden the rest of the time. -->
+<div class="walk" hidden>
+  <div class="walk__surface" tabindex="0" role="application" aria-label="Apartment walk-through. Drag to look around and click the floor to walk there. The arrow keys walk and turn, and Escape goes back to the tour." data-i18n-attr="aria-label:walk.surface"></div>
+  <div class="walk__top">
+    <button class="walk__exit glass" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg><span data-i18n="walk.exit">Back to the tour</span></button>
+    <a class="btn btn--primary btn--small walk__demo" href="#demo"><span data-i18n="cta.demo">Request a demo</span>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
+  </div>
+  <div class="walk__map glass" aria-hidden="true"><canvas width="148" height="160"></canvas></div>
+  <p class="walk__hint glass"><span class="walk__hint-mouse" data-i18n="walk.hint.mouse">Drag to look around. Click the floor to walk there.</span><span class="walk__hint-touch" data-i18n="walk.hint.touch">Drag to look around. Tap the floor to walk there.</span></p>
+  <nav class="walk__rooms glass" aria-label="Rooms" data-i18n-attr="aria-label:walk.rooms">
+    <ul>
+      <li><button type="button" data-room="entrance" data-i18n="room.entrance">Entrance</button></li>
+      <li><button type="button" data-room="living" data-i18n="room.living">Living room</button></li>
+      <li><button type="button" data-room="kitchen" data-i18n="room.kitchen">Kitchen</button></li>
+      <li><button type="button" data-room="bedroom" data-i18n="room.bedroom">Bedroom</button></li>
+      <li><button type="button" data-room="bedroom2" data-i18n="room.bedroom2">Second bedroom</button></li>
+      <li><button type="button" data-room="bathroom" data-i18n="room.bathroom">Bathroom</button></li>
+      <li><button type="button" data-room="balcony" data-i18n="room.balcony">Balcony</button></li>
+    </ul>
+  </nav>
+  <p class="walk__status sr-only" role="status" aria-live="polite"></p>
+</div>
 
 <footer class="site-footer">
   <div class="wrap site-footer__inner">

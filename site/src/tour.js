@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createScrollScene } from './scroll-rig.js';
+export { createWalk } from './walk.js';                   // the walk-through shares this chunk (it needs three.js too)
 
 const BASE = './hero/';
 // Materials that glow, reflect or are lit per vertex: they take no lightmap.
@@ -34,7 +35,7 @@ export async function startTour(section, { onStop, onProgress } = {}) {
   // Phones and modest machines skip the glow pass. A fast machine that turns out to be slow drops it too (see draw).
   const forced = window.__tourQuality;
   let lite = forced ? forced === 'lite' : tall || matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) < 4;
-  let composer = null, bloom = null, backdrop = null, api = null;
+  let composer = null, bloom = null, pass = null, backdrop = null, api = null;
   const size = new THREE.Vector2(1, 1), view = [];
 
   // Everything the scene needs besides the model starts loading now, alongside it.
@@ -56,7 +57,7 @@ export async function startTour(section, { onStop, onProgress } = {}) {
   function buildComposer(renderer, scene, camera) {
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, target);
-    composer.addPass(new RenderPass(scene, camera));
+    pass = new RenderPass(scene, camera); composer.addPass(pass);
     bloom = new UnrealBloomPass(size.clone(), 0.30, 0.7, 0.96);  // strength, radius, threshold: only lamps and the aqua lines pass
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
@@ -121,13 +122,14 @@ export async function startTour(section, { onStop, onProgress } = {}) {
     },
     draw(renderer, scene, camera) {
       if (!composer) { renderer.render(scene, camera); return; }
+      pass.camera = camera;                                  // the timeline's camera, or the walk-through's
       composer.render();
       // A machine that cannot hold the glow pass at speed loses it: 24 slow frames in a row while the camera moves.
       const now = performance.now(), gap = now - lastDraw; lastDraw = now;
       if (forced || gap > 120) { slow = counted = 0; return; }
       counted++; if (gap > 30) slow++;
       if (counted >= 24) {
-        if (slow >= 20) { composer.dispose(); composer = bloom = null; lite = true; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(size.x, size.y, false); }
+        if (slow >= 20) { composer.dispose(); composer = bloom = pass = null; lite = true; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(size.x, size.y, false); }
         slow = counted = 0;
       }
     },

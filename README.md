@@ -3,6 +3,7 @@
 A one-page site for residential developers: what OddaLab does, how a tour is made, and a demo request.
 The page opens with a scroll-driven 3D tour of a sample building. Scrolling moves the camera around the
 building, lifts the upper storeys, looks down at one apartment's plan and ends inside the living room.
+There the visitor can take the camera and walk around the apartment on their own.
 English and Georgian are both included.
 
 ## What is in this folder
@@ -50,7 +51,9 @@ repository needs a paid GitHub plan. Any other static host works as well: upload
 4. **Georgian copy.** The Georgian text was written with care but has not been read by a Georgian editor, which
    the brand book asks for. It lives in `site/src/i18n.js`.
 5. **The building.** The model in the tour is a sample made for this site and is labelled as such on the page.
-   See "Use a real building" below.
+   It was built to be flown through, so up close it is simple: the furniture is made of plain blocks, and the
+   bathroom and the second bedroom hold little. A visitor who walks around sees that. See "Use a real
+   building" below.
 6. **The renders.** The apartment, the terraced building, the tower and the four light backgrounds in
    `site/public/brand` were taken out of the brand book PDF, so they are only as sharp as the PDF (the
    apartment is 1034 px wide). Replace them with the source files, keeping the names, or with renders of a
@@ -77,6 +80,10 @@ the same way, each around one render, and the whole page stays on the brand's de
   move into a full-screen menu, because the Georgian labels need that much room.
 - The tour bar at the foot of the tour is the timeline: each stop sits where it is on the timeline, and the
   lavender line fills as the visitor scrolls. On an upright phone it becomes a thin line with ticks.
+- At the last stop the first button is "Walk around". It hands the camera to the visitor: the tour's words,
+  its bar and the header step aside, and what is left is the apartment with a few controls on glass (the way
+  back, the demo button, a small plan with an aqua dot for the visitor, and one button per room, where
+  lavender marks the room you are in). "Request a demo" becomes the second button there.
 - The scenes and their renders:
   - **Product:** the brand's apartment cutaway in the ring of light. The card on it (name, status, price,
     button) is real text, in both languages, and is labelled as an example.
@@ -118,6 +125,32 @@ The light is baked in Blender and applied in the browser by `site/src/tour.js`:
 option for the phone camera, an `onSetup` hook that is awaited (lightmaps load before the first frame), an
 `antialias` option, a `draw` hook and an `onResize` hook (for the glow pass), the Draco loader replaced by
 the much smaller meshopt decoder, and the model address in `stops.json` may be a full URL as well as a file name.
+The walk-through added four things to what the rig returns: `view` (a camera to draw from in place of the
+timeline's), `onViewResize`, `onFrame` (runs before each drawing, so there is still one loop and one drawing
+per frame) and `hold` (keeps the timeline at one place whatever the scroll says).
+
+### The walk-through
+
+`site/src/walk.js` is the walk, and `site/public/hero/walk.json` describes the apartment it happens in.
+
+- **Controls.** A drag turns the head. A click or a tap on the floor walks there; on a wall, a sofa or the
+  view it walks as near as it can get. The arrow keys walk and turn (W A S D walk and step sideways), the wheel walks, each room
+  has a button, and a click on the small plan walks to that spot. Escape or "Back to the tour" ends it. The
+  page under the walk stays where it is; if it is moved anyway (the scroll bar, a link), the walk ends.
+- **What stops you** is read from the model, not drawn by hand. Every triangle that stands between 0.15 m
+  and 1.85 m above the floor is stamped onto a plan of 5 cm cells, and nobody comes nearer than 0.24 m to a
+  stamped cell. Routes are found on that plan (A*), take the middle of a doorway, and are then straightened.
+  The small plan in the corner is that same data: walls white, furniture lavender.
+- **The view from the balcony.** The tour sees the skyline from one side, as a picture on a plane. In the walk
+  that plane is repeated on the other three sides and the sky is closed above, so a visitor can turn round.
+- **`walk.json`** holds the floor height, the eye height, the limits of the apartment, the stop where the
+  walk starts, and for each room the place its button takes you to, what you face there and the rectangle
+  that counts as that room. For another apartment this file is all that changes. The room names are in
+  `index.html` and `i18n.js` (`room.*`).
+- With reduced motion, a walk is a cut: you are simply there. Without WebGL or scripts the button is not shown
+  and "Request a demo" stays the first button.
+- Add `?debug` to the address to get `window.__oddalab.walk` in the console (`stand(x, z, yaw, pitch)` puts
+  you somewhere, `plan` is the grid). `tools/checks.mjs` uses it to ask whether a place is clear of walls.
 
 ### Rebuild the sample scene
 
@@ -160,7 +193,9 @@ script, so its shapes are simple.
    `pack_lightmaps.py` can be reused), or export without them: `tour.js` leaves a mesh alone when it names
    no lightmap, so add lights or an environment in `tour.js` in that case.
 5. Export with `tools/skill/scripts/export_scroll_scene.py`. `tools/skill/SKILL.md` has the full steps.
-6. Run the budget check, retake the stills and remove the "Sample building" note from `index.html` and `i18n.js`.
+6. Describe the apartment for the walk-through in `site/public/hero/walk.json` (see "The walk-through"), or
+   delete that file to leave the walk out.
+7. Run the budget check, retake the stills and remove the "Sample building" note from `index.html` and `i18n.js`.
 
 ## Checks
 
@@ -172,12 +207,12 @@ node tools/checks.mjs http://127.0.0.1:4173/
 
 The tool scripts need Playwright (`npm i -D playwright && npx playwright install chromium`).
 
-### What was checked, 14 December 2026
+### What was checked, 15 December 2026
 
 - **Budget:** `scene.glb` is 1.88 MB packed (5.14 MB before `npm run pack-model`), 54,654 triangles, 76 draw
   calls, 36 materials, seven textures of at most 2048 px. `check_glb` reports OK. The draw calls are inside the
   skill's limit of 120 and above its target of 60. The four lightmaps add 0.9 MB.
-- **Behaviour:** `tools/checks.mjs` passes all 39 checks in Chrome: the tour starts, no console errors or failed
+- **Behaviour:** `tools/checks.mjs` passes all 57 checks in Chrome: the tour starts, no console errors or failed
   requests, the tour bar follows the timeline; the header floats over the tour and becomes one bar when the
   page moves, the menu marks the scene being read, and a menu link lands with its headline clear of the bar;
   blocks wait until they are reached and have all settled in by the end of the page, every picture loads, the
@@ -187,12 +222,23 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
   selected and that a tap leaves the button as it was, reduced motion, and the static layouts shown when WebGL
   or scripts are off. One check goes through 28 widths from 320 to 2560 px in both languages and confirms that
   nothing is wider than the screen, that the parts of the header stay clear of each other, and that the names
-  on the tour bar neither touch nor leave it. The same 39 pass when the site is served from a nested folder.
+  on the tour bar neither touch nor leave it. Eighteen of the checks are about the walk-through: it is offered
+  at the last stop only; the button hands over the camera and the tour's words step aside; a drag turns the
+  head; a click on the floor walks there; the edge of the apartment at the front door, a table and the glass
+  of the balcony door each stop you, and no place a visitor passed through was nearer to anything than the
+  plan allows; every room button arrives in its room through the doorways; the plan marks where you are and
+  walks where it is clicked; the wheel walks while the page stays put; Escape, the button and scrolling away
+  each end it; its demo button reaches the form; its controls stay on screen and clear of each other in
+  Georgian at seven screen sizes; on a touch screen a finger turns the head and a tap walks; with reduced
+  motion it cuts; and without WebGL or scripts it is not offered. The same 57 pass when the site is served
+  from a nested folder.
 - **By eye:** the first tour stop at six screen sizes, the floors stop on desktop and the plan stop on a phone,
   each of those two in English and Georgian; every section at 1440 px, 1100 px and phone size in English and Georgian, and at
   820 px in English; the header in both states and both languages; the open menu on a phone, a small laptop
   and a phone held sideways; the form's messages in both languages; and the views without scripts and with
-  reduced motion.
+  reduced motion. In the walk-through: the view from every room button on desktop and on a phone, the front
+  door from inside, the doorways, the balcony looking out, to both sides, up and down, the controls in
+  Georgian on desktop, phone and tablet, and on a phone held sideways.
 
 ### What was not checked
 
@@ -202,6 +248,7 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
   layout), and try a mid-range phone by hand. If it is low, the glow pass is the first thing to turn off
   (`tour.js` already does this by itself on phones and slow machines).
 - **Real devices and other browsers.** Phone sizes were emulated in Chrome. Safari, Firefox and a real phone
-  were not tried. The glass blur could not be seen at phone pixel density in the test browser, so every glass
+  were not tried. That includes the walk-through: its touch controls were driven by emulated touches, and how
+  smoothly it walks on a real phone is not known. The glass blur could not be seen at phone pixel density in the test browser, so every glass
   surface is made dense enough to read without it.
 - **The Georgian text** has not been read by a Georgian editor.

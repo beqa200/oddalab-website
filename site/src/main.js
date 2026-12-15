@@ -69,10 +69,13 @@ if (saveData) {
   section.classList.add('scroll3d--static');                 // respect data saving: pictures instead of the 3D model
 } else {
   try {
-    const { startTour } = await import('./tour.js');         // three.js loads after the headline and first still are on screen
+    const { startTour, createWalk } = await import('./tour.js');   // three.js loads after the headline and first still are on screen
     tour = await startTour(section, { onStop: markStop });
     // each tick of the rail goes where its stop is on the timeline, so the line that fills it is true to the scroll
     if (tour) for (const b of stopButtons) { const stop = tour.stops.find((x) => x.name === b.dataset.goto); if (stop) b.parentElement.style.setProperty('--t', stop.t); }
+    // at the last stop the visitor can take the camera and walk around the apartment
+    const walk = tour ? await createWalk(tour, section) : null;
+    if (new URLSearchParams(location.search).has('debug')) window.__oddalab = { tour, walk };
   } catch (err) {
     console.warn('[tour] falling back to pictures:', err);
     section.classList.add('scroll3d--static');

@@ -248,6 +248,58 @@ html[lang="ka"] .scroll3d__copy h2 { font-size: calc(var(--h2-tour) * 0.72); lin
 .tour-rail button:focus-visible { outline-offset: -6px; border-radius: 12px; }
 .tour-note { position: absolute; right: var(--side); bottom: 116px; max-width: 16rem; color: var(--mist); font-size: 0.8125rem; line-height: 1.4; text-align: right; text-shadow: 0 0 10px rgba(6, 9, 24, 0.9), 0 0 2px rgba(6, 9, 24, 0.9); }
 
+/* ---------------------------------------------------------------- the walk-through (src/walk.js)
+   At the last stop the visitor takes the camera. The tour's words, its rail and the header step aside; what is left
+   is the apartment, with a few controls on glass. Aqua is still the action, lavender is still where you are. */
+.actions.has-walk { column-gap: 12px; }
+.actions.has-walk .actions__more { display: none; }
+.actions.has-walk .actions__demo { background: rgba(9, 13, 34, 0.5); color: var(--white); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }   /* the walk leads here: the demo steps back */
+@media (hover: hover) { .actions.has-walk .actions__demo:hover { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55); } }
+.actions.has-walk .actions__demo:active { background: rgba(255, 255, 255, 0.16); }
+
+.site-header { transition: opacity var(--move), visibility var(--move); }
+html.walking .site-header { opacity: 0; visibility: hidden; }
+.scroll3d :is(.scroll3d__panel, .scroll3d__scrim, .tour-rail, .tour-note) { transition: opacity var(--move), visibility var(--move); }
+.scroll3d.is-walking :is(.scroll3d__panel, .scroll3d__scrim, .tour-rail, .tour-note) { opacity: 0; visibility: hidden; }
+.scroll3d.is-walking .scroll3d__panel .scroll3d__copy { visibility: hidden; }      /* the active stop's words say "visible" for themselves */
+.scroll3d.is-dipping .scroll3d__canvas { opacity: 0; transition-duration: 0.22s; }      /* leaving from a far room: through the backdrop, not through the walls */
+
+.walk { position: fixed; inset: 0; z-index: 35; color: var(--white); opacity: 0; touch-action: none; transition: opacity 0.3s; }
+.walk.is-in { opacity: 1; transition: opacity 0.5s 0.35s; }
+.walk__surface { position: absolute; inset: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.walk__surface.is-turning { cursor: grabbing; }
+.walk__surface:focus-visible { outline: 1px solid rgba(255, 255, 255, 0.45); outline-offset: -8px; border-radius: 12px; }
+.walk__top { position: absolute; inset: 18px var(--side) auto var(--side); display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+.walk__top > * { pointer-events: auto; }
+.walk__exit {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 20px 8px 14px; border-radius: 999px; color: var(--white); cursor: pointer;
+  font: inherit; font-size: 0.9375rem; font-weight: 700; line-height: 1.25; transition: border-color var(--fade);
+}
+.walk__exit .icon { width: 18px; height: 18px; transition: transform var(--fade); }
+@media (hover: hover) { .walk__exit:hover { border-color: rgba(255, 255, 255, 0.45); } .walk__exit:hover .icon { transform: translateX(-3px); } }
+.walk__exit:focus-visible { outline-offset: 2px; border-radius: 999px; }
+/* the plan, read from the model: walls white, furniture lavender, you in aqua */
+.walk__map { position: absolute; right: var(--side); top: 82px; width: 168px; padding: 10px; border-radius: 20px; cursor: pointer; }
+.walk__map canvas { display: block; width: 100%; height: auto; }
+.walk__hint {
+  position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 9px 18px; border-radius: 999px;
+  color: var(--mist); font-size: 0.9375rem; line-height: 1.4; text-align: center; pointer-events: none; transition: opacity 0.5s;
+}
+.walk__hint.is-done { opacity: 0; }
+.walk__hint-touch { display: none; }
+@media (pointer: coarse) { .walk__hint-mouse { display: none; } .walk__hint-touch { display: inline; } }
+/* the rooms: the same bar as the header's menu, and the room you are in is marked the same way */
+.walk__rooms { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: calc(100% - 2 * var(--edge)); padding: 5px; border-radius: 999px; }
+.walk__rooms ul { position: relative; display: flex; gap: 2px; overflow-x: auto; border-radius: 999px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
+.walk__rooms ul::-webkit-scrollbar { display: none; }
+.walk__rooms button {
+  display: block; padding: 11px 18px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--mist); cursor: pointer;
+  font: inherit; font-size: 0.9375rem; line-height: 1.3334; white-space: nowrap; transition: color var(--fade), background-color var(--fade), border-color var(--fade);
+}
+@media (hover: hover) { .walk__rooms button:hover { color: var(--white); background: rgba(255, 255, 255, 0.08); } }
+.walk__rooms button[aria-current] { color: var(--white); background: rgba(139, 156, 247, 0.2); border-color: rgba(139, 156, 247, 0.55); }
+.walk__rooms button:focus-visible { outline-offset: -3px; border-radius: 999px; }
+
 /* static layout: no WebGL, no script, or data saving. Each stop becomes a normal full-height block with its still. */
 :is(.scroll3d--static, .no-js .scroll3d) { height: auto !important; }
 :is(.scroll3d--static, .no-js .scroll3d) .scroll3d__stage { position: static; height: auto; overflow: visible; background: var(--night); }
@@ -500,8 +552,24 @@ html[lang="ka"] .site-footer__brand p { font-family: var(--font-head-ka); font-s
   .tour-rail button::before { position: static; width: 1px; height: 9px; border-radius: 0; background: rgba(255, 255, 255, 0.78); }
   .tour-rail button[aria-current]::before { width: 2px; height: 19px; background: var(--lavender); box-shadow: 0 0 12px rgba(139, 156, 247, 0.9); transform: none; }
   .tour-note { left: var(--edge); right: var(--edge); bottom: 12px; max-width: none; color: var(--steel); font-size: 0.75rem; text-align: left; text-shadow: none; }
+  .walk__top { inset: 12px var(--edge) auto var(--edge); }
+  .walk__map { right: var(--edge); top: 70px; width: 104px; padding: 7px; border-radius: 14px; }
+  .walk__rooms { left: var(--edge); right: var(--edge); bottom: max(16px, env(safe-area-inset-bottom)); transform: none; max-width: none; }
+  .walk__hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 70px); border-radius: 18px; }
   :is(.scroll3d--static, .no-js .scroll3d) .scroll3d__panel::before { background: linear-gradient(0deg, rgba(6, 9, 24, 0.97) 0%, rgba(6, 9, 24, 0.9) 34%, rgba(6, 9, 24, 0) 66%); }
   :is(.scroll3d--static, .no-js .scroll3d) .scroll3d__copy { margin-bottom: 56px; }
+}
+
+/* a phone on its side: the screen is short, so the plan is small and the hint keeps out of its way */
+@media (max-height: 520px) {
+  .walk__top { top: 12px; }
+  .walk__map { top: 68px; width: 104px; padding: 7px; border-radius: 14px; }
+  .walk__rooms { bottom: 14px; }
+  .walk__hint { bottom: 76px; }
+}
+@media (max-width: 520px) {
+  .walk__exit { width: 46px; padding: 0; justify-content: center; }
+  .walk__exit span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

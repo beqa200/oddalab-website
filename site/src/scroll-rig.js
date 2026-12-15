@@ -106,6 +106,7 @@ export async function createScrollScene({
     camera.fov = aspect >= authoredAspect ? authoredFov : Math.min(maxPortraitFov, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / aspect)));
     camera.updateProjectionMatrix();
     onResize?.(w, h, renderer.getPixelRatio());
+    api?.onViewResize?.(aspect);
     invalidate();
   }
 
@@ -141,7 +142,8 @@ export async function createScrollScene({
     const frame = stopsFile.frame_start + p * (stopsFile.frame_end - stopsFile.frame_start);
     onProgress?.(p, frame);
     if (hud) hud.textContent = `p ${p.toFixed(3)}  frame ${frame.toFixed(0)}  stop ${stops[k].name}  ${renderer.info.render.calls} calls  ${renderer.info.render.triangles.toLocaleString()} tris`;
-    if (draw) draw(renderer, scene, camera); else renderer.render(scene, camera);
+    const eye = api.view || camera;                                 // a camera of the page's own (the walk-through) wins while it is set
+    if (draw) draw(renderer, scene, eye); else renderer.render(scene, eye);
     if (!ready) { ready = true; section.classList.add('is-ready'); onReady?.(api); }
   }
 
@@ -151,13 +153,14 @@ export async function createScrollScene({
     // rAF's timestamp can be earlier than a performance.now() taken in the same frame: never let dt go negative
     const dt = last ? clamp((now - last) / 1000, 0.001, 0.1) : 1 / 60; last = now;
     readScroll();
-    let goal = target;
-    if (reduce.matches) goal = stops[nearest(target)].t;            // reduced motion: cut from stop to stop, no travelling
+    let goal = api.hold ?? target;
+    if (reduce.matches) goal = stops[nearest(goal)].t;              // reduced motion: cut from stop to stop, no travelling
     const next = (current < 0 || damping <= 0 || reduce.matches) ? goal : current + (goal - current) * (1 - Math.exp(-damping * dt));
     const settled = Math.abs(goal - next) < 0.0004;
     current = clamp(settled ? goal : next);
+    const busy = api.onFrame ? api.onFrame(dt) === true : false;    // the page moves a camera of its own here (the walk-through)
     apply(current);
-    if (!settled) raf = requestAnimationFrame(frame);              // render only while something is moving
+    if (!settled || busy) raf = requestAnimationFrame(frame);      // render only while something is moving
   }
   function invalidate() { if (!raf && !disposed) { last = 0; raf = requestAnimationFrame(frame); } }
 
@@ -173,10 +176,14 @@ export async function createScrollScene({
     scene, camera, renderer, gltf, stops, mixer,
     get progress() { return current; },
     invalidate,                                                     // call after you change the scene yourself
+    view: null,                                                     // set to a camera to draw from it instead of the timeline's camera
+    onViewResize: null,                                             // onViewResize(aspect): keep that camera's projection right
+    onFrame: null,                                                  // onFrame(seconds): runs before each drawing; return true to be drawn again next frame
+    hold: null,                                                     // set to a progress (0..1) to keep the timeline there, whatever the scroll says
     scrollToStop(name, behavior = 'smooth') {
       const s = stops.find((x) => x.name === name); if (!s) return;
       const r = section.getBoundingClientRect();
-      scrollTo({ top: scrollY + r.top + s.t * (r.height - innerHeight), behavior: reduce.matches ? 'auto' : behavior });
+      scrollTo({ top: scrollY + r.top + s.t * (r.height - innerHeight), behavior: reduce.matches && behavior === 'smooth' ? 'auto' : behavior });
     },
     dispose() {
       disposed = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); removeEventListener('scroll', invalidate);
