@@ -148,4 +148,57 @@ img = img.filter(ImageFilter.GaussianBlur(2.2))
 haze = np.asarray(img).astype(np.float32) / 255; band = np.clip(1 - np.abs(yy - (hz + 0.02)) * 5, 0, 1)[..., None] * 0.35     # air between here and there
 img = Image.fromarray((np.clip(haze * (1 - band) + np.array([0.80, 0.52, 0.42]) * band, 0, 1) * 255).astype(np.uint8))
 img.save(os.path.join(OUT, "skyline.jpg"), quality=86, optimize=True)
+# 7. the apartment's floor: oak boards 15 cm wide and 1.2 to 2.4 m long (the tile is 2.4 m square), fine joints
+NF = 1024; rows = 16; h = NF // rows; floor = np.zeros((NF, NF, 3))
+grain = noise(NF, 1.7, (1.0, 26.0)); fine = noise(NF, 0.8, (1.0, 9.0)); cloud = noise(NF, 2.4)
+for r in range(rows):
+    band = slice(r * h, (r + 1) * h)
+    a = int(rng.integers(0, NF)); cuts = sorted({a, (a + int(rng.integers(NF // 2, NF * 3 // 4))) % NF} if rng.random() < 0.7 else {a})
+    v = np.zeros((h, NF)); tint = np.zeros((h, NF))
+    for i, c in enumerate(cuts):                                # one board from this joint to the next, round the tile
+        nxt = cuts[(i + 1) % len(cuts)]; cols = np.arange(c, c + ((nxt - c) % NF or NF)) % NF
+        tone = rng.uniform(0.92, 1.04); seg = np.roll(grain[band], int(rng.integers(0, NF)), axis=1)[:, cols] * 0.26 + np.roll(fine[band], int(rng.integers(0, NF)), axis=1)[:, cols] * 0.10
+        v[:, cols] = tone * (0.80 + seg - seg.mean()); tint[:, cols] = rng.uniform(0.0, 0.022)       # every board has its own tone: no band across the tile
+    v *= 0.985 + 0.03 * cloud[band]
+    for c in cuts: v[:, c] *= 0.62; v[:, (c + 1) % NF] *= 0.86; v[:, (c - 1) % NF] *= 0.90
+    v[0] *= 0.66; v[1] *= 0.90; v[-1] *= 0.92                   # the long joints: a hair of shadow, a softened edge
+    floor[band] = np.dstack([v * (1 + tint), v, v * (1 - tint * 1.6)])
+save("floor.jpg", floor / floor.mean() * 0.80, q=90)
+
+# 8. veneer for furniture: one sheet of oak, no joints
+g = 0.80 + 0.16 * (noise(N, 1.3, (1.0, 30.0)) - 0.5) + 0.12 * (noise(N, 0.8, (1.0, 10.0)) - 0.5) + 0.04 * (noise(N, 2.4) - 0.5)
+save("veneer.jpg", np.dstack([g * 1.01, g, g * 0.985]) / g.mean() * 0.80)
+
+# 9. woven cloth for upholstery, rugs and curtains: threads over and under, with slubs. 20 cm square.
+n = 256; yy, xx = np.mgrid[0:n, 0:n]; period = 4
+warp = 0.5 + 0.5 * np.cos(2 * np.pi * xx / period); weft = 0.5 + 0.5 * np.cos(2 * np.pi * yy / period)
+over = ((xx // period + yy // period) % 2).astype(float)
+cloth = 0.84 + 0.10 * (over * warp + (1 - over) * weft - 0.5) + 0.10 * (noise(n, 0.6, (6.0, 1.0)) - 0.5) + 0.10 * (noise(n, 0.6, (1.0, 6.0)) - 0.5) + 0.06 * (noise(n, 2.2) - 0.5)
+save("weave.jpg", np.dstack([cloth, cloth, cloth]) / cloth.mean() * 0.84)
+
+# 10. three prints for the walls, side by side on one sheet: calm shapes in the brand's aqua, night blue, sand and clay
+A = 384; S2 = 3; sheet = Image.new("RGB", (3 * A * S2, A * 4 // 3 * S2 * 1), (236, 230, 218)); d = ImageDraw.Draw(sheet)
+PAPER, NIGHT, AQUA_, SAND, CLAY, MIST = (236, 230, 218), (22, 34, 56), (31, 170, 160), (214, 190, 150), (186, 104, 72), (150, 170, 178)
+W1, H1 = A * S2, A * 4 // 3 * S2
+def at(i, x, y): return (i * W1 + x * W1, y * H1)
+# print 1: a low sun over water
+d.rectangle([at(0, 0, 0), at(0, 1, 1)], fill=PAPER)
+d.ellipse([at(0, 0.24, 0.16), at(0, 0.76, 0.16 + 0.52 * W1 / H1)], fill=CLAY)
+d.rectangle([at(0, 0, 0.52), at(0, 1, 1)], fill=NIGHT)
+for k in range(6): d.rectangle([at(0, 0.30 - k * 0.03, 0.56 + k * 0.065), at(0, 0.70 + k * 0.03, 0.575 + k * 0.065)], fill=CLAY if k % 2 == 0 else SAND)
+# print 2: arches
+d.rectangle([at(1, 0, 0), at(1, 1, 1)], fill=SAND)
+for k, col in enumerate((NIGHT, AQUA_, PAPER, CLAY)):
+    r = 0.42 - k * 0.10; d.pieslice([at(1, 0.5 - r, 0.62 - r * W1 / H1), at(1, 0.5 + r, 0.62 + r * W1 / H1)], 180, 360, fill=col); d.rectangle([at(1, 0.5 - r, 0.62), at(1, 0.5 + r, 0.92)], fill=col)
+# print 3: a plan, drawn as lines
+d.rectangle([at(2, 0, 0), at(2, 1, 1)], fill=NIGHT)
+lw = 3 * S2
+for x0, y0, x1, y1 in [(0.18, 0.16, 0.82, 0.84), (0.18, 0.16, 0.52, 0.48), (0.52, 0.16, 0.82, 0.36), (0.18, 0.62, 0.46, 0.84)]:
+    d.rectangle([at(2, x0, y0), at(2, x1, y1)], outline=AQUA_, width=lw)
+d.arc([at(2, 0.52 - 0.12, 0.48 - 0.12 * W1 / H1), at(2, 0.52 + 0.12, 0.48 + 0.12 * W1 / H1)], 0, 90, fill=SAND, width=lw)
+d.line([at(2, 0.62, 0.62), at(2, 0.82, 0.62)], fill=SAND, width=lw)
+sheet = sheet.resize((3 * A, A * 4 // 3), Image.LANCZOS)
+paper = np.asarray(sheet).astype(np.float32) / 255; paper *= (0.97 + 0.06 * np.tile(noise(512, 1.0), (1, 3))[:paper.shape[0], :paper.shape[1], None])
+Image.fromarray((np.clip(paper, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, "art.jpg"), quality=88, optimize=True)
+
 for f in sorted(os.listdir(OUT)): print(f, os.path.getsize(os.path.join(OUT, f)))

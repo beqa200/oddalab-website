@@ -9,6 +9,10 @@ Everything is generated from this script, so the scene can be rebuilt or edited 
     --lm 1024 --spp 16     a quick draft bake, about five minutes on four cores
                            (default: --lm 2048 --spp 64, about forty minutes: the apartment and the facades
                            get 2048 px lightmaps, the rooms behind glass and the ground half that)
+    --only apt             after a change to the apartment alone: bakes its lightmap (and the planting) again and
+                           keeps the facades, the ground and the other rooms as they were baked last, which
+                           halves the time. Needs the full bake's raw files in ./.bake (a draft bake keeps its
+                           own in ./.bake-draft, so a draft never spoils them).
     --no-bake              geometry, cameras and export only, to check shapes and timing. The model comes out
                            unlit, and oddalab_hero.blend is overwritten: bake again before publishing.
 
@@ -37,6 +41,7 @@ opt = lambda name, default: argv[argv.index(name) + 1] if name in argv else defa
 OUT = os.path.abspath(opt("--out", os.path.join(HERE, "..", "site", "public", "hero")))
 LM, SPP, GAIN = int(opt("--lm", 2048)), int(opt("--spp", 64)), float(opt("--gain", 0.5))
 BAKE, EXPORT = "--no-bake" not in argv, "--no-export" not in argv
+ONLY = [n for n in opt("--only", "").split(",") if n]          # e.g. --only apt: bake that lightmap again, keep the others as baked last
 T0 = time.time()
 log = lambda *a: print(f"[build {time.time() - T0:6.1f}s]", *a, flush=True)
 
@@ -136,16 +141,24 @@ M = dict(
     # the furnished apartment
     wall_int=mat("WallInterior", (0.84, 0.83, 0.80), 0.9, "stone.jpg", 2.5),
     cut=mat("WallCut", (0, 0, 0), 0.9, emit=(0.86, 0.86, 0.84), strength=1.0),
-    oak_floor=mat("OakFloor", (0.78, 0.60, 0.40), 0.5, "wood.jpg", 1.5),
+    oak_floor=mat("OakFloor", (0.60, 0.46, 0.33), 0.5, "floor.jpg", 2.4, turn=True),      # boards run towards the windows
     tile=mat("Tile", (0.62, 0.62, 0.62), 0.5, "paving.jpg", 1.2),
     plan_floor=mat("PlanFloor", (0.46, 0.46, 0.50), 0.9),
     dark=mat("FurnitureDark", (0.035, 0.035, 0.04), 0.45),
-    fabric=mat("Fabric", (0.34, 0.35, 0.38), 1.0, "stone.jpg", 0.4),
-    linen=mat("Linen", (0.80, 0.77, 0.72), 1.0, "stone.jpg", 0.5),
-    oak=mat("Oak", (0.58, 0.40, 0.24), 0.55, "wood.jpg", 1.0),
+    fabric=mat("Fabric", (0.40, 0.38, 0.35), 1.0, "weave.jpg", 0.2),
+    linen=mat("Linen", (0.80, 0.77, 0.72), 1.0, "weave.jpg", 0.2),
+    accent=mat("Accent", (0.025, 0.16, 0.155), 1.0, "weave.jpg", 0.2),                         # cushions and throws: the brand's aqua, deepened
+    oak=mat("Oak", (0.52, 0.36, 0.22), 0.55, "veneer.jpg", 1.0),
+    oak_t=mat("OakTurned", (0.52, 0.36, 0.22), 0.55, "veneer.jpg", 1.0, turn=True),          # the same veneer, grain the other way
+    lacquer=mat("Lacquer", (0.60, 0.56, 0.50), 0.45),
     white=mat("White", (0.86, 0.86, 0.85), 0.35),
-    rug=mat("Rug", (0.30, 0.33, 0.52), 1.0, "stone.jpg", 0.6),
-    art=mat("Art", (0.20, 0.42, 0.62), 0.8),
+    counter=mat("Counter", (0.86, 0.85, 0.83), 0.25, "stone.jpg", 1.6),
+    ceramic=mat("Ceramic", (0.72, 0.69, 0.63), 0.35),
+    clay=mat("Clay", (0.42, 0.16, 0.09), 0.8),
+    night=mat("Night", (0.012, 0.022, 0.045), 0.6),
+    citrus=mat("Citrus", (0.85, 0.42, 0.04), 0.6),
+    rug=mat("Rug", (0.56, 0.54, 0.50), 1.0, "weave.jpg", 0.3),
+    art=mat("Art", (1, 1, 1), 0.8, "art.jpg", 1.0),                                          # three prints on one sheet: see picture()
 )
 NO_LIGHTMAP = ("Cap", "WallCut", "Lamp", "Shade", "AquaLine", "AquaRing", "Frame", "Glass", "Plinth", "Leaves", "Bark", "Skyline")
 
@@ -178,11 +191,11 @@ class Batch:
     def cbox(self, m, cx, cy, w, d, z0, h, **kw):
         return self.box(m, cx - w / 2, cy - d / 2, z0, cx + w / 2, cy + d / 2, z0 + h, **kw)
 
-    def rbox(self, m, x0, y0, z0, x1, y1, z1, r=0.03, skip="z"):
+    def rbox(self, m, x0, y0, z0, x1, y1, z1, r=0.03, skip="z", seg=2):
         """A box with rounded edges, for upholstery."""
         faces = self.box(m, x0, y0, z0, x1, y1, z1, skip=skip)
         geom = list({e for f in faces for e in f.edges if len([g for g in e.link_faces if g in faces]) == 2})
-        res = bmesh.ops.bevel(self.bm, geom=geom, offset=min(r, 0.45 * min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))), segments=2, profile=0.5, affect='EDGES')
+        res = bmesh.ops.bevel(self.bm, geom=geom, offset=min(r, 0.45 * min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))), segments=seg, profile=0.5, affect='EDGES')
         mi = self._mi(m)
         for f in res["faces"]: f.material_index = mi; f.smooth = True
 
@@ -209,12 +222,34 @@ class Batch:
                 (ax, ay), (bx, by) = ring[k], ring[(k + 1) % seg]
                 self.quad(side or m, [(ax, ay, z0), (bx, by, z0), (bx, by, z1), (ax, ay, z1)], smooth=True)
 
-    def tube(self, m, p, q, r0, r1, seg=7):
+    def tube(self, m, p, q, r0, r1, seg=7, cap=False):
         p, q = Vector(p), Vector(q); d = q - p
         mx = Matrix.Translation((p + q) / 2) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
-        res = bmesh.ops.create_cone(self.bm, cap_ends=False, segments=seg, radius1=r0, radius2=r1, depth=d.length, matrix=mx)
+        res = bmesh.ops.create_cone(self.bm, cap_ends=cap, segments=seg, radius1=r0, radius2=r1, depth=d.length, matrix=mx)
+        mi = self._mi(m)
+        for f in {f for v in res["verts"] for f in v.link_faces}: f.material_index = mi; f.smooth = len(f.verts) <= 4      # the caps stay flat
+
+    def ball(self, m, c, r, seg=10):
+        res = bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=max(4, seg // 2 + 1), radius=r, matrix=Matrix.Translation(c))
         mi = self._mi(m)
         for f in {f for v in res["verts"] for f in v.link_faces}: f.material_index = mi; f.smooth = True
+
+    def pillow(self, m, c, w, d, h, square=0.45, seg=16):
+        """A cushion lying flat: a square with round corners from above, fullest in the middle, thin at its seam.
+        Lean it with mark() and spin()."""
+        res = bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=seg // 2 + 2, radius=1.0)
+        mi = self._mi(m); c = Vector(c); pw = lambda t, e: math.copysign(abs(t) ** e, t)
+        for v in res["verts"]:
+            x, y, z = v.co; r = min(1.0, math.hypot(x, y)); ct, st = (x / r, y / r) if r > 1e-6 else (1.0, 0.0)
+            v.co = c + Vector((w / 2 * r * pw(ct, square), d / 2 * r * pw(st, square), math.copysign(h / 2 * (1 - r ** 3) ** 0.6, z) if abs(z) > 1e-6 else 0.0))
+        for f in {f for v in res["verts"] for f in v.link_faces}: f.material_index = mi; f.smooth = True
+
+    def mark(self):
+        return len(self.bm.verts)
+
+    def spin(self, n0, pivot, axis, deg):
+        """Turns everything added since mark() by deg degrees about an axis ('X', 'Y' or 'Z') through pivot."""
+        bmesh.ops.rotate(self.bm, verts=list(self.bm.verts)[n0:], cent=pivot, matrix=Matrix.Rotation(math.radians(deg), 3, axis))
 
     def card(self, m, c, size, n, cell, upright=False, hang=False):
         """A leaf card: a square facing n, textured with one of the four cells of leaves.png."""
@@ -267,8 +302,12 @@ class Mirrored:
     def box(self, m, x0, y0, z0, x1, y1, z1, skip="", **kw): return self.b.box(m, self.X(x0), y0, z0, self.X(x1), y1, z1, skip=skip.translate(self.SWAP), **kw)
     def cbox(self, m, cx, cy, w, d, z0, h, **kw): return self.b.cbox(m, self.X(cx), cy, w, d, z0, h, **kw)
     def rbox(self, m, x0, y0, z0, x1, y1, z1, **kw): return self.b.rbox(m, self.X(x0), y0, z0, self.X(x1), y1, z1, **kw)
-    def quad(self, m, pts, **kw): return self.b.quad(m, [(self.X(p[0]), p[1], p[2]) for p in reversed(pts)], **kw)
+    def quad(self, m, pts, uvs=None, **kw): return self.b.quad(m, [(self.X(p[0]), p[1], p[2]) for p in reversed(pts)], uvs=list(reversed(uvs)) if uvs else None, **kw)
     def tube(self, m, p, q, r0, r1, **kw): return self.b.tube(m, (self.X(p[0]), p[1], p[2]), (self.X(q[0]), q[1], q[2]), r0, r1, **kw)
+    def ball(self, m, c, r, **kw): return self.b.ball(m, (self.X(c[0]), c[1], c[2]), r, **kw)
+    def pillow(self, m, c, w, d, h, **kw): return self.b.pillow(m, (self.X(c[0]), c[1], c[2]), w, d, h, **kw)
+    def mark(self): return self.b.mark()
+    def spin(self, n0, pivot, axis, deg): self.b.spin(n0, (self.X(pivot[0]), pivot[1], pivot[2]), axis, deg if axis == 'X' else -deg)      # a mirror turns the other way
 
 
 # every moving group gets the same set of meshes
@@ -652,10 +691,18 @@ def q_up(b, m, x0, x1, y0, y1, z): b.quad(m, [(x0, y0, z), (x1, y0, z), (x1, y1,
 def q_down(b, m, x0, x1, y0, y1, z): b.quad(m, [(x0, y1, z), (x1, y1, z), (x1, y0, z), (x0, y0, z)])
 
 
+SKIRT = (0.012, 0.07)                                         # the skirting board: how thick, how high
+
+
 def wall(x0, y0, x1, y1, t=0.12, z0=0.0, z1=WH, b=None):
-    b = b or s; m = M["room_wall"] if b is nb else M["wall_int"]
-    if abs(x1 - x0) > abs(y1 - y0): b.box(m, x0, y0 - t / 2, z5 + z0, x1, y0 + t / 2, z5 + z1, top=M["cut"], skip="z")
+    b = b or s; m = M["room_wall"] if b is nb else M["wall_int"]; along_x = abs(x1 - x0) > abs(y1 - y0)
+    if along_x: b.box(m, x0, y0 - t / 2, z5 + z0, x1, y0 + t / 2, z5 + z1, top=M["cut"], skip="z")
     else: b.box(m, x0 - t / 2, y0, z5 + z0, x0 + t / 2, y1, z5 + z1, top=M["cut"], skip="z")
+    if b is nb or z0: return
+    for side in (-1, 1):                                       # in the apartment every wall stands on a skirting board
+        a, c = side * t / 2, side * (t / 2 + SKIRT[0])
+        if along_x: b.box(M["white"], x0, y0 + a, F, x1, y0 + c, F + SKIRT[1], skip="z")
+        else: b.box(M["white"], x0 + a, y0, F, x0 + c, y1, F + SKIRT[1], skip="z")
 
 
 def furn(m, cx, cy, w, d, h, z=0.0, soft=0.0):
@@ -663,15 +710,157 @@ def furn(m, cx, cy, w, d, h, z=0.0, soft=0.0):
     else: s.cbox(m, cx, cy, w, d, F + z, h, skip="z")
 
 
+def cyl(m, x, y, z0, z1, r0, r1=None, seg=14, b=None):
+    """An upright round thing with flat ends: a pot, a vase, a table top. r0 at the foot, r1 at the top."""
+    (b or s).tube(m, (x, y, F + z0), (x, y, F + z1), r0, r0 if r1 is None else r1, seg=seg, cap=True)
+
+
 def plant(x, y, z, r, tall=1.0):
-    furn(M["white"], x, y, 0.42, 0.42, 0.45, z)
+    cyl(M["ceramic"], x, y, z, z + 0.45, 0.16, 0.21, seg=18)                                    # the pot, narrower at the foot
+    s.quad(M["soil"], [(x + 0.19 * math.cos(a), y + 0.19 * math.sin(a), F + z + 0.452) for a in (2 * math.pi * k / 14 for k in range(14))])
+    if tall > 1: G0.green.tube(M["bark"], (s.X(x), y, F + z + 0.44), (s.X(x) + 0.04, y - 0.03, F + z + 0.5 + 2.2 * r), 0.022, 0.012, seg=5)
     for k in range(int(3 * tall)): shrub(G0, s.X(x) + random.uniform(-0.1, 0.1), y + random.uniform(-0.1, 0.1), F + z + 0.42 + k * r * 0.7, r, "leaf")
+
+
+def vase(m, x, y, z, h=0.26, r=0.075, leaves=0.2, n=2):
+    """A vase with a belly and a neck; leaves stand in it if asked for."""
+    cyl(m, x, y, z, z + h * 0.42, r * 0.6, r, seg=16); cyl(m, x, y, z + h * 0.42, z + h, r, r * 0.42, seg=16)
+    for k in range(n if leaves else 0):
+        G0.green.tube(M["bark"], (s.X(x), y, F + z + h - 0.02), (s.X(x) + random.uniform(-0.05, 0.05), y + random.uniform(-0.05, 0.05), F + z + h + leaves * (0.5 + 0.5 * k)), 0.006, 0.004, seg=4)
+        shrub(G0, s.X(x) + random.uniform(-0.04, 0.04), y + random.uniform(-0.04, 0.04), F + z + h - 0.08 + k * leaves * 0.6, leaves, "leaf")
+
+
+def books(x, y, z, n=3, turn=0):
+    """A few books lying on each other."""
+    n0 = s.mark(); zz = z; cols = [M["night"], M["linen"], M["clay"], M["white"], M["accent"]]; first = random.randrange(len(cols))
+    for k in range(n):
+        h = random.choice((0.024, 0.03, 0.036)); furn(cols[(first + k) % len(cols)], x + random.uniform(-0.01, 0.01), y, 0.20 - k * 0.012, 0.28 - k * 0.02, h, zz); zz += h
+    if turn: s.spin(n0, (x, y, F + z), 'Z', turn)
+    return zz
+
+
+def cushion(m, x, y, z, size=0.42, lean=16, turn=0, back='X', thick=0.15):
+    """A loose cushion standing on its edge at (x, y, z) and leaning back: towards +X (before the mirror), or +Y with back='Y'."""
+    a = size / 2; lr = math.radians(lean); out, up = a * math.sin(lr), a * math.cos(lr)
+    c = (x + out, y, F + z + up) if back == 'X' else (x, y + out, F + z + up)
+    n0 = s.mark(); s.pillow(m, c, size, size, thick)                    # made lying flat, then stood up
+    s.spin(n0, c, 'Y', lean - 90) if back == 'X' else s.spin(n0, c, 'X', 90 - lean)
+    if turn: s.spin(n0, (x, y, F + z), 'Z', turn)
+
+
+def picture(wall_x, yc, zc, w, h, cell, face):
+    """A framed print on a wall that runs along Y. face: +1 if it looks towards +X, -1 towards -X. cell: which of the three prints."""
+    xa, xb = wall_x, wall_x + face * 0.025
+    s.box(M["dark"], min(xa, xb), yc - w / 2, F + zc - h / 2, max(xa, xb), yc + w / 2, F + zc + h / 2, skip="x" if face > 0 else "X")
+    for inset, m, out in ((0.012, M["white"], 0.001), (0.07, M["art"], 0.002)):                  # a white mount, and the print in it
+        y0, y1, z0, z1, x = yc - w / 2 + inset, yc + w / 2 - inset, F + zc - h / 2 + inset, F + zc + h / 2 - inset, xb + face * out
+        pts = [(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)] if face > 0 else [(x, y1, z0), (x, y0, z0), (x, y0, z1), (x, y1, z1)]
+        s.quad(m, pts, uvs=[(cell / 3, 0), ((cell + 1) / 3, 0), ((cell + 1) / 3, 1), (cell / 3, 1)] if m is M["art"] else None)
+
+
+def chair(cx, cy, by, m=None):
+    """A dining chair. by: +1 or -1, the side its back is on (along Y)."""
+    m = m or M["linen"]
+    for dx in (-0.18, 0.18):
+        for dy in (-0.18, 0.18): furn(M["dark"], cx + dx, cy + dy, 0.03, 0.03, 0.42)
+    furn(m, cx, cy, 0.44, 0.44, 0.07, 0.41, soft=0.025)
+    n0 = s.mark()
+    for dx in (-0.16, 0.16): furn(M["dark"], cx + dx, cy + by * 0.2, 0.025, 0.03, 0.2, 0.42)
+    furn(m, cx, cy + by * 0.2, 0.42, 0.05, 0.36, 0.52, soft=0.022)
+    s.spin(n0, (cx, cy + by * 0.2, F + 0.44), 'X', -by * 7)
+
+
+def sofa(x0, x1, y0, y1, m):
+    """A sofa whose back is on the +X side (before the mirror): feet, a base, arms, three seats and three back cushions."""
+    cy = (y0 + y1) / 2
+    for x in (x0 + 0.08, x1 - 0.08):
+        for y in (y0 + 0.08, cy, y1 - 0.08): furn(M["dark"], x, y, 0.05, 0.05, 0.10)
+    s.rbox(m, x0 + 0.02, y0, F + 0.10, x1, y1, F + 0.30, r=0.03)
+    s.rbox(m, x1 - 0.22, y0, F + 0.10, x1, y1, F + 0.78, r=0.06, seg=3)
+    for y in (y0, y1 - 0.20): s.rbox(m, x0 + 0.02, y, F + 0.10, x1 - 0.05, y + 0.20, F + 0.60, r=0.06, seg=3)
+    n = 3; cd = (y1 - y0 - 0.40) / n
+    for k in range(n):
+        ya = y0 + 0.20 + k * cd
+        s.rbox(m, x0, ya + 0.004, F + 0.30, x1 - 0.24, ya + cd - 0.004, F + 0.46, r=0.05, seg=3)
+        n0 = s.mark(); s.rbox(m, x1 - 0.42, ya + 0.008, F + 0.45, x1 - 0.23, ya + cd - 0.008, F + 0.86, r=0.075, seg=3)
+        s.spin(n0, (x1 - 0.23, ya + cd / 2, F + 0.45), 'Y', 9)
+
+
+def armchair(cx, cy, m):
+    """An armchair whose back is on the +Y side."""
+    x0, x1, y0, y1 = cx - 0.4, cx + 0.4, cy - 0.4, cy + 0.41
+    for x in (x0 + 0.07, x1 - 0.07):
+        for y in (y0 + 0.07, y1 - 0.07): furn(M["dark"], x, y, 0.04, 0.04, 0.16)
+    s.rbox(m, x0, y0 + 0.02, F + 0.16, x1, y1, F + 0.34, r=0.04, seg=3)
+    s.rbox(m, x0 + 0.10, y0, F + 0.34, x1 - 0.10, y1 - 0.16, F + 0.47, r=0.05, seg=3)
+    for x in (x0, x1 - 0.10): s.rbox(m, x, y0 + 0.02, F + 0.16, x + 0.10, y1, F + 0.58, r=0.045, seg=3)
+    s.rbox(m, x0, y1 - 0.16, F + 0.16, x1, y1, F + 0.80, r=0.06, seg=3)
+    cushion(M["accent"], cx, y1 - 0.30, 0.46, 0.38, lean=14, back='Y', thick=0.13)
+
+
+def bed(x0, x1, y0, y1):
+    """A bed with its head against the wall on the +X side: x1 is the front of the headboard."""
+    cx, cy, d = (x0 + x1) / 2, (y0 + y1) / 2, y1 - y0
+    furn(M["dark"], cx, cy, x1 - x0 - 0.24, d - 0.24, 0.10)                                      # a plinth, set back
+    s.box(M["oak"], x0, y0, F + 0.10, x1, y1, F + 0.28)
+    s.rbox(M["white"], x0 + 0.05, y0 + 0.05, F + 0.28, x1 - 0.02, y1 - 0.05, F + 0.50, r=0.06, seg=3)      # mattress
+    s.rbox(M["linen"], x0 + 0.03, y0 + 0.025, F + 0.34, x1 - 0.66, y1 - 0.025, F + 0.56, r=0.05, seg=3)     # the duvet, down its sides
+    s.rbox(M["linen"], x1 - 0.82, y0 + 0.03, F + 0.50, x1 - 0.62, y1 - 0.03, F + 0.61, r=0.05, seg=3)      # and folded back
+    s.rbox(M["accent"], x0 + 0.14, y0 + 0.005, F + 0.37, x0 + 0.66, y1 - 0.005, F + 0.578, r=0.03)         # a throw across the foot
+    n = 3 if d > 1.7 else 2; pw = (d + 0.1) / n                                                 # the headboard: padded panels
+    for k in range(n): s.rbox(M["fabric"], x1, y0 - 0.05 + k * pw + 0.004, F + 0.10, x1 + 0.09, y0 - 0.05 + (k + 1) * pw - 0.004, F + 1.12, r=0.035, seg=3)
+    half = d / 4
+    for sgn in (-1, 1):
+        n0 = s.mark(); s.pillow(M["white"], (x1 - 0.28, cy + sgn * half, F + 0.50 + 0.10), 0.50, min(0.76, d / 2 - 0.05), 0.20)
+        s.spin(n0, (x1 - 0.53, cy, F + 0.50), 'Y', -22)
+    cushion(M["accent"], x1 - 0.66, cy + half * 0.5, 0.60, 0.40, lean=28); cushion(M["fabric"], x1 - 0.67, cy - half * 0.8, 0.60, 0.36, lean=30, turn=6)
+
+
+def bedside(cx, cy):
+    for dx in (-0.17, 0.17):
+        for dy in (-0.17, 0.17): furn(M["dark"], cx + dx, cy + dy, 0.03, 0.03, 0.16)
+    s.box(M["oak"], cx - 0.225, cy - 0.225, F + 0.16, cx + 0.225, cy + 0.225, F + 0.50, top=M["oak_t"])
+    s.box(M["dark"], cx - 0.231, cy - 0.20, F + 0.325, cx - 0.225, cy + 0.20, F + 0.335, skip="X")        # the line of the drawer
+    cyl(M["ceramic"], cx, cy, 0.50, 0.57, 0.055, 0.03, seg=12)
+    sw.tube(M["shade"], (cx, cy, F + 0.56), (cx, cy, F + 0.76), 0.09, 0.065, seg=12); lamp((s.X(cx), cy, F + 0.9), 12, INT, 0.1)
+
+
+def wardrobe(x0, x1, y_back, y_front, h=2.3, doors=5):
+    """A run of cupboards along X: doors with a fine gap between them, slim handles."""
+    sgn = 1 if y_front > y_back else -1; ya = y_front - sgn * 0.02
+    s.box(M["lacquer"], x0, min(y_back, ya), F, x1, max(y_back, ya), F + h, skip="z")
+    w = (x1 - x0) / doors
+    for k in range(doors):
+        a, c = x0 + k * w + 0.004, x0 + (k + 1) * w - 0.004
+        s.box(M["lacquer"], a, min(ya, y_front), F + 0.06, c, max(ya, y_front), F + h - 0.005, skip="y" if sgn > 0 else "Y")
+        hx = c - 0.05 if k % 2 == 0 else a + 0.05                                               # handles meet in pairs
+        sd.box(M["frame"], hx - 0.008, min(y_front, y_front + sgn * 0.02), F + 0.95, hx + 0.008, max(y_front, y_front + sgn * 0.02), F + 1.25)
+
+
+def stool(cx, cy):
+    cyl(M["dark"], cx, cy, 0.60, 0.625, 0.17, 0.18, seg=18); cyl(M["linen"], cx, cy, 0.625, 0.655, 0.17, 0.165, seg=18)
+    for dx in (-1, 1):
+        for dy in (-1, 1): sd.tube(M["frame"], (cx + dx * 0.10, cy + dy * 0.10, F + 0.60), (cx + dx * 0.16, cy + dy * 0.16, F), 0.012, 0.012, seg=6)
+    for a, c in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):  # the foot rest
+        sd.tube(M["frame"], (cx + a[0] * 0.145, cy + a[1] * 0.145, F + 0.22), (cx + c[0] * 0.145, cy + c[1] * 0.145, F + 0.22), 0.008, 0.008, seg=5)
+
+
+def lounge(cx, cy, sx):
+    """A low chair for the balcony. sx: +1 or -1, the side its back is on (along X)."""
+    for dx in (-0.22, 0.22):
+        for dy in (-0.22, 0.22): furn(M["dark"], cx + dx, cy + dy, 0.035, 0.035, 0.22)
+    s.box(M["dark"], cx - 0.275, cy - 0.275, F + 0.22, cx + 0.275, cy + 0.275, F + 0.26)
+    s.rbox(M["linen"], cx - 0.26, cy - 0.26, F + 0.26, cx + 0.26, cy + 0.26, F + 0.40, r=0.05, seg=3)
+    n0 = s.mark(); s.rbox(M["linen"], cx + sx * 0.20 - 0.045, cy - 0.26, F + 0.38, cx + sx * 0.20 + 0.045, cy + 0.26, F + 0.80, r=0.04, seg=3)
+    s.spin(n0, (cx + sx * 0.20, cy, F + 0.38), 'Y', sx * 8)
 
 
 # the inner leaf of the outside walls, and the front of the apartment: a 5 m sliding door and a bedroom window
 apt.box(M["wall_int"], X_R - 0.25, Y_F, z5, X_R - 0.12, AY1, z5 + WH, top=M["cut"], skip="zX")
 for x0, x1, a, c in [(4, 5, 0, WH), (10, 12.2, 0, WH), (14.8, 15.81, 0, WH), (5, 10, 2.5, WH), (12.2, 14.8, 2.5, WH), (12.2, 14.8, 0, 0.9)]:
     s.box(M["wall_int"], x0, Y_F, z5 + a, x1, Y_F + 0.25, z5 + c, top=M["cut"] if c == WH else None, skip="z" if a == 0 else "")
+    if a == 0: s.box(M["white"], x0, Y_F + 0.25, F, x1, Y_F + 0.25 + SKIRT[0], F + SKIRT[1], skip="z")
+apt.box(M["white"], X_R - 0.25 - SKIRT[0], Y_F + 0.25, F, X_R - 0.25, AY1 - 0.06, F + SKIRT[1], skip="z")
 for x in (5.0, 6.67, 8.33, 10.0): sd.box(M["frame"], x - 0.035, Y_F + 0.06, z5, x + 0.035, Y_F + 0.18, z5 + 2.5)
 sd.box(M["frame"], 5, Y_F + 0.06, z5 + 2.44, 10, Y_F + 0.18, z5 + 2.5)
 for x0, x1 in ((5.035, 6.635), (8.365, 9.965)):               # the middle leaf of the door stands open
@@ -680,6 +869,7 @@ for a, c in [(0.9, 0.96), (2.44, 2.5)]: sd.box(M["frame"], 12.2, Y_F + 0.06, z5 
 sd.box(M["frame"], 13.46, Y_F + 0.06, z5 + 0.9, 13.54, Y_F + 0.18, z5 + 2.5)
 sg.quad(M["glass"], [(12.2, Y_F + 0.12, z5 + 0.96), (14.8, Y_F + 0.12, z5 + 0.96), (14.8, Y_F + 0.12, z5 + 2.44), (12.2, Y_F + 0.12, z5 + 2.44)])
 curtain(apt, s.X(4.95), s.X(4.2), Y_F + 0.36, F, z5 + WH - 0.05); curtain(apt, s.X(10.85), s.X(10.05), Y_F + 0.36, F, z5 + WH - 0.05)
+curtain(apt, s.X(12.15), s.X(11.45), Y_F + 0.36, F, z5 + WH - 0.05); curtain(apt, s.X(15.55), s.X(14.85), Y_F + 0.36, F, z5 + WH - 0.05)      # the bedroom window
 # floors
 q_up(apt, M["oak_floor"], AX0 + 0.06, X_R - 0.25, Y_F + 0.25, AY1, F)
 q_up(s, M["tile"], 11.06, X_R - 0.25, 2.06, AY1 - 0.06, F + 0.012)
@@ -699,56 +889,109 @@ for x, y in ((-5.2, -3.0), (-5.6, 3.0), (0.8, -3.0), (0.6, 3.0)): lamp((x, y, z5
 for x in (-5, 3, 11): lamp((x, 5.3, z5 + WH - 0.4), 40, INT, 0.2)
 # living room
 furn(M["rug"], 7.2, -3.6, 3.4, 2.7, 0.02)
-furn(M["dark"], 4.4, -3.6, 0.45, 2.4, 0.42); s.box(M["dark"], 4.07, -4.4, F + 0.85, 4.12, -2.8, F + 1.75)       # console + screen
-furn(M["fabric"], 9.3, -3.6, 1.0, 2.6, 0.42, soft=0.06); furn(M["fabric"], 9.72, -3.6, 0.24, 2.6, 0.82, soft=0.06)  # sofa
-furn(M["fabric"], 9.3, -2.36, 1.0, 0.22, 0.62, soft=0.05); furn(M["fabric"], 9.3, -4.84, 1.0, 0.22, 0.62, soft=0.05)
-for cy in (-4.2, -3.6, -3.0): furn(M["linen"], 9.2, cy, 0.7, 0.54, 0.14, 0.42, soft=0.05)
-for cy in (-4.45, -2.75): furn(M["rug"], 9.5, cy, 0.16, 0.42, 0.40, 0.56, soft=0.06)                            # cushions
-furn(M["oak"], 7.1, -3.6, 0.7, 1.2, 0.05, 0.3); furn(M["dark"], 7.1, -3.6, 0.5, 1.0, 0.3)                      # coffee table
-furn(M["white"], 7.1, -3.3, 0.22, 0.3, 0.03, 0.35); furn(M["art"], 7.0, -3.9, 0.16, 0.16, 0.14, 0.35)
-furn(M["linen"], 6.2, -1.9, 0.8, 0.8, 0.4, soft=0.07); furn(M["linen"], 6.2, -1.56, 0.8, 0.14, 0.75, soft=0.05)  # armchair
+# the wall behind the screen: oak slats on a dark board, a long low cabinet under it
+s.box(M["dark"], 4.06, -4.95, F, 4.076, -2.25, z5 + WH - 0.02, skip="xz")
+y = -4.95
+while y < -2.25 - 0.045:
+    s.box(M["oak_t"], 4.076, y, F, 4.098, y + 0.045, z5 + WH - 0.02, skip="xzZ"); y += 0.075
+s.box(M["dark"], 4.098, -4.4, F + 0.85, 4.128, -2.8, F + 1.75, skip="x")                                         # the screen
+for y in (-4.7, -3.6, -2.5):
+    for x in (4.2, 4.52): furn(M["dark"], x, y, 0.04, 0.04, 0.14)
+s.box(M["oak"], 4.098, -4.8, F + 0.14, 4.60, -2.4, F + 0.46, top=M["oak_t"], skip="x")
+for k in range(4): s.box(M["oak"], 4.60, -4.8 + k * 0.6 + 0.004, F + 0.15, 4.62, -4.8 + (k + 1) * 0.6 - 0.004, F + 0.45, skip="x")
+furn(M["dark"], 4.22, -3.6, 0.09, 0.9, 0.06, 0.46)                                                              # sound bar
+books(4.38, -2.72, 0.46, 3, turn=8); vase(M["ceramic"], 4.36, -4.5, 0.46, 0.24, 0.07, 0.2)
+cyl(M["clay"], 4.4, -4.2, 0.46, 0.56, 0.05, 0.075, seg=12)
+sofa(8.8, 9.84, -4.95, -2.25, M["fabric"])
+cushion(M["accent"], 9.30, -4.48, 0.46, 0.42, lean=18, turn=-10); cushion(M["linen"], 9.27, -4.08, 0.46, 0.36, lean=22, turn=6); cushion(M["accent"], 9.30, -2.72, 0.46, 0.40, lean=18, turn=8)
+# coffee table: an oak top on two dark blades, a shelf below; books and a bowl
+s.box(M["oak_t"], 6.75, -4.2, F + 0.31, 7.45, -3.0, F + 0.35)
+for dy in (-0.45, 0.45): furn(M["dark"], 7.1, -3.6 + dy, 0.56, 0.03, 0.31)
+furn(M["oak_t"], 7.1, -3.6, 0.5, 0.87, 0.02, 0.10)
+books(7.02, -3.28, 0.35, 2, turn=-12); cyl(M["clay"], 7.15, -3.86, 0.35, 0.40, 0.06, 0.105, seg=16); books(7.1, -3.6, 0.12, 2, turn=4)
+armchair(6.2, -1.9, M["linen"])
 sd.box(M["frame"], 10.48, -5.72, F, 10.52, -5.68, F + 1.5); sw.tube(M["shade"], (10.5, -5.7, F + 1.5), (10.5, -5.7, F + 1.78), 0.15, 0.11, seg=14)  # floor lamp
+cyl(M["dark"], 10.5, -5.7, 0.0, 0.02, 0.14, seg=16)
 lamp((s.X(10.5), -5.7, F + 1.66), 60, INT, 0.16)
-plant(10.45, -1.95, 0.0, 0.5, 1.4)
-for y0, y1 in ((-5.9, -4.5), (-2.0, -0.4)):                                                                    # two pictures on the bedroom wall
-    s.box(M["dark"], 10.90, y0, F + 1.0, 10.94, y1, F + 1.9, skip="X"); s.box(M["art"], 10.885, y0 + 0.12, F + 1.12, 10.90, y1 - 0.12, F + 1.78, skip="X")
+plant(4.56, -5.5, 0.0, 0.5, 1.4)                                                                               # in the corner by the window, out of the way to the bedroom
+picture(10.94, -5.55, 1.5, 0.62, 0.82, 0, -1); picture(10.94, -4.75, 1.5, 0.62, 0.82, 1, -1)                    # two prints behind the sofa
+picture(10.94, -1.2, 1.5, 0.84, 1.12, 2, -1)                                                                   # and a large one by the bedroom door
 # dining
-furn(M["oak"], 8.6, 0.0, 2.1, 1.0, 0.06, 0.7)
-for dx in (-0.9, 0.9):
-    for dy in (-0.38, 0.38): furn(M["dark"], 8.6 + dx, dy, 0.07, 0.07, 0.7)
+furn(M["oak"], 8.6, 0.0, 2.1, 1.0, 0.04, 0.71); furn(M["dark"], 8.6, 0.0, 1.84, 0.74, 0.06, 0.65)
+for dx in (-0.93, 0.93):
+    for dy in (-0.38, 0.38): furn(M["dark"], 8.6 + dx, dy, 0.06, 0.06, 0.65)
 for dx in (-0.6, 0, 0.6):
-    for dy, sgn in ((-0.75, -1), (0.75, 1)):
-        furn(M["linen"], 8.6 + dx, dy, 0.44, 0.44, 0.45, soft=0.04); furn(M["linen"], 8.6 + dx, dy + sgn * 0.2, 0.44, 0.06, 0.42, 0.45, soft=0.025)
+    for dy, sgn in ((-0.75, -1), (0.75, 1)): chair(8.6 + dx, dy, sgn)
+vase(M["ceramic"], 8.42, 0.02, 0.75, 0.26, 0.08, 0.2); cyl(M["clay"], 8.98, -0.04, 0.75, 0.80, 0.07, 0.13, seg=16)
 for dx in (-0.5, 0.5):                                                                                         # two pendants over the table
     sw.tube(M["shade"], (8.6 + dx, 0, F + 1.56), (8.6 + dx, 0, F + 1.80), 0.085, 0.045, seg=12); sd.box(M["frame"], 8.6 + dx - 0.008, -0.008, F + 1.80, 8.6 + dx + 0.008, 0.008, z5 + WH)
     lamp((s.X(8.6 + dx), 0, F + 1.5), 40, INT, 0.1)
-# kitchen along the corridor wall, and an island
-furn(M["dark"], 8.6, 4.1, 3.4, 0.62, 0.88); furn(M["white"], 8.6, 4.09, 3.4, 0.66, 0.04, 0.88)
-furn(M["white"], 8.6, 4.24, 3.4, 0.36, 0.7, 1.5); furn(M["dark"], 10.62, 4.08, 0.66, 0.68, 2.2)
-furn(M["dark"], 8.0, 4.09, 0.6, 0.5, 0.012, 0.92)                                                             # hob
-furn(M["white"], 8.6, 2.3, 2.4, 0.9, 0.88); furn(M["oak"], 8.6, 2.3, 2.5, 1.0, 0.05, 0.88)
-for dx in (-0.7, 0, 0.7): furn(M["dark"], 8.6 + dx, 1.55, 0.36, 0.36, 0.05, 0.62, soft=0.02); furn(M["dark"], 8.6 + dx, 1.55, 0.05, 0.05, 0.62)
+# kitchen along the corridor wall: dark fronts under a stone worktop, wall cupboards with a light under them, a tall unit with the oven
+KX0, KX1, KF, KB = 6.9, 10.3, 3.79, AY1 - 0.06                                                                 # the run, the line of its fronts, the wall
+s.box(M["dark"], KX0, KF + 0.07, F, KX1, KB, F + 0.10, skip="zY")                                               # the plinth, set back
+s.box(M["dark"], KX0, KF + 0.02, F + 0.10, KX1, KB, F + 0.88, skip="Y")
+kw = (KX1 - KX0) / 6
+for k in range(6):
+    s.box(M["dark"], KX0 + k * kw + 0.004, KF, F + 0.105, KX0 + (k + 1) * kw - 0.004, KF + 0.02, F + 0.86, skip="Y")
+    s.box(M["white"], KX0 + k * kw + 0.004, 4.06, F + 1.505, KX0 + (k + 1) * kw - 0.004, 4.08, F + 2.245, skip="Y")
+s.box(M["counter"], KX0, KF - 0.02, F + 0.88, KX1, KB, F + 0.91, skip="Y")                                       # worktop
+s.box(M["counter"], KX0, KB - 0.02, F + 0.91, KX1, KB, F + 1.50, skip="Yz")                                     # and the wall above it
+s.box(M["white"], KX0, 4.08, F + 1.50, KX1, KB, F + 2.25, skip="Y")
+sw.box(M["shade"], KX0 + 0.1, 4.20, F + 1.492, KX1 - 0.1, 4.24, F + 1.5)
+for k in range(6): lamp((s.X(KX0 + 0.3 + k * 0.56), 4.2, F + 1.40), 4.5, INT, 0.14)
+s.box(M["dark"], 7.6, 3.86, F + 0.91, 8.2, 4.34, F + 0.916, skip="z")                                           # hob
+s.box(M["dark"], 9.2, 3.92, F + 0.91, 9.75, 4.32, F + 0.914, skip="z")                                          # sink
+sd.tube(M["frame"], (9.47, 4.37, F + 0.91), (9.47, 4.37, F + 1.20), 0.012, 0.012, seg=8); sd.tube(M["frame"], (9.47, 4.37, F + 1.20), (9.47, 4.20, F + 1.20), 0.012, 0.012, seg=8)
+sd.tube(M["frame"], (9.47, 4.20, F + 1.20), (9.47, 4.20, F + 1.15), 0.012, 0.012, seg=8)
+n0 = s.mark(); s.box(M["oak"], 8.55, 4.33, F + 0.91, 8.85, 4.35, F + 1.30); s.spin(n0, (8.7, 4.34, F + 0.91), 'X', -9)   # boards leaning on the wall
+n0 = s.mark(); s.box(M["oak_t"], 8.78, 4.30, F + 0.91, 9.0, 4.32, F + 1.20); s.spin(n0, (8.9, 4.31, F + 0.91), 'X', -12)
+for x, m, h in ((10.0, M["night"], 0.30), (10.1, M["ceramic"], 0.24), (10.18, M["clay"], 0.20)): cyl(m, x, 4.28 + (x - 10.0) * 0.3, 0.91, 0.91 + h, 0.035, 0.03, seg=10)
+s.box(M["dark"], 10.3, 3.76, F, 10.94, KB, F + 2.25, skip="zY")                                                 # the tall unit
+for a, c in ((0.10, 0.60), (0.61, 1.39), (1.40, 2.245)): s.box(M["dark"], 10.304, 3.74, F + a, 10.936, 3.76, F + c, skip="Y")
+sd.box(M["frame"], 10.36, 3.725, F + 1.30, 10.88, 3.74, F + 1.315); s.box(M["night"], 10.37, 3.737, F + 0.72, 10.87, 3.74, F + 1.26, skip="Y")   # the oven: a handle, a dark glass door
+furn(M["dark"], 8.6, 2.3, 2.3, 0.8, 0.08); s.box(M["white"], 7.4, 1.85, F + 0.08, 9.8, 2.75, F + 0.88)             # the island
+furn(M["oak"], 8.6, 2.3, 2.5, 1.0, 0.04, 0.88)
+for dx in (-0.7, 0, 0.7): stool(8.6 + dx, 1.55)
+cyl(M["ceramic"], 9.2, 2.3, 0.92, 0.985, 0.09, 0.15, seg=18)                                                    # a bowl of oranges
+for dx, dy, dz in ((-0.05, -0.03, 0), (0.05, -0.02, 0), (0.0, 0.055, 0), (0.0, 0.0, 0.055)): s.ball(M["citrus"], (9.2 + dx, 2.3 + dy, F + 1.005 + dz), 0.04, seg=10)
+books(8.0, 2.35, 0.92, 2, turn=20)
 sw.box(M["shade"], 7.6, 2.28, z5 + WH - 0.82, 9.6, 2.32, z5 + WH - 0.79)                                        # light bar over the island
 for x in (7.7, 9.5): sd.box(M["frame"], x - 0.008, 2.292, z5 + WH - 0.78, x + 0.008, 2.308, z5 + WH)
 for x in (8.0, 9.2): lamp((s.X(x), 2.3, z5 + WH - 0.9), 36, INT, 0.12)
-furn(M["dark"], 4.3, 2.6, 0.36, 1.5, 0.85)                                                                    # hall cabinet
+# hall: a sideboard with a print over it
+for y in (1.95, 3.25):
+    for x in (4.18, 4.42): furn(M["dark"], x, y, 0.035, 0.035, 0.14)
+s.box(M["oak"], 4.075, 1.85, F + 0.14, 4.465, 3.35, F + 0.85, top=M["oak_t"], skip="x")
+for k in range(3): s.box(M["oak"], 4.465, 1.85 + k * 0.5 + 0.004, F + 0.15, 4.48, 1.85 + (k + 1) * 0.5 - 0.004, F + 0.84, skip="x")
+vase(M["ceramic"], 4.3, 2.15, 0.85, 0.30, 0.085, 0.22, 3); books(4.3, 3.0, 0.85, 3, turn=-6); cyl(M["clay"], 4.28, 2.62, 0.85, 0.90, 0.06, 0.10, seg=14)
+picture(4.06, 2.6, 1.55, 0.72, 0.96, 2, 1)
 # bedroom one
-furn(M["oak"], 14.6, -4.1, 2.2, 1.9, 0.25); furn(M["linen"], 14.6, -4.1, 2.1, 1.8, 0.22, 0.25, soft=0.06); furn(M["fabric"], 14.1, -4.1, 1.1, 1.84, 0.06, 0.46, soft=0.03)
-furn(M["dark"], 15.68, -4.1, 0.1, 2.1, 1.05); furn(M["white"], 15.3, -4.55, 0.4, 0.6, 0.13, 0.47, soft=0.05); furn(M["white"], 15.3, -3.65, 0.4, 0.6, 0.13, 0.47, soft=0.05)
-for cy in (-5.35, -2.85):
-    furn(M["oak"], 15.45, cy, 0.45, 0.45, 0.5); sw.tube(M["shade"], (15.45, cy, F + 0.56), (15.45, cy, F + 0.76), 0.09, 0.065, seg=12); lamp((s.X(15.45), cy, F + 0.9), 12, INT, 0.1)
-furn(M["dark"], 12.7, -1.86, 3.0, 0.58, 2.3); furn(M["rug"], 12.6, -4.1, 1.6, 2.4, 0.02)
+bed(13.5, 15.65, -5.05, -3.15)
+for cy in (-5.35, -2.85): bedside(15.45, cy)
+books(15.42, -2.92, 0.50, 2, turn=10)
+wardrobe(11.2, 14.2, -1.56, -2.15)
+furn(M["rug"], 12.6, -4.1, 1.6, 2.4, 0.02)
+picture(15.75, -4.1, 1.72, 0.62, 0.82, 0, -1)                                                                  # over the bed
 # bedroom two
-furn(M["oak"], 14.7, 0.3, 2.1, 1.5, 0.25); furn(M["linen"], 14.7, 0.3, 2.0, 1.4, 0.22, 0.25, soft=0.06); furn(M["fabric"], 14.2, 0.3, 1.0, 1.44, 0.06, 0.46, soft=0.03)
-furn(M["dark"], 15.68, 0.3, 0.1, 1.6, 1.0); furn(M["white"], 15.3, 0.3, 0.4, 0.7, 0.13, 0.47, soft=0.05)
-furn(M["oak"], 12.2, -1.1, 1.4, 0.6, 0.05, 0.72); furn(M["dark"], 12.2, -1.1, 1.3, 0.5, 0.72); furn(M["linen"], 12.2, -0.45, 0.45, 0.45, 0.45, soft=0.04)
-furn(M["dark"], 13.4, 1.66, 2.6, 0.56, 2.3)
+bed(13.65, 15.65, -0.45, 1.05)
+bedside(15.45, -0.85)
+s.box(M["oak"], 11.5, -1.4, F + 0.72, 12.9, -0.8, F + 0.75)                                                      # a desk
+for x in (11.52, 12.88): furn(M["dark"], x, -1.1, 0.03, 0.56, 0.72)
+books(11.85, -1.15, 0.75, 3, turn=-8); chair(12.2, -0.45, 1)
+wardrobe(12.1, 14.7, 1.94, 1.38)
 # bathroom
-furn(M["white"], 14.8, 3.8, 1.8, 0.85, 0.55, soft=0.08); furn(M["white"], 12.3, 4.1, 1.3, 0.5, 0.85); s.box(M["dark"], 11.75, 4.36, F + 1.1, 12.85, 4.40, F + 1.9, skip="Y")
+for a, c, e, g in ((13.9, 3.375, 15.7, 3.455), (13.9, 4.145, 15.7, 4.225), (13.9, 3.455, 13.98, 4.145), (15.62, 3.455, 15.7, 4.145)):    # the bath: four sides and a bottom
+    s.box(M["white"], a, c, F, e, g, F + 0.56, skip="z")
+s.box(M["white"], 13.98, 3.455, F + 0.12, 15.62, 4.145, F + 0.14, skip="z")
+s.box(M["oak"], 11.65, 3.87, F + 0.30, 12.95, KB, F + 0.82, skip="Y"); s.box(M["counter"], 11.63, 3.85, F + 0.82, 12.97, KB, F + 0.85, skip="Y")   # the basin's cabinet, hung on the wall
+cyl(M["ceramic"], 12.3, 4.1, 0.85, 0.97, 0.15, 0.20, seg=18)
+sd.tube(M["frame"], (12.3, 4.33, F + 0.85), (12.3, 4.33, F + 1.10), 0.011, 0.011, seg=8); sd.tube(M["frame"], (12.3, 4.33, F + 1.10), (12.3, 4.20, F + 1.10), 0.011, 0.011, seg=8)
+s.box(M["dark"], 11.75, KB - 0.03, F + 1.1, 12.85, KB, F + 1.9, skip="Y")
 furn(M["white"], 15.3, 2.5, 0.42, 0.6, 0.42, soft=0.06)
-# balcony: a small table, two chairs, plants
-furn(M["oak"], 8.9, -7.4, 0.6, 0.6, 0.05, 0.5); furn(M["dark"], 8.9, -7.4, 0.08, 0.08, 0.5)
-for dx in (-0.85, 0.85): furn(M["linen"], 8.9 + dx, -7.4, 0.55, 0.55, 0.4, soft=0.05); furn(M["linen"], 8.9 + dx * 1.28, -7.4, 0.08, 0.55, 0.4, 0.4, soft=0.03)
+# balcony: a round table, two low chairs, plants
+cyl(M["oak"], 8.9, -7.4, 0.50, 0.53, 0.31, seg=24); cyl(M["dark"], 8.9, -7.4, 0.02, 0.50, 0.03, seg=8); cyl(M["dark"], 8.9, -7.4, 0.0, 0.02, 0.2, seg=16)
+for sx in (-1, 1): lounge(8.9 + sx * 0.85, -7.4, sx)
+cyl(M["clay"], 8.9, -7.4, 0.53, 0.61, 0.04, 0.06, seg=12)
 for x, r in ((4.7, 0.5), (11.4, 0.42), (15.3, 0.5)): plant(x, -7.55, 0.0, r, 1.0)
 # the route through the plan: door, living room, balcony
 RZ = F + 0.035
@@ -826,7 +1069,7 @@ LM_FULL = LM
 
 def bake():
     """Lightmaps for the architecture (one per atlas, shared by the meshes that name it), vertex light for the planting."""
-    tmp = os.path.join(HERE, ".bake"); os.makedirs(tmp, exist_ok=True)
+    tmp = os.path.join(HERE, ".bake" if LM_FULL >= 2048 else ".bake-draft"); os.makedirs(tmp, exist_ok=True)
     sc.render.engine = 'CYCLES'; cy = sc.cycles
     cy.device, cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 'CPU', SPP, False, False
     cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 4, 3, 0, 0, 6
@@ -847,6 +1090,8 @@ def bake():
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=3.0 / LM, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode='OBJECT')
+        if ONLY and name not in ONLY:                      # laid out as before (the layout does not change with the same meshes), light kept
+            log(f"kept lightmap '{name}' as it was baked last"); continue
         img = bpy.data.images.new("lm_" + name, LM, LM, alpha=True, float_buffer=True)
         for m in {m for o in objs for m in o.data.materials}:
             m.node_tree.nodes["LM"].image = img; m.node_tree.nodes.active = m.node_tree.nodes["LM"]
@@ -918,6 +1163,14 @@ def bake():
 
 os.makedirs(OUT, exist_ok=True)
 if BAKE: bake()
+# Where the page takes its reflections for the polished surfaces: one look round from the middle of the living room,
+# and the box of that room, so a reflection lands where its wall or window really is. In the page's axes (y up, z = -Y).
+lmj = os.path.join(OUT, "lightmaps.json")
+if os.path.exists(lmj):
+    info = json.load(open(lmj))
+    info["room"] = {"map": "apt", "eye": [round(s.X(7.5), 2), round(F + 1.32, 2), 1.4],
+                    "min": [round(s.X(10.94), 2), round(F, 2), round(-(AY1 - 0.06), 2)], "max": [round(X_R - 0.25, 2), round(zc, 2), round(-(Y_F + 0.14), 2)]}
+    json.dump(info, open(lmj, "w"), indent=1)
 for o in lc.objects: o.hide_viewport = True                 # lamps stay in the .blend, and out of the export
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "oddalab_hero.blend"))
