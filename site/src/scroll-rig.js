@@ -20,7 +20,7 @@ export async function createScrollScene({
   track = section.querySelector('.scroll3d__track'),   // when present: the timeline plays over its height, not the whole section's
   base = './hero/',              // folder with stops.json + the .glb
   vhPerSecond = 60,              // scroll distance per second of Blender timeline, in viewport heights x 100
-  damping = 7,                   // higher = camera follows the scroll more tightly; 0 = no smoothing
+  damping = 7,                   // stiffness of the spring the camera follows the scroll on: higher = tighter; 0 = no smoothing
   maxDpr = 2,                    // device-pixel-ratio cap (use 1.5 on phones if the scene is heavy)
   maxPortraitFov = 80,           // on narrow screens the vertical FOV widens up to this, to keep the building in frame
   environment = true,            // neutral image-based light; pass a THREE.Texture to use your own, false for none
@@ -115,7 +115,7 @@ export async function createScrollScene({
   }
 
   // ---- scroll -> progress
-  let target = 0, current = -1, activeStop = -1, visible = true, raf = 0, last = 0, ready = false, disposed = false;
+  let target = 0, current = -1, speed = 0, activeStop = -1, visible = true, raf = 0, last = 0, ready = false, disposed = false;
   function readScroll() {
     const r = section.getBoundingClientRect(), total = span(r);
     target = total > 0 ? clamp(-r.top / total) : 0;
@@ -163,8 +163,16 @@ export async function createScrollScene({
     readScroll();
     let goal = api.hold ?? target;
     if (reduce.matches) goal = stops[nearest(goal)].t;              // reduced motion: cut from stop to stop, no travelling
-    const next = (current < 0 || damping <= 0 || reduce.matches) ? goal : current + (goal - current) * (1 - Math.exp(-damping * dt));
-    const settled = Math.abs(goal - next) < 0.0004;
+    // The camera follows the scroll like a weight on a spring that does not swing (critically damped): it sets off
+    // gently and comes to rest gently, so a wheel's steps do not show. `damping` is how stiff the spring is.
+    let next = goal;
+    if (current < 0 || damping <= 0 || reduce.matches) speed = 0;
+    else {
+      const w = damping * 0.84, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), c = current - goal, t = (speed + w * c) * dt;
+      speed = (speed - w * t) * e; next = goal + (c + t) * e;
+    }
+    const settled = Math.abs(goal - next) < 0.0004 && Math.abs(speed) < 0.004;
+    if (settled) speed = 0;
     current = clamp(settled ? goal : next);
     const busy = apply(current, dt);
     if (!settled || busy) raf = requestAnimationFrame(frame);      // render only while something is moving

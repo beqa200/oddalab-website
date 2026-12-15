@@ -318,7 +318,7 @@ html.walking .site-header { opacity: 0; visibility: hidden; }
 .scenes { position: relative; z-index: 1; padding-bottom: 14vh; pointer-events: none; transition: opacity var(--move); }
 .scene {
   position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; align-content: center;
-  min-height: 100vh; min-height: 100lvh; margin-top: calc(24vh + var(--walk, 6) * 10vh); padding: calc(var(--header-h) + 4px) var(--side) 44px;   /* --walk: metres walked to this room (index.html, and src/walk.js from the route itself) */
+  min-height: 100vh; min-height: 100lvh; margin-top: calc(24vh + var(--walk, 6) * 10vh); padding: calc(var(--header-h) + 4px) var(--side) 44px;   /* --walk: how much walking and turning it takes to reach this room (index.html, and src/walk.js from the route itself) */
 }
 .scene:first-child { margin-top: max(4vh, calc(var(--walk, 5.5) * 10vh - 44vh)); }      /* the first walk begins at the tour's last stop, before the sections do */
 .scene > * { pointer-events: auto; }

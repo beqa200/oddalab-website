@@ -127,12 +127,19 @@ The light is baked in Blender and applied in the browser by `site/src/tour.js`:
   a custom property, and reads it through its second set of texture coordinates.
 - Trees and shrubs are thousands of small leaf cards. Their light is stored per vertex.
 - Glass reflects a dusk sky that `tour.js` generates. Lamps and the aqua lines get a soft glow.
+- Inside the apartment the polished surfaces (floor, worktops, lacquer, the dark screen) reflect the room
+  itself. `tour.js` photographs the living room once into a cube map, from the point `lightmaps.json` names
+  under `"room"`, and looks every reflection up where its ray meets the walls of that room (the box in the
+  same entry), so the lamps and the window lie on the floor where they should. `build_scene.py` writes that
+  entry. The table `FINISH` in `tour.js` says how glossy each material is and how strongly it reflects.
 - Phones, and machines that turn out to be slow, skip the glow pass. Everything else is the same.
 
-`scroll-rig.js` is the skill's rig with seven small changes, each with a comment in the file: an `authoredAspect`
+`scroll-rig.js` is the skill's rig with eight small changes, each with a comment in the file: an `authoredAspect`
 option for the phone camera, an `onSetup` hook that is awaited (lightmaps load before the first frame), an
 `antialias` option, a `draw` hook and an `onResize` hook (for the glow pass), the Draco loader replaced by
-the much smaller meshopt decoder, and the model address in `stops.json` may be a full URL as well as a file name.
+the much smaller meshopt decoder, the model address in `stops.json` may be a full URL as well as a file name,
+and the camera follows the scroll like a weight on a spring that does not swing (it sets off gently and comes
+to rest gently, so the steps of a mouse wheel do not show; `damping` is the stiffness of that spring).
 The walk added four things to what the rig returns: `view` (a camera to draw from in place of the
 timeline's), `onViewResize`, `onFrame` (runs after the timeline is set and before each drawing, so there is
 still one loop and one drawing per frame) and `hold` (keeps the timeline at one place whatever the scroll
@@ -155,10 +162,20 @@ the track, and scroll over the picture, which stays in place.
   stay the view drifts a few degrees, so the room is never a frozen picture. `data-side` on the section says
   which side the panel takes; the view is turned towards the other side.
 - Between two stays the camera walks. The route is found on the same plan that stops a free visitor (below),
-  so it goes through doorways and round furniture, and the head looks along the route and settles on the next
-  view as it arrives. The space between two sections in the page is set from the length of the route
-  (`--walk`, in metres), so a long walk is not rushed. The values in `index.html` are only what the page uses
-  before the script has measured the routes.
+  so it goes through doorways and round furniture; its corners are then rounded as far as the furniture
+  allows. The head looks well ahead along the route and settles on the next view as it arrives. On a short
+  way it simply turns from one view to the next. A visit in `walk.json` can ask for more: `"gaze": "view"`
+  keeps the eyes on that visit's `look` point all the way there (the walk out to the balcony does this, so
+  the skyline comes into view and stays), and `"way": "long"` turns to it the long way round.
+- **Pace.** A walk is paced by what the eye has to take in, not by distance alone: a step costs the same
+  scroll whether it moves the feet 5 cm or turns the head about 1 degree (`GRAIN` and `SWING` in `walk.js`).
+  Each walk sets off slowly, keeps an even pace and slows into the next room (`RAMP`). The space between two
+  sections in the page is set from that effort (`--walk`), up to `LONGEST`, so the page does not grow without
+  end for the one long way to the bedroom. The values in `index.html` are only what the page uses before the
+  script has measured the routes. Last, the view follows the scroll on the same kind of spring as the tour's
+  camera (`FOLLOW`, a third of a second), which takes the steps out of a mouse wheel. With these the view
+  never turns more than 2.7 degrees or moves more than 15 cm for a hundredth of a screen of scrolling; before,
+  a turn could reach 8.5 degrees, which is half a turn in one notch of a wheel.
 - States for styling and tests are on the tour's `<section>`: the class `in-rooms`, `data-scene` (the section
   being read, empty during a walk) and `data-guide-at` (place and heading).
 
@@ -249,7 +266,7 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
 - **Budget:** `scene.glb` is 1.88 MB packed (5.14 MB before `npm run pack-model`), 54,654 triangles, 76 draw
   calls, 36 materials, seven textures of at most 2048 px. `check_glb` reports OK. The draw calls are inside the
   skill's limit of 120 and above its target of 60. The four lightmaps add 0.9 MB.
-- **Behaviour:** `tools/checks.mjs` passes all 73 checks in Chrome. `PARTS=rooms,static node tools/checks.mjs`
+- **Behaviour:** `tools/checks.mjs` passes all 74 checks in Chrome. `PARTS=rooms,static node tools/checks.mjs`
   runs only the parts named (the list is at the top of the file).
   - *The page:* the tour starts, no console errors or failed requests, the track gets its height from the
     timeline, the tour bar follows it; the header floats over the tour and becomes one bar when the page moves,
@@ -261,7 +278,8 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
     languages and confirms that nothing is wider than the screen, that the parts of the header stay clear of
     each other, that the names on the tour bar neither touch nor leave it, and that every glass panel is on
     screen.
-  - *The rooms (19 checks):* every section has its place, in the order of the page; over the tour itself nothing
+  - *The rooms (20 checks):* every section has its place, in the order of the page; the walk is paced so that
+    the view never turns more than 3.5 degrees or moves more than 20 cm for a hundredth of a screen; over the tour itself nothing
     has changed; every route from room to room keeps to open floor, at least 0.3 m from walls and furniture,
     in even steps and without a sudden turn of the head; half-way through each section's stay the view is at
     that section's place, looking where `walk.json` says, turned towards the side the glass leaves free, with

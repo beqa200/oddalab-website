@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Where the walk-through happens. Metres, in the model's own space as three.js loads it: x east, y up, z towards the garden (Blender's -y). What blocks the way is read from the model itself. Each room: where its button takes you (at), what you face on arrival (look), how far the head is tilted (tilt, degrees, optional), and the rectangle that counts as that room (area). Each visit: a section of the page (scene, its id), where the page's own walk stops for it (at), what it faces there (look) and the tilt. The sections are visited in the order they have on the page.",
+ "note": "Where the walk-through happens. Metres, in the model's own space as three.js loads it: x east, y up, z towards the garden (Blender's -y). What blocks the way is read from the model itself. Each room: where its button takes you (at), what you face on arrival (look), how far the head is tilted (tilt, degrees, optional), and the rectangle that counts as that room (area). Each visit: a section of the page (scene, its id), where the page's own walk stops for it (at), what it faces there (look) and the tilt. The sections are visited in the order they have on the page. On the way to a visit the head looks along the route; with gaze set to view, the eyes go to what that visit looks at and stay on it, whichever way the feet go. They turn to it by the short way round, or with way set to long by the other, for when the short way would sweep across a wall close by.",
  "floor": 16.63,
  "eye": 1.59,
  "bounds": {"x": [4.06, 15.75], "z": [-4.44, 8.22]},
@@ -19,7 +19,7 @@
   {"scene": "product", "room": "living", "at": [14.5, 1.6], "look": [9.6, 6.2], "tilt": -5},
   {"scene": "how", "room": "kitchen", "at": [13.8, 0.3], "look": [10.9, -2.6], "tilt": -9},
   {"scene": "team", "room": "bedroom", "at": [8.0, 2.9], "look": [4.4, 3.4], "tilt": -6},
-  {"scene": "about", "room": "balcony", "at": [12.4, 6.9], "look": [11.2, 1.0], "tilt": -4},
+  {"scene": "about", "room": "balcony", "at": [12.4, 6.9], "look": [11.2, 1.0], "tilt": -4, "gaze": "view", "way": "long"},
   {"scene": "demo", "room": "balcony", "at": [13.4, 7.4], "look": [5.84, 10.0], "tilt": -5}
  ]
 }

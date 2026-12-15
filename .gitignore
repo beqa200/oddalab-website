@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 *.blend1
 blender/.bake/
+blender/.bake-draft/

@@ -29,13 +29,47 @@ function duskSky(renderer) {
   return env;
 }
 
+// Inside the apartment the polished surfaces reflect the room itself: the lamps, the windows, the dusk outside.
+// The room is photographed once, from its middle, into a cube map. A reflection is then looked up where its ray
+// meets the walls of the room (a box), so the window's light lies on the floor in front of the window and not
+// just anywhere. The baked light already holds all the soft light, so the cube map adds reflections only, and
+// less of them where the baked light says a place is shut in (under a table, behind a sofa).
+// Each finish: roughness (lower is glossier) and how strongly it reflects.
+const FINISH = { OakFloor: [0.3, 1.3], Tile: [0.2, 1.4], Oak: [0.42, 0.9], OakTurned: [0.42, 0.9], Counter: [0.18, 1.3], Lacquer: [0.38, 0.8], Ceramic: [0.3, 0.9], Night: [0.25, 1], White: [0.3, 0.9], FurnitureDark: [0.24, 1], Frame: [0.3, 1], Art: [0.12, 0.8], WallInterior: [0.85, 0.6], Fabric: [1, 0.4], Linen: [1, 0.4], Accent: [1, 0.4], Rug: [1, 0.3], Curtain: [1, 0.4] };
+const CHUNK = THREE.ShaderChunk, TO_WORLD = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', SOFT = 'iblIrradiance += getIBLIrradiance( geometryNormal );', BAKED = 'irradiance += lightMapIrradiance;', SHINE = 'radiance += iblRadiance;';
+const canReflectRoom = CHUNK.envmap_physical_pars_fragment.includes(TO_WORLD) && [SOFT, BAKED, SHINE].every((line) => CHUNK.lights_fragment_maps.includes(line));
+function roomProbe(renderer, scene, room) {
+  const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  const eye = new THREE.CubeCamera(0.05, 400, target); eye.position.fromArray(room.eye); scene.add(eye);
+  return { target, eye, min: new THREE.Vector3().fromArray(room.min), max: new THREE.Vector3().fromArray(room.max), at: eye.position, take() { eye.update(renderer, scene); target.texture.needsPMREMUpdate = true; } };
+}
+function reflectRoom(material, probe) {
+  const [rough, shine] = FINISH[material.name] || [material.roughness, 0.6];
+  material.roughness = rough; material.envMap = probe.target.texture; material.envMapIntensity = shine;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { roomMin: { value: probe.min }, roomMax: { value: probe.max }, roomEye: { value: probe.at } });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoomPos;').replace('#include <project_vertex>', '#include <project_vertex>\nvRoomPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vRoomPos; uniform vec3 roomMin; uniform vec3 roomMax; uniform vec3 roomEye; float roomShut = 1.0;
+        vec3 roomReflect( vec3 dir ) {                       // from this place along dir to the wall of the room, as the probe saw it
+          if ( any( lessThan( vRoomPos, roomMin - 0.08 ) ) || any( greaterThan( vRoomPos, roomMax + 0.08 ) ) ) return dir;
+          vec3 d = mix( dir, vec3( 1e-4 ), lessThan( abs( dir ), vec3( 1e-4 ) ) ), far = ( mix( roomMin, roomMax, step( 0.0, d ) ) - vRoomPos ) / d;
+          return vRoomPos + d * max( 0.0, min( min( far.x, far.y ), far.z ) ) - roomEye;
+        }`)
+      .replace('#include <envmap_physical_pars_fragment>', CHUNK.envmap_physical_pars_fragment.replace(TO_WORLD, TO_WORLD + ' reflectVec = roomReflect( reflectVec );'))
+      .replace('#include <lights_fragment_maps>', CHUNK.lights_fragment_maps.replace(SOFT, '').replace(BAKED, BAKED + ' roomShut = clamp( dot( lightMapTexel.rgb, vec3( 0.7 ) ), 0.0, 1.0 );').replace(SHINE, 'radiance += iblRadiance * roomShut;'));
+  };
+  material.customProgramCacheKey = () => 'room';
+}
+
 export async function startTour(section, { onStop, onProgress } = {}) {
   // Tall screens get the camera that was framed for them (PhoneCam in the .blend).
   const tall = matchMedia('(max-aspect-ratio: 4/5)').matches;
   // Phones and modest machines skip the glow pass. A fast machine that turns out to be slow drops it too (see draw).
   const forced = window.__tourQuality;
   let lite = forced ? forced === 'lite' : tall || matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) < 4;
-  let composer = null, bloom = null, pass = null, backdrop = null, api = null;
+  let composer = null, bloom = null, pass = null, backdrop = null, api = null, probe = null;
   const size = new THREE.Vector2(1, 1), view = [];
 
   // Everything the scene needs besides the model starts loading now, alongside it.
@@ -87,7 +121,9 @@ export async function startTour(section, { onStop, onProgress } = {}) {
       renderer.toneMapping = THREE.NeutralToneMapping;      // keeps the brand aqua and the lamp amber saturated
       scene.environment = duskSky(renderer); scene.environmentIntensity = 0.35;
       backdrop = bg; bg.colorSpace = THREE.SRGBColorSpace; scene.background = bg;
-      for (const t of Object.values(maps)) { t.flipY = false; t.channel = 1; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
+      const sharp = Math.min(16, renderer.capabilities.getMaxAnisotropy());      // floors and walls seen at a low angle stay crisp
+      for (const t of Object.values(maps)) { t.flipY = false; t.channel = 1; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, sharp); }
+      if (info.room && canReflectRoom) probe = roomProbe(renderer, scene, info.room);
 
       // The view from the balcony (a skyline on a distant plane) fades in while the camera comes down to the apartment.
       for (const name of ['Skyline', 'SkylineApron']) {
@@ -110,10 +146,12 @@ export async function startTour(section, { onStop, onProgress } = {}) {
           m.envMap = scene.environment; m.envMapIntensity = 2.4; m.depthWrite = false;
         } else if (tag && maps[tag] && !UNBAKED.has(m.name)) {
           out = m.clone(); out.lightMap = maps[tag]; out.lightMapIntensity = info.intensity * EXPOSURE;
-          if (out.map) out.map.anisotropy = 8;
+          if (out.map) out.map.anisotropy = sharp;
+          if (probe && tag === info.room.map) reflectRoom(out, probe);
         }
         cache.set(key, out); o.material = out;
       });
+      if (probe) { for (const m of view) m.opacity = 1; probe.take(); for (const m of view) m.opacity = 0; }      // with the view outside the windows in place
       if (!lite) buildComposer(renderer, scene, camera);
     },
     onResize(w, h, dpr) {

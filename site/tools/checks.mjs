@@ -184,7 +184,7 @@ if (part('walk')) {
   const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const start = page.locator('.scroll3d__panel button[data-walk]');
   const atTop = await start.isVisible();
-  await WALK.toStop(page); await page.waitForTimeout(2500);
+  await WALK.toStop(page); await start.waitFor({ state: 'visible', timeout: 60000 }).catch(() => {}); await page.waitForTimeout(1200);   // the camera glides to the stop: wait for it to arrive
   const offer = await page.evaluate(() => ({ hidden: document.querySelector('button[data-walk]').hidden, demo: getComputedStyle(document.querySelector('.actions__demo')).backgroundColor, more: getComputedStyle(document.querySelector('.actions__more')).display }));
   ok('walk: offered at the last stop of the tour and nowhere before it; the demo button steps back', !atTop && await start.isVisible() && !offer.hidden && offer.demo !== 'rgb(31, 212, 198)' && offer.more === 'none', JSON.stringify({ atTop, ...offer }));
   await page.screenshot({ path: `${out}/walk-offer.png` });
@@ -324,7 +324,12 @@ if (part('rooms')) {
   const legs = await page.evaluate(() => { const w = window.__oddalab.walk, p = w.plan; return w.guide.legs.map((l) => { let least = 9, step = 0, turn = 0, shut = 0;
     for (let k = 0; k < l.n; k++) { least = Math.min(least, p.clearAt(l.X[k], l.Z[k])); if (!p.isOpen(l.X[k], l.Z[k])) shut++; if (k) { step = Math.max(step, Math.hypot(l.X[k] - l.X[k - 1], l.Z[k] - l.Z[k - 1])); turn = Math.max(turn, Math.abs(l.Y[k] - l.Y[k - 1]) * 180 / Math.PI); } }
     return { len: +l.len.toFixed(2), least: +least.toFixed(2), step: +step.toFixed(3), turn: +turn.toFixed(1), shut }; }); });
-  ok('rooms: the way from each room to the next keeps to open floor, clear of walls and furniture, without a sudden turn', legs.length === 5 && legs.every((l) => l.shut === 0 && l.least >= 0.3 && l.step <= 0.06 && l.turn <= 8 && l.len > 0.5), JSON.stringify(legs));
+  ok('rooms: the way from each room to the next keeps to open floor, clear of walls and furniture, without a sudden turn', legs.length === 5 && legs.every((l) => l.shut === 0 && l.least >= 0.3 && l.step <= 0.06 && l.turn <= 1.5 && l.len > 0.5), JSON.stringify(legs));
+  // the whole walk in steps of a hundredth of a screen: the view never turns or moves far for one of them (a wheel's notch is about ten)
+  const pace = await page.evaluate(() => { const w = window.__oddalab.walk, S = w.guide.S, step = innerHeight / 100; let prev = null, turn = 0, move = 0;
+    for (let y = S[0].depart - 50; y < S[S.length - 1].depart + 50; y += step) { const p = w.poseAt(y); if (prev) { turn = Math.max(turn, Math.abs(p.yaw - prev.yaw) * 180 / Math.PI); move = Math.max(move, Math.hypot(p.x - prev.x, p.z - prev.z)); } prev = p; }
+    return { turn: +turn.toFixed(2), move: +move.toFixed(3), longest: Math.max(...S.slice(1).map((s, i) => (s.arrive - S[i].depart) / innerHeight)).toFixed(2) }; });
+  ok('rooms: the walk is paced by how far the view moves and turns: no more than 3.5 degrees or 20 cm for a hundredth of a screen', pace.turn <= 3.5 && pace.move <= 0.2 && pace.longest <= 2.2, JSON.stringify(pace));
   // each section, half-way through its stay: the page has brought the view to its place, looking where walk.json says, and the tour's own furniture has stepped aside
   const bad = [], tags = [];
   const deg = (dx, dz) => ((Math.round(Math.atan2(-dx, -dz) * 180 / Math.PI) % 360) + 360) % 360, off = (a, b) => Math.abs(((a - b + 540) % 360) - 180);

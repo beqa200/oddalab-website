@@ -29,6 +29,16 @@ const SHIFT = 0.15;            // there the view is turned towards the side the 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 const ease = (t) => t * t * (3 - 2 * t);
+// How the page's walk is paced. A step costs the same scroll whether it moves the feet or turns the head: one
+// radian of turning costs as much as SWING metres of walking, so a turn is never rushed by a short way.
+const GRAIN = 0.05, SWING = 3.0;       // metres between two samples of a walk; metres one radian is worth
+const LONGEST = 15;                    // no walk gets more of the page than this much effort would: beyond it, it is simply brisker
+// Along one walk the pace rises over the first RAMP of the way, is even in the middle and falls over the last RAMP.
+const RAMP = 0.22, TOP = 1 / (1 - RAMP), rise = (u) => u * u * u * (1 - u / 2);
+const glide = (f) => (f < RAMP ? TOP * RAMP * rise(f / RAMP) : f > 1 - RAMP ? 1 - TOP * RAMP * rise((1 - f) / RAMP) : TOP * (f - RAMP / 2));
+// The view follows the page like a weight on a spring that does not swing: it sets off gently and comes to rest
+// gently, whether the page moved by a wheel's steps, a finger or the scroll bar. Seconds to mostly catch up:
+const FOLLOW = 0.34;
 const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));   // the same direction, by the short way round
 const heading = (dx, dz) => Math.atan2(-dx, -dz);                                           // the camera looks down its own -z
 
@@ -317,7 +327,7 @@ export async function createWalk(tour, section) {
     const station = (v, el) => {
       const p = plan.isOpen(v.at[0], v.at[1]) ? v.at : plan.nearest(v.at[0], v.at[1]) || v.at, f = facing(v);
       return { id: el ? el.id : cfg.stop, el, panel: el?.querySelector('.scene__panel') || el, label: el?.querySelector('.scene__room') || null, side: el?.dataset.side === 'left' ? 1 : el?.dataset.side === 'right' ? -1 : 0,
-        x: p[0], z: p[1], yaw: f.yaw, yawIn: f.yaw, yawOut: f.yaw, pitch: f.pitch, shift: 0, arrive: 0, depart: 0 };
+        x: p[0], z: p[1], yaw: f.yaw, yawIn: f.yaw, yawOut: f.yaw, pitch: f.pitch, shift: 0, arrive: 0, depart: 0, look: v.look, gaze: v.gaze, way: v.way };
     };
     const S = [station(first, null)];
     for (const v of cfg.visit || []) { const el = document.getElementById(v.scene); if (el && section.contains(el)) S.push(station(v, el)); }
@@ -328,35 +338,82 @@ export async function createWalk(tour, section) {
       S[i].yawIn = S[i].yaw - dir * SWEEP / 2; S[i].yawOut = S[i].yaw + dir * SWEEP / 2;
     }
     const legs = []; for (let i = 0; i + 1 < S.length; i++) legs.push(track(S[i], S[i + 1]));
-    for (let i = 1; i < S.length; i++) S[i].el.style.setProperty('--walk', legs[i - 1].len.toFixed(1));   // a longer walk gets more of the page (styles.css)
+    for (let i = 1; i < S.length; i++) S[i].el.style.setProperty('--walk', Math.min(legs[i - 1].effort, LONGEST).toFixed(1));   // a longer walk, or a wider turn, gets more of the page (styles.css)
     guide.S = S; guide.legs = legs; guide.ready = true;
     layout();
   }
-  // One leg of the walk, sampled every 5 cm: where the visitor is and which way they look. On a long leg the view
-  // leaves the room's own, follows the route, and settles on the next room's as it arrives; a short one is a turn.
+  // One leg of the walk: where the visitor is and which way they look, in steps of equal effort (see SWING).
+  // The feet take the route found on the plan, with its corners rounded as far as the furniture allows. The head
+  // has three ways to turn. On a short way the view simply swings from one room's to the next. On a long one it
+  // looks well ahead along the route and settles on the next view as it arrives. And where walk.json says
+  // "gaze": "view", the eyes go to what the next view looks at and stay on it, whichever way the feet go: out of
+  // the bedroom and on to the balcony that is one turn across the living room, walking backwards, instead of two
+  // turns right round.
   function track(a, b) {
     const d = Math.hypot(b.x - a.x, b.z - a.z), r = plan.route(a.x, a.z, b.x, b.z) || { pts: [[a.x, a.z], [b.x, b.z]], cum: [0, d], len: d };
-    const len = Math.max(r.len, 1e-3), n = Math.max(2, Math.ceil(len / 0.05) + 1);
-    const X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n), P = new Float32Array(n);
-    const short = len < 2.6, a0 = Math.min(1.4, len * 0.35), b0 = Math.min(2.4, len * 0.5);
+    const n = Math.max(2, Math.ceil(Math.max(r.len, 1e-3) / GRAIN) + 1);
+    let X = new Float32Array(n), Z = new Float32Array(n);
+    for (let k = 0; k < n; k++) [X[k], Z[k]] = spot(r, k / (n - 1) * r.len);
+    for (const R of [12, 8, 5]) {                               // rounder corners: the widest averaging that keeps clear of everything
+      const x = new Float32Array(n), z = new Float32Array(n); let ok = true;
+      for (let k = 0; k < n && ok; k++) {
+        const w = Math.min(R, k, n - 1 - k); let sx = 0, sz = 0;
+        for (let j = -w; j <= w; j++) { sx += X[k + j]; sz += Z[k + j]; }
+        x[k] = sx / (2 * w + 1); z[k] = sz / (2 * w + 1);
+        ok = plan.isOpen(x[k], z[k]) && plan.clearAt(x[k], z[k]) >= Math.min(0.32, plan.clearAt(X[k], Z[k])) - 1e-3;
+      }
+      if (ok) { X = x; Z = z; break; }
+    }
+    const S = new Float32Array(n); for (let k = 1; k < n; k++) S[k] = S[k - 1] + Math.hypot(X[k] - X[k - 1], Z[k] - Z[k - 1]);
+    const len = Math.max(S[n - 1], 1e-3);
+    // the head: straight from one view to the next, or along the route
+    const swing = new Float32Array(n), along = new Float32Array(n), P = new Float32Array(n), Pswing = new Float32Array(n);
+    const direct = turnTo(a.yawOut, b.yawIn);
+    for (let k = 0; k < n; k++) { const e = ease(S[k] / len); swing[k] = a.yawOut + (direct - a.yawOut) * e; Pswing[k] = a.pitch + (b.pitch - a.pitch) * e; }
+    const a0 = Math.min(1.6, len * 0.35), b0 = Math.min(2.6, len * 0.5), far = Math.round(1.8 / GRAIN);
     let h = a.yawOut, end = null;
     for (let k = 0; k < n; k++) {
-      const s = k / (n - 1) * len, [x, z] = spot(r, s); X[k] = x; Z[k] = z;
-      if (short) { end ??= turnTo(a.yawOut, b.yawIn); const e = ease(s / len); Y[k] = a.yawOut + (end - a.yawOut) * e; P[k] = a.pitch + (b.pitch - a.pitch) * e; continue; }
-      const [lx, lz] = spot(r, Math.min(len, s + 1.1)); if (Math.hypot(lx - x, lz - z) > 0.3) h = turnTo(h, heading(lx - x, lz - z));
-      const wa = 1 - ease(clamp(s / a0, 0, 1)), wb = ease(clamp((s - (len - b0)) / b0, 0, 1));
+      const j = Math.min(n - 1, k + far), dx = X[j] - X[k], dz = Z[j] - Z[k];
+      if (Math.hypot(dx, dz) > 0.3) h = turnTo(h, heading(dx, dz));
+      const wa = 1 - ease(clamp(S[k] / a0, 0, 1)), wb = ease(clamp((S[k] - (len - b0)) / b0, 0, 1));
       let y = h + (a.yawOut - h) * wa;
       if (wb > 0) { end ??= turnTo(y, b.yawIn); y += (end - y) * wb; }
-      Y[k] = y; P[k] = a.pitch * wa + b.pitch * wb + REST * (1 - wa - wb);
+      along[k] = y; P[k] = a.pitch * wa + b.pitch * wb + REST * (1 - wa - wb);
     }
-    end ??= turnTo(Y[n - 1], b.yawIn);
-    for (let pass = 0, R = 8; pass < 2; pass++) {             // no sudden turns of the head
-      const src = Y.slice();
-      for (let k = 0; k < n; k++) { let sum = 0; for (let j = -R; j <= R; j++) sum += src[clamp(k + j, 0, n - 1)]; Y[k] = sum / (2 * R + 1); }
+    end ??= turnTo(along[n - 1], b.yawIn);
+    const smooth = (A) => {                                    // no sudden turns of the head
+      for (let pass = 0, R = 12; pass < 2; pass++) { const src = A.slice(); for (let k = 0; k < n; k++) { let sum = 0; for (let j = -R; j <= R; j++) sum += src[clamp(k + j, 0, n - 1)]; A[k] = sum / (2 * R + 1); } }
+    };
+    smooth(along);
+    for (let k = 0, d0 = a.yawOut - along[0], d1 = end - along[n - 1]; k < n; k++) along[k] += d0 * (1 - k / (n - 1)) + d1 * k / (n - 1);
+    let Y = along, T = P, stop = end;
+    if (len < 2.6) { Y = swing; T = Pswing; stop = direct; }
+    else if (b.gaze === 'view' && b.look) {
+      const eyes = new Float32Array(n), a1 = Math.min(2.4, len * 0.4), b1 = Math.min(1.6, len * 0.3); let g = a.yawOut, to = null;
+      // by the short way round, unless walk.json says "way": "long" (when the short way would sweep across a wall close by)
+      if (b.way === 'long') { const near = turnTo(a.yawOut, heading(b.look[0] - X[0], b.look[1] - Z[0])); g = near + (near > a.yawOut ? -2 : 2) * Math.PI; }
+      for (let k = 0; k < n; k++) {
+        const dx = b.look[0] - X[k], dz = b.look[1] - Z[k]; if (Math.hypot(dx, dz) > 0.6) g = turnTo(g, heading(dx, dz));
+        const wa = 1 - ease(clamp(S[k] / a1, 0, 1)), wb = ease(clamp((S[k] - (len - b1)) / b1, 0, 1));
+        let y = g + (a.yawOut - g) * wa;
+        if (wb > 0) { to ??= turnTo(y, b.yawIn); y += (to - y) * wb; }
+        eyes[k] = y; Pswing[k] = b.pitch + (a.pitch - b.pitch) * wa;
+      }
+      to ??= turnTo(eyes[n - 1], b.yawIn); const y0 = eyes[0], y1 = eyes[n - 1];
+      smooth(eyes);
+      for (let k = 0, d0 = y0 - eyes[0], d1 = y1 - eyes[n - 1]; k < n; k++) eyes[k] += d0 * (1 - k / (n - 1)) + d1 * k / (n - 1);
+      Y = eyes; T = Pswing; stop = to;
     }
-    for (let k = 0, d0 = a.yawOut - Y[0], d1 = end - Y[n - 1]; k < n; k++) Y[k] += d0 * (1 - k / (n - 1)) + d1 * k / (n - 1);
-    const round = end - b.yawIn; b.yaw += round; b.yawIn += round; b.yawOut += round;     // the same view, counted in whole turns from where this leg came
-    return { len, n, X, Z, Y, P };
+    const round = stop - b.yawIn; b.yaw += round; b.yawIn += round; b.yawOut += round;       // the same view, counted in whole turns from where this leg came
+    // the same again in steps of equal effort, so that neither the feet nor the head are ever hurried
+    const E = new Float32Array(n); for (let k = 1; k < n; k++) E[k] = E[k - 1] + Math.hypot(S[k] - S[k - 1], SWING * (Y[k] - Y[k - 1]), SWING * (T[k] - T[k - 1]));
+    const effort = Math.max(E[n - 1], 1e-3), m = Math.max(2, Math.ceil(effort / GRAIN) + 1), out = { len, effort, n: m, X: new Float32Array(m), Z: new Float32Array(m), Y: new Float32Array(m), P: new Float32Array(m) };
+    for (let q = 0, i = 0; q < m; q++) {
+      const e = q / (m - 1) * effort; while (i < n - 2 && E[i + 1] < e) i++;
+      const u = clamp((e - E[i]) / (E[i + 1] - E[i] || 1), 0, 1), mix = (A) => A[i] + (A[i + 1] - A[i]) * u;
+      out.X[q] = mix(X); out.Z[q] = mix(Z); out.Y[q] = mix(Y); out.P[q] = mix(T);
+    }
+    return out;
   }
   // where each section's stay begins and ends, in page scroll: it begins as its glass comes up into the screen and
   // ends as the glass leaves at the top; the walk to the next takes the space between
@@ -372,24 +429,33 @@ export async function createWalk(tour, section) {
     }
     guide.span = vh; guide.y = -1;
   }
-  function guideAt(y) {
-    const S = guide.S, g = guide.now, calm = reduce.matches;
+  // Where the page's walk is when the page is at y: fills g, and returns which stay it is in or which leg it is on.
+  function poseAt(y, g) {
+    const S = guide.S, calm = reduce.matches;
     let i = 0; while (i + 1 < S.length && y >= S[i + 1].arrive) i++;        // the last viewpoint reached
-    let f = i + 1 < S.length && y > S[i].depart ? (y - S[i].depart) / (S[i + 1].arrive - S[i].depart) : -1, ahead = 0;
+    let f = i + 1 < S.length && y > S[i].depart ? (y - S[i].depart) / (S[i + 1].arrive - S[i].depart) : -1;
     if (calm && f >= 0) { if (f >= 0.5) i++; f = -1; }                       // reduced motion: from one view to the next, no walking
     if (f >= 0) {                                                           // on the way to the next
-      const leg = guide.legs[i], q = ease(f) * (leg.n - 1), k = Math.min(leg.n - 2, Math.floor(q)), u = q - k;
+      const leg = guide.legs[i], q = glide(f) * (leg.n - 1), k = Math.min(leg.n - 2, Math.floor(q)), u = q - k;
       g.x = leg.X[k] + (leg.X[k + 1] - leg.X[k]) * u; g.z = leg.Z[k] + (leg.Z[k + 1] - leg.Z[k]) * u; g.yaw = leg.Y[k] + (leg.Y[k + 1] - leg.Y[k]) * u; g.pitch = leg.P[k] + (leg.P[k + 1] - leg.P[k]) * u;
       g.shift = S[i].shift + (S[i + 1].shift - S[i].shift) * ease(f);
       g.mix = i === 0 ? ease(clamp(f / 0.5, 0, 1)) : 1;
+    } else {                                                                // at a viewpoint, while its section is read
+      const s = S[i], h = calm || i === 0 ? 0.5 : clamp((y - s.arrive) / (s.depart - s.arrive), 0, 1);
+      // the view drifts across while the section is read; it sets off and stops as gently as a walk does
+      g.x = s.x; g.z = s.z; g.yaw = s.yawIn + (s.yawOut - s.yawIn) * ease(h); g.pitch = s.pitch; g.shift = s.shift; g.mix = i === 0 ? 0 : 1;
+    }
+    return { i, f };
+  }
+  function guideAt(y) {
+    const S = guide.S, g = guide.now, { i, f } = poseAt(y, g);
+    let ahead = 0;
+    if (f >= 0) {
       // the room ahead is named once the words behind have gone, until the next ones come up into the screen
       const span = guide.span, from = S[i].depart + (i === 0 ? 0.3 : 0.05) * span, to = S[i + 1].arrive - 0.36 * span;
       ahead = ease(clamp((y - from) / (0.1 * span), 0, 1)) * (1 - ease(clamp((y - (to - 0.1 * span)) / (0.1 * span), 0, 1)));
       const name = S[i + 1].label?.textContent.trim() || '';
       if (name !== guide.said && ui.ahead) { guide.said = name; ui.ahead.firstElementChild.textContent = name; }
-    } else {                                                                // at a viewpoint, while its section is read
-      const s = S[i], h = calm || i === 0 ? 0.5 : clamp((y - s.arrive) / (s.depart - s.arrive), 0, 1);
-      g.x = s.x; g.z = s.z; g.yaw = s.yawIn + (s.yawOut - s.yawIn) * h; g.pitch = s.pitch; g.shift = s.shift; g.mix = i === 0 ? 0 : 1;
     }
     // what the page shows of this: the tour's last words fade, its rail steps aside, the room ahead is named
     const away = i > 0 ? 1 : clamp((y - S[0].depart) / (0.26 * guide.span), 0, 1), scene = f < 0 && i > 0 ? S[i].id : '';
@@ -403,7 +469,12 @@ export async function createWalk(tour, section) {
   function follow(dt) {
     if (!guide.ready) { if (state === 'off' && tour.progress < tWake) return false; buildGuide(); }
     const y = state === 'off' ? scrollY : lock.y;
-    if (guide.y < 0 || reduce.matches || Math.abs(y - guide.y) < 0.4) guide.y = y; else guide.y += (y - guide.y) * (1 - Math.exp(-7 * dt));
+    if (guide.y < 0 || reduce.matches) { guide.y = y; guide.v = 0; }
+    else {
+      const w = 2 / FOLLOW, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), c = guide.y - y, t = (guide.v + w * c) * dt;
+      guide.v = (guide.v - w * t) * e; guide.y = y + (c + t) * e;
+      if (Math.abs(guide.y - y) < 0.3 && Math.abs(guide.v) < 3) { guide.y = y; guide.v = 0; }
+    }
     guideAt(guide.y);
     return guide.y !== y;
   }
@@ -701,6 +772,6 @@ export async function createWalk(tour, section) {
   tour.invalidate();
   // for tools/ and ?debug: put the visitor somewhere, looking somewhere (degrees)
   const stand = (x, z, yaw = 0, pitch = 0) => { path = null; at.x = x; at.z = z; at.yaw = want.yaw = THREE.MathUtils.degToRad(yaw); at.pitch = want.pitch = THREE.MathUtils.degToRad(pitch); tour.invalidate(); };
-  const api = { enter, leave, goToRoom, stand, get state() { return state; }, get plan() { prepare(); return plan; }, get guide() { if (!guide.ready) buildGuide(); return guide; }, rebuild() { buildGuide(); tour.invalidate(); }, at, cfg, camera: cam };
+  const api = { enter, leave, goToRoom, stand, get state() { return state; }, get plan() { prepare(); return plan; }, get guide() { if (!guide.ready) buildGuide(); return guide; }, poseAt(y) { if (!guide.ready) buildGuide(); const g = {}; poseAt(y, g); return g; }, rebuild() { buildGuide(); tour.invalidate(); }, at, cfg, camera: cam };
   return api;
 }

@@ -6,5 +6,23 @@
   "ground": "lm-ground.webp",
   "rooms": "lm-rooms.webp",
   "shell": "lm-shell.webp"
+ },
+ "room": {
+  "map": "apt",
+  "eye": [
+   12.3,
+   17.95,
+   1.4
+  ],
+  "min": [
+   8.87,
+   16.63,
+   -4.44
+  ],
+  "max": [
+   15.75,
+   19.45,
+   6.36
+  ]
  }
 }
