@@ -1,7 +1,7 @@
 // Screenshots of the scroll tour at each stop, in real Chrome (software GL is fine for pictures, not for timing).
 //   node tools/shots.mjs <url> <outDir> [--mobile] [--stops hero,around] [--at 0.1,0.3] [--full]
 import fs from 'node:fs';
-import { chromium, executablePath } from './browser.mjs';
+import { chromium, executablePath, toProgress } from './browser.mjs';
 const [url, out = '/tmp/shots', ...rest] = process.argv.slice(2);
 const flag = (n) => rest.includes(n);
 const val = (n) => (rest.includes(n) ? rest[rest.indexOf(n) + 1] : null);
@@ -19,7 +19,7 @@ const info = await page.evaluate(async () => { const s = await (await fetch('./h
 const tag = mobile ? 'm' : 'd';
 const points = val('--at') ? val('--at').split(',').map((t) => ({ name: 't' + t, t: +t })) : info.filter((s) => !val('--stops') || val('--stops').split(',').includes(s.name));
 for (const s of points) {
-  await page.evaluate((t) => { const el = document.querySelector('.scroll3d'); const r = el.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + t * (r.height - innerHeight), behavior: 'instant' }); }, s.t);
+  await page.evaluate(toProgress, s.t);
   await page.waitForTimeout(1600);
   await page.screenshot({ path: `${out}/${tag}-${s.name}.png` });
   console.log('shot', s.name);

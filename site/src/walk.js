@@ -1,12 +1,17 @@
-// The walk-through. At the last stop of the tour the visitor takes the camera: a drag turns the head, a click or a
-// tap on the floor walks there, the arrow keys walk and turn, every room has a button and a small plan shows where
-// you are.
+// The walk through the apartment, in two ways.
+//
+// The page leads: from the last stop of the tour on, scrolling walks the visitor from room to room, and each section
+// of the site is read in one of them. public/hero/walk.json lists the viewpoint of every section ("visit").
+//
+// The visitor leads: at the last stop, and in every room, a button hands over the camera. A drag turns the head, a
+// click or a tap on the floor walks there, the arrow keys walk and turn, every room has a button and a small plan
+// shows where you are.
 //
 // Nothing about the apartment is drawn by hand here. What is in the way is read from the model: every triangle that
 // stands between shin and head height is stamped onto a plan of 5 cm cells, and nobody comes nearer to a stamped cell
 // than half the width of a person. Routes are found on that plan (A*), kept clear of corners where there is room, and
-// then straightened. public/hero/walk.json names the floor, the eye height, the limits of the apartment and one
-// viewpoint per room: that file is all that changes for another apartment.
+// then straightened. walk.json names the floor, the eye height, the limits of the apartment, one viewpoint per room
+// and one per section: that file is all that changes for another apartment.
 import * as THREE from 'three';
 
 const CELL = 0.05;             // the plan's cell, metres
@@ -18,9 +23,12 @@ const PACE = 2.3, HASTE = 5.5; // metres per second: to a point on the floor, to
 const STEP = 2.1, TURN = 1.7;  // the keys: metres and radians per second
 const PITCH = 1.0, REST = -0.05;   // how far the head tilts, and where it comes to rest while walking
 const VIEW = 92;               // degrees seen from side to side, where the screen is wide enough for it
+const SWEEP = 0.14;            // radians the view drifts across while a section of the site is read in a room
+const SHIFT = 0.15;            // there the view is turned towards the side the words leave free, by this share of the screen's width
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const ease = (t) => t * t * (3 - 2 * t);
 const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));   // the same direction, by the short way round
 const heading = (dx, dz) => Math.atan2(-dx, -dz);                                           // the camera looks down its own -z
 
@@ -256,10 +264,11 @@ function closeSky(tour) {
 export async function createWalk(tour, section) {
   const root = document.querySelector('.walk'), part = (sel) => root?.querySelector(sel);
   const ui = {
-    root, surface: part('.walk__surface'), start: section.querySelector('button[data-walk]'), exit: part('.walk__exit'), demo: part('.walk__demo'), hint: part('.walk__hint'),
+    root, surface: part('.walk__surface'), starts: [...section.querySelectorAll('button[data-walk]')], exit: part('.walk__exit'), demo: part('.walk__demo'), hint: part('.walk__hint'),
     rooms: root ? [...root.querySelectorAll('.walk__rooms [data-room]')] : [], map: part('.walk__map canvas'), status: part('.walk__status'),
+    stage: section.querySelector('.scroll3d__stage'), scenes: section.querySelector('.scenes'), ahead: section.querySelector('.tour-room'),
   };
-  if (!tour || !ui.root || !ui.surface || !ui.start) return null;
+  if (!tour || !ui.root || !ui.surface || !ui.starts.length) return null;
   let cfg;
   try { const res = await fetch('./hero/walk.json'); if (!res.ok) throw new Error(res.status); cfg = await res.json(); } catch (e) { console.warn('[walk] not offered:', e.message); return null; }
   const stop = tour.stops.find((s) => s.name === cfg.stop); if (!stop) return null;
@@ -267,23 +276,24 @@ export async function createWalk(tour, section) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const eyeY = cfg.floor + cfg.eye;
   const cam = new THREE.PerspectiveCamera(60, tour.camera.aspect, 0.06, 700); cam.rotation.order = 'YXZ';
-  const caster = new THREE.Raycaster(), ndc = new THREE.Vector2(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), wq = new THREE.Quaternion(), we = new THREE.Euler(0, 0, 0, 'YXZ');
+  const caster = new THREE.Raycaster(), ndc = new THREE.Vector2(), we = new THREE.Euler(0, 0, 0, 'YXZ');
+  const gp = new THREE.Vector3(), gq = new THREE.Quaternion(), tp = new THREE.Vector3(), tq = new THREE.Quaternion();
   let plan = null, sky = null, rings = null, drawnRoute = null;
-  let state = 'off';                                         // off, on, leaving
-  let mix = 0, mixGoal = 0;                                   // 0: the tour's camera, 1: the visitor's
+  let state = 'off';                                         // off (the page leads), on (the visitor leads), leaving
+  let mix = 0, mixGoal = 0;                                   // 0: where the page has brought the view, 1: the visitor's own
   const at = { x: 0, z: 0, yaw: 0, pitch: 0 }, want = { yaw: 0, pitch: 0 }, vel = { f: 0, s: 0 };
-  let path = null, shove = 0, room = '', lockY = 0, wide = 60, drawn = '', dip = 0, backTo = true;
+  let path = null, shove = 0, room = '', wide = 60, drawn = '', dip = 0, backTo = true, from = null;
+  const lock = { y: 0, el: null, top: 0 };                    // where the page is kept while the visitor walks
   const keys = new Set(), hold = { id: null, x: 0, y: 0, moved: 0, since: 0, turning: false };
   const others = [document.querySelector('.site-header'), document.querySelector('.skip-link'), document.querySelector('main'), document.querySelector('.site-footer')].filter(Boolean);   // out of reach while you walk
+  const first = cfg.rooms.find((r) => r.id === cfg.start) || cfg.rooms[0];
 
   const prepare = () => { plan ??= readPlan(tour, cfg); };
-  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
-  idle(() => { if (!plan) prepare(); });                      // ready before the button is pressed, where the browser has a quiet moment
 
   function fit(aspect) {
     cam.aspect = aspect;
     wide = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW) / 2) / aspect)), 58, 84);
-    sizeMap();
+    sizeMap(); layout();
   }
   function sizeMap() {
     if (!ui.map || !plan) return;
@@ -293,6 +303,110 @@ export async function createWalk(tour, section) {
   }
   const roomAt = (x, z) => cfg.rooms.find((r) => x >= r.area.x[0] && x < r.area.x[1] && z >= r.area.z[0] && z < r.area.z[1]);
   const facing = (r) => ({ yaw: heading(r.look[0] - r.at[0], r.look[1] - r.at[1]), pitch: r.tilt === undefined ? REST : THREE.MathUtils.degToRad(r.tilt) });
+  const spot = (r, s) => { let i = 1; while (i < r.cum.length - 1 && r.cum[i] < s) i++; const a = r.pts[i - 1], b = r.pts[i] || a, d = r.cum[i] - r.cum[i - 1] || 1, f = clamp((s - r.cum[i - 1]) / d, 0, 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+
+  // ---------------------------------------------------------------- the page leads: from the last stop on, scrolling walks through the rooms
+  // Every section of the site that walk.json lists under "visit" has a viewpoint. While a section is on screen the
+  // view rests there (and drifts a little); in the space between two sections it walks from one viewpoint to the
+  // next, along a route found on the plan, looking where it goes and turning to the next view as it arrives.
+  const guide = { ready: false, S: [], legs: [], y: -1, now: { x: first.at[0], z: first.at[1], yaw: 0, pitch: 0, shift: 0, mix: 0 }, viewing: false, away: -1, ahead: -1, scene: null, said: '' };
+  const tWake = tour.stops[tour.stops.indexOf(stop) - 1]?.t ?? 0;    // the plan is read once the tour has passed the stop before the rooms
+
+  function buildGuide() {
+    prepare(); sky ??= closeSky(tour);
+    const station = (v, el) => {
+      const p = plan.isOpen(v.at[0], v.at[1]) ? v.at : plan.nearest(v.at[0], v.at[1]) || v.at, f = facing(v);
+      return { id: el ? el.id : cfg.stop, el, panel: el?.querySelector('.scene__panel') || el, label: el?.querySelector('.scene__room') || null, side: el?.dataset.side === 'left' ? 1 : el?.dataset.side === 'right' ? -1 : 0,
+        x: p[0], z: p[1], yaw: f.yaw, yawIn: f.yaw, yawOut: f.yaw, pitch: f.pitch, shift: 0, arrive: 0, depart: 0 };
+    };
+    const S = [station(first, null)];
+    for (const v of cfg.visit || []) { const el = document.getElementById(v.scene); if (el && section.contains(el)) S.push(station(v, el)); }
+    S.sort((a, b) => (!a.el ? -1 : !b.el ? 1 : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));   // the order of the page is the order of the walk
+    // while a section is read the view drifts across by SWEEP, in the direction the walk turns next
+    for (let i = 1; i < S.length; i++) {
+      const turn = i + 1 < S.length ? turnTo(S[i].yaw, S[i + 1].yaw) - S[i].yaw : S[i].yaw - turnTo(S[i].yaw, S[i - 1].yaw), dir = turn < 0 ? -1 : 1;
+      S[i].yawIn = S[i].yaw - dir * SWEEP / 2; S[i].yawOut = S[i].yaw + dir * SWEEP / 2;
+    }
+    const legs = []; for (let i = 0; i + 1 < S.length; i++) legs.push(track(S[i], S[i + 1]));
+    for (let i = 1; i < S.length; i++) S[i].el.style.setProperty('--walk', legs[i - 1].len.toFixed(1));   // a longer walk gets more of the page (styles.css)
+    guide.S = S; guide.legs = legs; guide.ready = true;
+    layout();
+  }
+  // One leg of the walk, sampled every 5 cm: where the visitor is and which way they look. On a long leg the view
+  // leaves the room's own, follows the route, and settles on the next room's as it arrives; a short one is a turn.
+  function track(a, b) {
+    const d = Math.hypot(b.x - a.x, b.z - a.z), r = plan.route(a.x, a.z, b.x, b.z) || { pts: [[a.x, a.z], [b.x, b.z]], cum: [0, d], len: d };
+    const len = Math.max(r.len, 1e-3), n = Math.max(2, Math.ceil(len / 0.05) + 1);
+    const X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n), P = new Float32Array(n);
+    const short = len < 2.6, a0 = Math.min(1.4, len * 0.35), b0 = Math.min(2.4, len * 0.5);
+    let h = a.yawOut, end = null;
+    for (let k = 0; k < n; k++) {
+      const s = k / (n - 1) * len, [x, z] = spot(r, s); X[k] = x; Z[k] = z;
+      if (short) { end ??= turnTo(a.yawOut, b.yawIn); const e = ease(s / len); Y[k] = a.yawOut + (end - a.yawOut) * e; P[k] = a.pitch + (b.pitch - a.pitch) * e; continue; }
+      const [lx, lz] = spot(r, Math.min(len, s + 1.1)); if (Math.hypot(lx - x, lz - z) > 0.3) h = turnTo(h, heading(lx - x, lz - z));
+      const wa = 1 - ease(clamp(s / a0, 0, 1)), wb = ease(clamp((s - (len - b0)) / b0, 0, 1));
+      let y = h + (a.yawOut - h) * wa;
+      if (wb > 0) { end ??= turnTo(y, b.yawIn); y += (end - y) * wb; }
+      Y[k] = y; P[k] = a.pitch * wa + b.pitch * wb + REST * (1 - wa - wb);
+    }
+    end ??= turnTo(Y[n - 1], b.yawIn);
+    for (let pass = 0, R = 8; pass < 2; pass++) {             // no sudden turns of the head
+      const src = Y.slice();
+      for (let k = 0; k < n; k++) { let sum = 0; for (let j = -R; j <= R; j++) sum += src[clamp(k + j, 0, n - 1)]; Y[k] = sum / (2 * R + 1); }
+    }
+    for (let k = 0, d0 = a.yawOut - Y[0], d1 = end - Y[n - 1]; k < n; k++) Y[k] += d0 * (1 - k / (n - 1)) + d1 * k / (n - 1);
+    const round = end - b.yawIn; b.yaw += round; b.yawIn += round; b.yawOut += round;     // the same view, counted in whole turns from where this leg came
+    return { len, n, X, Z, Y, P };
+  }
+  // where each section's stay begins and ends, in page scroll: it begins as its glass comes up into the screen and
+  // ends as the glass leaves at the top; the walk to the next takes the space between
+  function layout() {
+    if (!guide.ready) return;
+    const S = guide.S, vh = ui.stage.clientHeight || innerHeight, vw = ui.stage.clientWidth || innerWidth;
+    S[0].depart = tour.scrollOf(stop.t + 0.012);
+    for (let i = 1; i < S.length; i++) {
+      const s = S[i], top = s.el.getBoundingClientRect().top + scrollY + (s.panel === s.el ? 0 : s.panel.offsetTop);
+      s.arrive = Math.max(top - 0.62 * vh, S[i - 1].depart + 0.25 * vh);
+      s.depart = Math.max(top + s.panel.offsetHeight - 0.42 * vh, s.arrive + 0.3 * vh);
+      s.shift = s.panel.offsetWidth > 0.66 * vw ? 0 : s.side * SHIFT;      // glass across the whole screen: nothing to turn towards
+    }
+    guide.span = vh; guide.y = -1;
+  }
+  function guideAt(y) {
+    const S = guide.S, g = guide.now, calm = reduce.matches;
+    let i = 0; while (i + 1 < S.length && y >= S[i + 1].arrive) i++;        // the last viewpoint reached
+    let f = i + 1 < S.length && y > S[i].depart ? (y - S[i].depart) / (S[i + 1].arrive - S[i].depart) : -1, ahead = 0;
+    if (calm && f >= 0) { if (f >= 0.5) i++; f = -1; }                       // reduced motion: from one view to the next, no walking
+    if (f >= 0) {                                                           // on the way to the next
+      const leg = guide.legs[i], q = ease(f) * (leg.n - 1), k = Math.min(leg.n - 2, Math.floor(q)), u = q - k;
+      g.x = leg.X[k] + (leg.X[k + 1] - leg.X[k]) * u; g.z = leg.Z[k] + (leg.Z[k + 1] - leg.Z[k]) * u; g.yaw = leg.Y[k] + (leg.Y[k + 1] - leg.Y[k]) * u; g.pitch = leg.P[k] + (leg.P[k + 1] - leg.P[k]) * u;
+      g.shift = S[i].shift + (S[i + 1].shift - S[i].shift) * ease(f);
+      g.mix = i === 0 ? ease(clamp(f / 0.5, 0, 1)) : 1;
+      // the room ahead is named once the words behind have gone, until the next ones come up into the screen
+      const span = guide.span, from = S[i].depart + (i === 0 ? 0.3 : 0.05) * span, to = S[i + 1].arrive - 0.36 * span;
+      ahead = ease(clamp((y - from) / (0.1 * span), 0, 1)) * (1 - ease(clamp((y - (to - 0.1 * span)) / (0.1 * span), 0, 1)));
+      const name = S[i + 1].label?.textContent.trim() || '';
+      if (name !== guide.said && ui.ahead) { guide.said = name; ui.ahead.firstElementChild.textContent = name; }
+    } else {                                                                // at a viewpoint, while its section is read
+      const s = S[i], h = calm || i === 0 ? 0.5 : clamp((y - s.arrive) / (s.depart - s.arrive), 0, 1);
+      g.x = s.x; g.z = s.z; g.yaw = s.yawIn + (s.yawOut - s.yawIn) * h; g.pitch = s.pitch; g.shift = s.shift; g.mix = i === 0 ? 0 : 1;
+    }
+    // what the page shows of this: the tour's last words fade, its rail steps aside, the room ahead is named
+    const away = i > 0 ? 1 : clamp((y - S[0].depart) / (0.26 * guide.span), 0, 1), scene = f < 0 && i > 0 ? S[i].id : '';
+    if (away !== guide.away) { guide.away = away; section.style.setProperty('--away', away.toFixed(3)); section.classList.toggle('in-rooms', away >= 1); }
+    if (ahead !== guide.ahead) { guide.ahead = ahead; section.style.setProperty('--ahead', ahead.toFixed(3)); }
+    if (scene !== guide.scene) { guide.scene = scene; section.dataset.scene = scene; }
+    const where = `${g.x.toFixed(2)},${g.z.toFixed(2)},${((Math.round(THREE.MathUtils.radToDeg(g.yaw)) % 360) + 360) % 360}`;
+    if (where !== section.dataset.guideAt) section.dataset.guideAt = where;
+  }
+  // The view follows the page a little behind it, as the tour's camera does. Returns true while it is catching up.
+  function follow(dt) {
+    if (!guide.ready) { if (state === 'off' && tour.progress < tWake) return false; buildGuide(); }
+    const y = state === 'off' ? scrollY : lock.y;
+    if (guide.y < 0 || reduce.matches || Math.abs(y - guide.y) < 0.4) guide.y = y; else guide.y += (y - guide.y) * (1 - Math.exp(-7 * dt));
+    guideAt(guide.y);
+    return guide.y !== y;
+  }
 
   // The tour draws its own route on the apartment floor (entrance to balcony). A visitor chooses their own, so that
   // line fades as the walk begins and is back when it ends.
@@ -315,7 +429,7 @@ export async function createWalk(tour, section) {
     return { over: ring(0.19, 0.22, 0.55), goal: ring(0.13, 0.19, 0.95) };
   }
 
-  // ---- going somewhere
+  // ---------------------------------------------------------------- the visitor leads: going somewhere
   function go(x, z, { look = null, speed = PACE, least = 0.45, most = 2.6 } = {}) {
     const r = plan.route(at.x, at.z, x, z); if (!r) return false;
     if (r.len < 0.05 && !look) return false;
@@ -334,7 +448,6 @@ export async function createWalk(tour, section) {
     learned();
     go(r.at[0], r.at[1], { look: facing(r), speed: HASTE, least: 0.9, most: 2.8 });
   }
-  const spot = (r, s) => { let i = 1; while (i < r.cum.length - 1 && r.cum[i] < s) i++; const a = r.pts[i - 1], b = r.pts[i] || a, d = r.cum[i] - r.cum[i - 1] || 1, f = clamp((s - r.cum[i - 1]) / d, 0, 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
 
   // a click or a tap: on the floor you walk there; on a wall, a sofa or the view you walk as near as you can get
   function tap(cx, cy) {
@@ -364,14 +477,13 @@ export async function createWalk(tour, section) {
   }
   function learned() { ui.hint?.classList.add('is-done'); }
 
-  // ---- every frame (called by the tour's own loop, so there is one loop and one drawing per frame)
+  // ---------------------------------------------------------------- every frame (called by the tour's own loop: one loop, one drawing per frame)
   function frame(dt) {
-    if (state === 'off') return false;
-    let busy = false;
+    let busy = follow(dt);
     if (mix !== mixGoal) {
       mix = reduce.matches ? mixGoal : mixGoal > mix ? Math.min(1, mix + dt / 1.15) : Math.max(0, mix - dt / 0.7);
       busy = true;
-      if (state === 'leaving' && mix === 0) { finish(); return false; }
+      if (state === 'leaving' && mix === 0) finish();
     }
     if (state === 'on') {
       // keys and the wheel
@@ -394,35 +506,52 @@ export async function createWalk(tour, section) {
         path.t = Math.min(1, path.t + dt / path.time);
         const s1 = smooth(path.t) * path.len; [at.x, at.z] = spot(path, s1);
         if (!path.free) {
-          const ease = 1 - Math.exp(-2.2 * dt);
-          if (path.look && path.t > 0.5) { want.yaw = turnTo(want.yaw, path.look.yaw); want.pitch += (path.look.pitch - want.pitch) * ease * 2; }
+          const soft = 1 - Math.exp(-2.2 * dt);
+          if (path.look && path.t > 0.5) { want.yaw = turnTo(want.yaw, path.look.yaw); want.pitch += (path.look.pitch - want.pitch) * soft * 2; }
           else {
             const [lx, lz] = spot(path, Math.min(path.len, s1 + 1.2));
             if (Math.hypot(lx - at.x, lz - at.z) > 0.3) want.yaw = turnTo(want.yaw, heading(lx - at.x, lz - at.z));
-            want.pitch += (REST - want.pitch) * ease;
+            want.pitch += (REST - want.pitch) * soft;
           }
         }
         if (path.t >= 1) stopPath();
         busy = true;
       }
     }
-    // the head follows the hand closely, and a walk gently
-    const quick = 1 - Math.exp(-(hold.turning ? 30 : path && !path.free ? 4.5 : 12) * dt);
-    if (Math.abs(want.yaw - at.yaw) + Math.abs(want.pitch - at.pitch) > 2e-4) { at.yaw += (want.yaw - at.yaw) * quick; at.pitch += (want.pitch - at.pitch) * quick; busy = true; }
-    else { at.yaw = want.yaw; at.pitch = want.pitch; }
-    if (rings?.goal.visible) { rings.goal.material.opacity = 0.95 * (path ? 1 - smooth(clamp((path.t - 0.75) / 0.25, 0, 1)) : 0); if (!path) rings.goal.visible = false; }
-    pose(); report();
+    if (state !== 'off') {
+      // the head follows the hand closely, and a walk gently
+      const quick = 1 - Math.exp(-(hold.turning ? 30 : path && !path.free ? 4.5 : 12) * dt);
+      if (Math.abs(want.yaw - at.yaw) + Math.abs(want.pitch - at.pitch) > 2e-4) { at.yaw += (want.yaw - at.yaw) * quick; at.pitch += (want.pitch - at.pitch) * quick; busy = true; }
+      else { at.yaw = want.yaw; at.pitch = want.pitch; }
+      if (rings?.goal.visible) { rings.goal.material.opacity = 0.95 * (path ? 1 - smooth(clamp((path.t - 0.75) / 0.25, 0, 1)) : 0); if (!path) rings.goal.visible = false; }
+    }
+    // whose camera draws: the tour's own until the page walks on from the last stop, this one from there on
+    const viewing = state !== 'off' || (guide.ready && guide.now.mix > 0);
+    if (viewing !== guide.viewing) { guide.viewing = viewing; tour.view = viewing ? cam : null; for (const o of sky || []) o.visible = viewing; }
+    if (viewing) pose();
+    if (state !== 'off') report();
     return busy;
   }
   function stopPath() { path = null; }
+  // The picture is the tour's own at the stop, the page's from there on (guide.now), and the visitor's once they
+  // take over (at). Each hands over to the next smoothly.
   function pose() {
-    cam.position.set(at.x, eyeY, at.z); cam.rotation.set(at.pitch, at.yaw, 0); cam.fov = wide;
-    if (mix < 1) {
-      const e = smooth(mix), src = tour.camera;
+    const g = guide.now;
+    gp.set(g.x, eyeY, g.z); we.set(g.pitch, g.yaw, 0); gq.setFromEuler(we);
+    let fov = wide, shift = g.shift;
+    if (g.mix < 1) {
+      const e = smooth(g.mix), src = tour.camera;
       src.getWorldPosition(tp); src.getWorldQuaternion(tq);
-      we.set(at.pitch, at.yaw, 0); wq.setFromEuler(we);
-      cam.position.lerpVectors(tp, cam.position, e); cam.quaternion.slerpQuaternions(tq, wq, e); cam.fov = src.fov + (wide - src.fov) * e;
+      gp.lerpVectors(tp, gp, e); gq.slerpQuaternions(tq, gq, e); fov = src.fov + (wide - src.fov) * e; shift *= e;
     }
+    if (mix > 0) {
+      const e = smooth(mix);
+      tp.set(at.x, eyeY, at.z); we.set(at.pitch, at.yaw, 0); tq.setFromEuler(we);
+      gp.lerp(tp, e); gq.slerp(tq, e); fov += (wide - fov) * e; shift *= 1 - e;
+    }
+    cam.position.copy(gp); cam.quaternion.copy(gq); cam.fov = fov;
+    // the view is turned towards the side of the screen that the words leave free: the picture slides, the lens does not swing
+    if (Math.abs(shift) > 1e-4) cam.setViewOffset(1000 * cam.aspect, 1000, -shift * 1000 * cam.aspect, 0, 1000 * cam.aspect, 1000); else if (cam.view) cam.clearViewOffset();
     cam.updateProjectionMatrix();
     for (const o of drawnRoute || []) { o.material.opacity = 1 - smooth(mix); o.visible = mix < 1; }
   }
@@ -446,50 +575,60 @@ export async function createWalk(tour, section) {
     g.fillStyle = '#1FD4C6'; g.strokeStyle = '#FFFFFF'; g.lineWidth = 1.5 * u; g.beginPath(); g.arc(px, pz, 4 * u, 0, Math.PI * 2); g.fill(); g.stroke();
   }
 
-  // ---- in and out
-  function enter() {
+  // ---------------------------------------------------------------- taking the camera, and giving it back
+  // At the last stop of the tour the walk starts at the front door. In a room it starts where the page has brought
+  // the visitor, looking the same way. The page stays where it is until the walk is over.
+  function enter(e) {
     if (state !== 'off') return;
-    prepare(); sky ??= closeSky(tour); rings ??= makeRings(); drawnRoute ??= findRoute();
-    const first = cfg.rooms.find((r) => r.id === cfg.start) || cfg.rooms[0], begin = plan.nearest(first.at[0], first.at[1]) || first.at, look = facing(first);
-    at.x = plan.isOpen(first.at[0], first.at[1]) ? first.at[0] : begin[0]; at.z = plan.isOpen(first.at[0], first.at[1]) ? first.at[1] : begin[1];
-    at.yaw = want.yaw = look.yaw; at.pitch = want.pitch = look.pitch; path = null; shove = 0; vel.f = vel.s = 0; keys.clear(); room = ''; drawn = '';
-    relock();
-    tour.hold = stop.t; tour.view = cam; tour.onFrame = frame; tour.onViewResize = fit;
-    for (const o of sky) o.visible = true;
+    if (!guide.ready) buildGuide();
+    rings ??= makeRings(); drawnRoute ??= findRoute();
+    from = e?.currentTarget || ui.starts[0];
+    let g = guide.now;
+    if (g.mix < 1) {                                          // at the stop: from the door, as the tour's camera has it
+      tour.scrollToStop(cfg.stop, 'instant'); guide.y = -1; follow(0); g = guide.now;
+      const begin = plan.isOpen(first.at[0], first.at[1]) ? first.at : plan.nearest(first.at[0], first.at[1]) || first.at, look = facing(first);
+      at.x = begin[0]; at.z = begin[1]; at.yaw = want.yaw = look.yaw; at.pitch = want.pitch = look.pitch; lock.el = null;
+    } else {
+      const here = plan.isOpen(g.x, g.z) ? [g.x, g.z] : plan.nearest(g.x, g.z) || [g.x, g.z];
+      at.x = here[0]; at.z = here[1]; at.yaw = want.yaw = g.yaw; at.pitch = want.pitch = g.pitch;
+      lock.el = from.closest('.scene') || guide.S.find((s) => s.id === guide.scene)?.el || guide.S[guide.S.length - 1].el;
+    }
+    lock.y = scrollY; lock.top = lock.el ? lock.el.getBoundingClientRect().top : 0;
+    path = null; shove = 0; vel.f = vel.s = 0; keys.clear(); room = ''; drawn = '';
+    tour.hold = g.mix < 1 ? stop.t : null;
     state = 'on'; mixGoal = 1; if (reduce.matches) mix = 1;
     ui.root.hidden = false; void ui.root.offsetWidth; ui.root.classList.add('is-in'); ui.hint?.classList.remove('is-done');
     section.classList.add('is-walking'); section.dataset.mode = 'walk'; document.documentElement.classList.add('walking');
     for (const el of others) el.setAttribute('inert', '');
-    fit(tour.camera.aspect);
+    sizeMap();
     ui.surface.focus({ preventScroll: true });
-    pose(); report(); tour.invalidate();
+    tour.invalidate();
   }
-  // Leaving: near the entrance the view simply settles back into the tour's. From anywhere else that would mean
-  // flying through walls, so the picture dips to the backdrop and comes back at the door.
+  // Leaving: near where the walk began, the view simply settles back. From anywhere else that would mean flying
+  // through walls, so the picture dips to the backdrop and comes back where the page is.
   function leave({ cut = false, focus = true } = {}) {
     if (state !== 'on') return;
     state = 'leaving'; path = null; keys.clear(); hold.id = null; ui.surface.classList.remove('is-turning');
     ui.root.classList.remove('is-in'); rings.over.visible = rings.goal.visible = false;
     backTo = focus;
-    const first = cfg.rooms.find((r) => r.id === cfg.start) || cfg.rooms[0], near = Math.hypot(at.x - first.at[0], at.z - first.at[1]) < 2.2 && !plan.walled(at.x, at.z, first.at[0], first.at[1]);
+    const g = guide.now, hx = g.mix < 1 ? first.at[0] : g.x, hz = g.mix < 1 ? first.at[1] : g.z, near = Math.hypot(at.x - hx, at.z - hz) < 2.2 && !plan.walled(at.x, at.z, hx, hz);
     if (cut || reduce.matches) { mix = mixGoal = 0; finish(); }
     else if (near) { mixGoal = 0; tour.invalidate(); }
     else { section.classList.add('is-dipping'); clearTimeout(dip); dip = setTimeout(() => { mix = mixGoal = 0; finish(); section.classList.remove('is-dipping'); }, 260); }
   }
   function finish() {
     state = 'off'; mix = mixGoal = 0;
-    tour.view = null; tour.hold = null; tour.onFrame = null; tour.onViewResize = null;
-    for (const o of sky) o.visible = false;
+    tour.hold = null; guide.y = -1;
     for (const o of drawnRoute) { o.material.opacity = 1; o.visible = true; }
     ui.root.hidden = true; ui.root.classList.remove('is-in');
     section.classList.remove('is-walking'); section.dataset.mode = 'tour'; document.documentElement.classList.remove('walking');
     for (const el of others) el.removeAttribute('inert');
-    if (backTo) ui.start.focus({ preventScroll: true });
+    if (backTo) from?.focus({ preventScroll: true });
     tour.invalidate();
   }
 
-  // ---- hands
-  ui.start.addEventListener('click', enter);
+  // ---------------------------------------------------------------- hands
+  for (const b of ui.starts) b.addEventListener('click', enter);
   ui.exit?.addEventListener('click', () => leave());
   ui.demo?.addEventListener('click', () => leave({ cut: true, focus: false }));          // the link then goes to the form
   for (const b of ui.rooms) b.addEventListener('click', () => goToRoom(b.dataset.room));
@@ -539,22 +678,29 @@ export async function createWalk(tour, section) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   // If the page is moved all the same (the scroll bar, a link), the walk is over. A screen that changes size (a phone
-  // turned on its side, an address bar sliding away) moves the page too: then the page is put back at the stop.
+  // turned on its side, an address bar sliding away) moves the page too: then the page is put back where it was.
   let resized = -1e9;
-  const relock = () => { tour.scrollToStop(cfg.stop, 'instant'); lockY = scrollY; };
+  const relock = () => { if (lock.el) scrollBy({ top: lock.el.getBoundingClientRect().top - lock.top, behavior: 'instant' }); else tour.scrollToStop(cfg.stop, 'instant'); lock.y = scrollY; };
   addEventListener('resize', () => { if (state === 'on') { resized = performance.now(); relock(); } });
   addEventListener('scroll', () => {
     if (state !== 'on') return;
     if (performance.now() - resized < 600) relock();
-    else if (Math.abs(scrollY - lockY) > 12) leave({ cut: true, focus: false });
+    else if (Math.abs(scrollY - lock.y) > 12) leave({ cut: true, focus: false });
   }, { passive: true });
 
-  // the walk is on offer: its button comes first at the last stop, and the demo button steps back
-  ui.start.hidden = false;
-  ui.start.closest('.actions')?.classList.add('has-walk');
+  // The page leads from now on: this module is asked before every drawing, and learns of every change of size.
+  tour.onFrame = frame; tour.onViewResize = fit;
+  fit(tour.camera.aspect);
+  if (ui.scenes && 'ResizeObserver' in window) new ResizeObserver(() => { layout(); tour.invalidate(); }).observe(ui.scenes);   // words that change length (a language, a font arriving) move the sections
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
+  idle(() => { if (!guide.ready) { buildGuide(); tour.invalidate(); } });     // the plan is read before the rooms are reached, where the browser has a quiet moment
+
+  // the walk is on offer: at the last stop its button comes first and the demo button steps back, and every room has one
+  for (const b of ui.starts) { b.hidden = false; b.closest('.actions')?.classList.add('has-walk'); }
   section.dataset.mode = 'tour';
+  tour.invalidate();
   // for tools/ and ?debug: put the visitor somewhere, looking somewhere (degrees)
-  const stand = (x, z, yaw = 0, pitch = 0) => { path = null; at.x = x; at.z = z; at.yaw = want.yaw = THREE.MathUtils.degToRad(yaw); at.pitch = want.pitch = THREE.MathUtils.degToRad(pitch); pose(); report(); tour.invalidate(); };
-  const api = { enter, leave, goToRoom, stand, get state() { return state; }, get plan() { prepare(); return plan; }, at, cfg, camera: cam };
+  const stand = (x, z, yaw = 0, pitch = 0) => { path = null; at.x = x; at.z = z; at.yaw = want.yaw = THREE.MathUtils.degToRad(yaw); at.pitch = want.pitch = THREE.MathUtils.degToRad(pitch); tour.invalidate(); };
+  const api = { enter, leave, goToRoom, stand, get state() { return state; }, get plan() { prepare(); return plan; }, get guide() { if (!guide.ready) buildGuide(); return guide; }, rebuild() { buildGuide(); tour.invalidate(); }, at, cfg, camera: cam };
   return api;
 }

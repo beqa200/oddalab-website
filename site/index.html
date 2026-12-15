@@ -54,8 +54,9 @@
 </header>
 
 <main>
-<!-- The scroll tour. Its height is set by the script from the length of the Blender timeline;
-     each panel belongs to one timeline marker (data-stop). Text is real HTML, the canvas is decoration. -->
+<!-- The whole site is one tour. The picture (the stage) stays in place and the page scrolls over it: first the Blender
+     timeline plays, stop by stop (each panel belongs to one timeline marker, data-stop), then the page walks through
+     the apartment and the sections of the site are read in its rooms. Text is real HTML, the canvas is decoration. -->
 <section class="scroll3d" id="tour" aria-label="3D tour of a sample building" data-i18n-attr="aria-label:tour.label">
   <div class="scroll3d__stage">
     <canvas class="scroll3d__canvas" aria-hidden="true"></canvas>
@@ -125,35 +126,30 @@
       </ol>
     </nav>
     <p class="tour-note" data-i18n="tour.note">Sample building, modelled for illustration.</p>
+    <!-- between two rooms: the name of the room the walk is coming to (set by src/walk.js) -->
+    <p class="tour-room" aria-hidden="true"><span></span></p>
 
   </div>
-</section>
+  <!-- The tour's own timeline plays over the height of this track (set by the rig). -->
+  <div class="scroll3d__track" aria-hidden="true"></div>
 
-<!-- After the tour, each section is a scene: one of the renders, the brand's light behind it, and glass for the words. -->
-<div class="scenes" id="scenes">
+  <!-- From the last stop on, the page walks through the apartment, and every section of the site is read in one of
+       its rooms: the sections scroll over the picture, which stays in place, and src/walk.js takes the camera to the
+       viewpoint that public/hero/walk.json gives each of them ("visit"). data-side is the side of the screen the words
+       take; the room is seen on the other. Without 3D each section stands in front of a still of its room. -->
+  <div class="scenes" id="scenes">
 
-  <section class="scene scene--product" id="product" aria-labelledby="product-h">
-    <div class="scene__light" aria-hidden="true"></div>
-    <div class="wrap">
-      <div class="product">
-        <div class="product__text" data-reveal>
-          <h2 id="product-h" data-i18n="product.h2">From floor plan to reservation request, in one visit.</h2>
-          <p class="lead" data-i18n="product.lead">Everything a buyer needs to choose a home sits in one place on your site: the building, the apartment and the next step.</p>
-        </div>
-        <figure class="viewer" data-reveal>
-          <img class="viewer__model" src="/brand/apartment.webp" alt="A cutaway 3D model of a three-bedroom apartment, seen from above." data-i18n-attr="alt:product.alt" width="1034" height="665">
-          <!-- An example of the card a buyer sees. It is a picture made of text, not a control. -->
-          <div class="unit glass" role="img" aria-label="An example apartment card: Apartment 1204, available, 132,000 US dollars, with a button to reserve it." data-i18n-attr="aria-label:unit.alt">
-            <p class="unit__name"><span data-i18n="unit.name">Apartment 1204</span> <span class="unit__tag" data-i18n="unit.tag">Available</span></p>
-            <p class="unit__meta" data-i18n="unit.meta">Floor 12, 3 bedrooms, 120 m²</p>
-            <p class="unit__price"><span data-i18n="unit.price">Apartment price</span> <b>$132,000</b></p>
-            <p class="unit__btn"><span data-i18n="unit.btn">Reserve apartment</span>
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></p>
-          </div>
-          <figcaption data-i18n="product.caption">Illustrative interface. Price and availability are examples.</figcaption>
-        </figure>
+  <section class="scene scene--product" id="product" aria-labelledby="product-h" style="--walk: 5.5" data-side="right">
+    <picture class="scene__still"><source media="(max-aspect-ratio: 4/5)" srcset="/hero/stills/product-m.jpg"><img src="/hero/stills/product.jpg" alt="" loading="lazy" width="1600" height="900"></picture>
+    <div class="scene__panel glass" data-reveal>
+      <div class="scene__where">
+        <p class="scene__room" data-i18n="room.living">Living room</p>
+        <!-- offered by src/walk.js once the 3D tour runs -->
+        <button class="scene__walk" type="button" data-walk hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span data-i18n="scene.walk">Walk around</span></button>
       </div>
-      <ul class="features glass" data-reveal>
+      <h2 id="product-h" data-i18n="product.h2">From floor plan to reservation request, in one visit.</h2>
+      <p class="lead" data-i18n="product.lead">Everything a buyer needs to choose a home sits in one place on your site: the building, the apartment and the next step.</p>
+      <ul class="features">
         <li>
           <h3 data-i18n="f1.t">Floor selector</h3>
           <p data-i18n="f1.p">Buyers pick a floor and an apartment on the building. When a home is unavailable, the tour says so in words.</p>
@@ -172,71 +168,79 @@
         </li>
       </ul>
     </div>
+    <!-- An example of the card a buyer sees. It is a picture made of text, not a control. -->
+    <figure class="scene__card viewer glass" data-reveal>
+      <div class="unit" role="img" aria-label="An example apartment card: Apartment 1204, available, 132,000 US dollars, with a button to reserve it." data-i18n-attr="aria-label:unit.alt">
+        <p class="unit__name"><span data-i18n="unit.name">Apartment 1204</span> <span class="unit__tag" data-i18n="unit.tag">Available</span></p>
+        <p class="unit__meta" data-i18n="unit.meta">Floor 12, 3 bedrooms, 120 m²</p>
+        <p class="unit__price"><span data-i18n="unit.price">Apartment price</span> <b>$132,000</b></p>
+        <p class="unit__btn"><span data-i18n="unit.btn">Reserve apartment</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></p>
+      </div>
+      <figcaption data-i18n="product.caption">Illustrative interface. Price and availability are examples.</figcaption>
+    </figure>
   </section>
 
-  <section class="scene scene--how" id="how" aria-labelledby="how-h">
-    <div class="wrap how">
-      <div class="how__text">
-        <div data-reveal>
-          <h2 id="how-h" data-i18n="how.h2">Bring one plan to the meeting.</h2>
-          <p class="lead" data-i18n="how.lead">We start with one pilot apartment, so you can judge the tour on a layout you know well.</p>
-        </div>
-        <!-- Numbered because it is a sequence: each step depends on the one before. -->
-        <ol class="steps" id="steps" data-reveal>
-          <li><h3 data-i18n="s1.t">Choose the hardest layout</h3><p data-i18n="s1.p">Tell us which layout takes your sales team longest to explain.</p></li>
-          <li><h3 data-i18n="s2.t">Trace the route on paper</h3><p data-i18n="s2.p">Together we draw the path a buyer would walk: entrance, living room, balcony.</p></li>
-          <li><h3 data-i18n="s3.t">Repeat it in the tour</h3><p data-i18n="s3.p">We build the apartment in 3D and walk the same route. Your architect approves it before it is published.</p></li>
-          <li><h3 data-i18n="s4.t">Put it on your site</h3><p data-i18n="s4.p">The tour runs on your own website, next to the floor selector and the reservation request.</p></li>
-        </ol>
+  <section class="scene scene--how" id="how" aria-labelledby="how-h" style="--walk: 1.5" data-side="left">
+    <picture class="scene__still"><source media="(max-aspect-ratio: 4/5)" srcset="/hero/stills/how-m.jpg"><img src="/hero/stills/how.jpg" alt="" loading="lazy" width="1600" height="900"></picture>
+    <div class="scene__panel glass" data-reveal>
+      <div class="scene__where">
+        <p class="scene__room" data-i18n="room.kitchen">Kitchen</p>
+        <!-- offered by src/walk.js once the 3D tour runs -->
+        <button class="scene__walk" type="button" data-walk hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span data-i18n="scene.walk">Walk around</span></button>
       </div>
-      <!-- The brand's tile of light stands behind the glass the plan is drawn on, and stays with it. -->
-      <div class="plan-stage" data-reveal>
-      <span class="plan-stage__light" aria-hidden="true"></span>
-      <figure class="plan glass" id="plan-figure">
-        <!-- Drawn for this page in the manner of the brand's plan: white walls, one aqua route. The route draws itself as the steps are read. -->
-        <svg class="plan__drawing" viewBox="0 0 520 640" role="img" aria-label="A floor plan with a route drawn from the front door, through the living room, to the balcony." data-i18n-attr="aria-label:how.alt">
-          <path class="plan__hatch" d="M56 28v44M76 28v44M96 28v44M116 28v44M136 28v44M156 28v44M176 28v44M196 28v44M216 28v44M236 28v44M256 28v44M276 28v44M296 28v44"/>
-          <path class="plan__fine" d="M40 76V24h280v52M176 600v-56M232 598a56 56 0 0 0-56-56M336 300a44 44 0 0 0 44-44M336 452a44 44 0 0 1 44 44"/>
-          <path class="plan__walls" d="M176 600H40V76h100M240 76h240v524H232M336 76v180M336 300v152M336 496v104M336 256h144M336 452h144M40 470h92M220 470h116"/>
-          <path class="plan__route" pathLength="1" d="M204 620V400H150V56"/>
-          <circle class="plan__node plan__node--a" cx="204" cy="620" r="6"/>
-          <circle class="plan__node plan__node--b" cx="150" cy="400" r="4"/>
-          <circle class="plan__node plan__node--c" cx="150" cy="52" r="9"/>
-          <g class="plan__names">
-            <text x="224" y="625" data-i18n="how.entrance">Entrance</text>
-            <text x="172" y="262" data-i18n="how.living">Living room</text>
-            <text x="336" y="55" data-i18n="how.balcony">Balcony</text>
-          </g>
-        </svg>
-        <figcaption data-i18n="how.caption">The route from the front door to the balcony, traced on the plan.</figcaption>
-      </figure>
-      </div>
+      <h2 id="how-h" data-i18n="how.h2">Bring one plan to the meeting.</h2>
+      <p class="lead" data-i18n="how.lead">We start with one pilot apartment, so you can judge the tour on a layout you know well.</p>
+      <!-- Numbered because it is a sequence: each step depends on the one before. -->
+      <ol class="steps" id="steps">
+        <li><h3 data-i18n="s1.t">Choose the hardest layout</h3><p data-i18n="s1.p">Tell us which layout takes your sales team longest to explain.</p></li>
+        <li><h3 data-i18n="s2.t">Trace the route on paper</h3><p data-i18n="s2.p">Together we draw the path a buyer would walk: entrance, living room, balcony.</p></li>
+        <li><h3 data-i18n="s3.t">Repeat it in the tour</h3><p data-i18n="s3.p">We build the apartment in 3D and walk the same route. Your architect approves it before it is published.</p></li>
+        <li><h3 data-i18n="s4.t">Put it on your site</h3><p data-i18n="s4.p">The tour runs on your own website, next to the floor selector and the reservation request.</p></li>
+      </ol>
     </div>
+    <figure class="scene__card plan glass" id="plan-figure" data-reveal>
+      <!-- Drawn for this page in the manner of the brand's plan: white walls, one aqua route. The route draws itself as the steps are read. -->
+      <svg class="plan__drawing" viewBox="0 0 520 640" role="img" aria-label="A floor plan with a route drawn from the front door, through the living room, to the balcony." data-i18n-attr="aria-label:how.alt">
+        <path class="plan__hatch" d="M56 28v44M76 28v44M96 28v44M116 28v44M136 28v44M156 28v44M176 28v44M196 28v44M216 28v44M236 28v44M256 28v44M276 28v44M296 28v44"/>
+        <path class="plan__fine" d="M40 76V24h280v52M176 600v-56M232 598a56 56 0 0 0-56-56M336 300a44 44 0 0 0 44-44M336 452a44 44 0 0 1 44 44"/>
+        <path class="plan__walls" d="M176 600H40V76h100M240 76h240v524H232M336 76v180M336 300v152M336 496v104M336 256h144M336 452h144M40 470h92M220 470h116"/>
+        <path class="plan__route" pathLength="1" d="M204 620V400H150V56"/>
+        <circle class="plan__node plan__node--a" cx="204" cy="620" r="6"/>
+        <circle class="plan__node plan__node--b" cx="150" cy="400" r="4"/>
+        <circle class="plan__node plan__node--c" cx="150" cy="52" r="9"/>
+        <g class="plan__names">
+          <text x="224" y="625" data-i18n="how.entrance">Entrance</text>
+          <text x="172" y="262" data-i18n="how.living">Living room</text>
+          <text x="336" y="55" data-i18n="how.balcony">Balcony</text>
+        </g>
+      </svg>
+      <figcaption data-i18n="how.caption">The route from the front door to the balcony, traced on the plan.</figcaption>
+    </figure>
   </section>
 
-  <section class="scene scene--team" id="team" aria-labelledby="team-h">
-    <div class="scene__light" aria-hidden="true"></div>
-    <div class="wrap">
-      <div class="scene__head" data-reveal>
-        <h2 id="team-h" data-i18n="team.h2">One apartment, three decisions.</h2>
-        <p class="lead" data-i18n="team.lead">Each person who opens the tour gets a clear next step.</p>
+  <section class="scene scene--team" id="team" aria-labelledby="team-h" style="--walk: 10.9" data-side="right">
+    <picture class="scene__still"><source media="(max-aspect-ratio: 4/5)" srcset="/hero/stills/team-m.jpg"><img src="/hero/stills/team.jpg" alt="" loading="lazy" width="1600" height="900"></picture>
+    <div class="scene__panel glass" data-reveal>
+      <div class="scene__where">
+        <p class="scene__room" data-i18n="room.bedroom">Bedroom</p>
+        <!-- offered by src/walk.js once the 3D tour runs -->
+        <button class="scene__walk" type="button" data-walk hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span data-i18n="scene.walk">Walk around</span></button>
       </div>
-      <!-- Each picture is a frame of the tour above: what that person is looking at. -->
+      <h2 id="team-h" data-i18n="team.h2">One apartment, three decisions.</h2>
+      <p class="lead" data-i18n="team.lead">Each person who opens the tour gets a clear next step.</p>
       <ul class="roles">
-        <li class="role glass" data-reveal>
-          <img class="role__view" src="/hero/stills/inside.jpg" alt="" loading="lazy" width="1600" height="900">
+        <li class="role">
           <h3 data-i18n="t1.role">Buyer</h3>
           <p data-i18n="t1.p">Compares layouts and sees how each home connects, room by room.</p>
           <p class="next"><span data-i18n="team.next">Next step</span> <strong data-i18n="t1.next">Request a reservation</strong></p>
         </li>
-        <li class="role glass" data-reveal>
-          <img class="role__view" src="/hero/stills/floors.jpg" alt="" loading="lazy" width="1600" height="900">
+        <li class="role">
           <h3 data-i18n="t2.role">Sales adviser</h3>
           <p data-i18n="t2.p">Shares a unit with a link that opens on that exact apartment.</p>
           <p class="next"><span data-i18n="team.next">Next step</span> <strong data-i18n="t2.next">Share a unit</strong></p>
         </li>
-        <li class="role glass" data-reveal>
-          <img class="role__view" src="/hero/stills/around.jpg" alt="" loading="lazy" width="1600" height="900">
+        <li class="role">
           <h3 data-i18n="t3.role">Marketing lead</h3>
           <p data-i18n="t3.p">Checks how many tours lead to enquiries.</p>
           <p class="next"><span data-i18n="team.next">Next step</span> <strong data-i18n="t3.next">Review enquiries</strong></p>
@@ -245,76 +249,77 @@
     </div>
   </section>
 
-  <section class="scene scene--about" id="about" aria-labelledby="about-h">
-    <div class="scene__light" aria-hidden="true"></div>
-    <div class="wrap about">
-      <div class="about__text" data-reveal>
-        <h2 id="about-h" data-i18n="about.h2">Make a future home easier to imagine.</h2>
-        <p class="lead" data-i18n="about.p">Our goal is a visit before construction ends. We respect the buyer by separating confirmed dimensions from illustrative furniture.</p>
-        <dl class="values">
-          <div><dt data-i18n="p1.t">Clarity</dt><dd data-i18n="p1.p">Confirmed dimensions, illustrative furniture and simulated light are each labelled for what they are.</dd></div>
-          <div><dt data-i18n="p2.t">A patient guide</dt><dd data-i18n="p2.p">People can pause at the window. Controls stay visible, and the camera waits for a choice.</dd></div>
-          <div><dt data-i18n="p3.t">A named next action</dt><dd data-i18n="p3.p">A reservation is a request until a salesperson confirms it. We say so, and we don’t promise a hold.</dd></div>
-        </dl>
+  <section class="scene scene--about" id="about" aria-labelledby="about-h" style="--walk: 7.0" data-side="left">
+    <picture class="scene__still"><source media="(max-aspect-ratio: 4/5)" srcset="/hero/stills/about-m.jpg"><img src="/hero/stills/about.jpg" alt="" loading="lazy" width="1600" height="900"></picture>
+    <div class="scene__panel glass" data-reveal>
+      <div class="scene__where">
+        <p class="scene__room" data-i18n="room.balcony">Balcony</p>
+        <!-- offered by src/walk.js once the 3D tour runs -->
+        <button class="scene__walk" type="button" data-walk hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span data-i18n="scene.walk">Walk around</span></button>
       </div>
-      <figure class="about__model" data-reveal>
-        <img src="/brand/building.webp" alt="A 3D model of a terraced residential building at dusk, its windows lit. One wing is still an aqua wireframe, not yet built." data-i18n-attr="alt:about.alt" loading="lazy" width="1122" height="1015">
-      </figure>
+      <h2 id="about-h" data-i18n="about.h2">Make a future home easier to imagine.</h2>
+      <p class="lead" data-i18n="about.p">Our goal is a visit before construction ends. We respect the buyer by separating confirmed dimensions from illustrative furniture.</p>
+      <dl class="values">
+        <div><dt data-i18n="p1.t">Clarity</dt><dd data-i18n="p1.p">Confirmed dimensions, illustrative furniture and simulated light are each labelled for what they are.</dd></div>
+        <div><dt data-i18n="p2.t">A patient guide</dt><dd data-i18n="p2.p">People can pause at the window. Controls stay visible, and the camera waits for a choice.</dd></div>
+        <div><dt data-i18n="p3.t">A named next action</dt><dd data-i18n="p3.p">A reservation is a request until a salesperson confirms it. We say so, and we don’t promise a hold.</dd></div>
+      </dl>
     </div>
   </section>
 
-  <section class="scene scene--demo" id="demo" aria-labelledby="demo-h">
-    <div class="scene__light" aria-hidden="true"></div>
-    <div class="wrap demo">
-      <div class="demo__panel glass" data-reveal>
-        <h2 id="demo-h" data-i18n="demo.h2">Start with one apartment.</h2>
-        <p class="lead" data-i18n="demo.p">Tell us about your project. If you can, bring one plan: the layout that takes longest to explain.</p>
-        <ul class="contact" id="contact-list" hidden></ul>
-        <form class="form" id="demo-form" novalidate>
-          <div class="field">
-            <label for="f-name" data-i18n="form.name">Name</label>
-            <input id="f-name" name="name" type="text" autocomplete="name" required>
-            <p class="field__error" id="f-name-err" hidden></p>
-          </div>
-          <div class="field">
-            <label for="f-company" data-i18n="form.company">Company</label>
-            <input id="f-company" name="company" type="text" autocomplete="organization" required>
-            <p class="field__error" id="f-company-err" hidden></p>
-          </div>
-          <div class="field">
-            <label for="f-email" data-i18n="form.email">Work email</label>
-            <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required>
-            <p class="field__error" id="f-email-err" hidden></p>
-          </div>
-          <div class="field">
-            <label for="f-phone" data-i18n="form.phone">Phone (optional)</label>
-            <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel">
-          </div>
-          <div class="field field--wide">
-            <label for="f-message" data-i18n="form.message">What would you like to see? (optional)</label>
-            <textarea id="f-message" name="message" rows="3"></textarea>
-          </div>
-          <div class="form__foot">
-            <button class="btn btn--primary" type="submit" id="demo-send"><span data-i18n="cta.demo">Request a demo</span>
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
-            <p class="form__note" data-i18n="form.note">A member of the OddaLab team will reply by email.</p>
-          </div>
-          <div class="form__status" id="form-status" role="status" aria-live="polite" hidden>
-            <h3 id="form-status-title"></h3>
-            <p id="form-status-text"></p>
-          </div>
-        </form>
+  <section class="scene scene--demo" id="demo" aria-labelledby="demo-h" style="--walk: 1.1" data-side="right">
+    <picture class="scene__still"><source media="(max-aspect-ratio: 4/5)" srcset="/hero/stills/demo-m.jpg"><img src="/hero/stills/demo.jpg" alt="" loading="lazy" width="1600" height="900"></picture>
+    <div class="scene__panel glass" data-reveal>
+      <div class="scene__where">
+        <p class="scene__room" data-i18n="room.view">The view</p>
+        <!-- offered by src/walk.js once the 3D tour runs -->
+        <button class="scene__walk" type="button" data-walk hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span data-i18n="scene.walk">Walk around</span></button>
       </div>
-      <figure class="demo__model" data-reveal>
-        <img src="/brand/tower.webp" alt="A 3D model of a residential tower at night. Its upper floors and a crane are drawn as aqua wireframe, not yet built." data-i18n-attr="alt:demo.alt" loading="lazy" width="900" height="1350">
-      </figure>
+      <h2 id="demo-h" data-i18n="demo.h2">Start with one apartment.</h2>
+      <p class="lead" data-i18n="demo.p">Tell us about your project. If you can, bring one plan: the layout that takes longest to explain.</p>
+      <ul class="contact" id="contact-list" hidden></ul>
+      <form class="form" id="demo-form" novalidate>
+        <div class="field">
+          <label for="f-name" data-i18n="form.name">Name</label>
+          <input id="f-name" name="name" type="text" autocomplete="name" required>
+          <p class="field__error" id="f-name-err" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-company" data-i18n="form.company">Company</label>
+          <input id="f-company" name="company" type="text" autocomplete="organization" required>
+          <p class="field__error" id="f-company-err" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-email" data-i18n="form.email">Work email</label>
+          <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required>
+          <p class="field__error" id="f-email-err" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-phone" data-i18n="form.phone">Phone (optional)</label>
+          <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel">
+        </div>
+        <div class="field field--wide">
+          <label for="f-message" data-i18n="form.message">What would you like to see? (optional)</label>
+          <textarea id="f-message" name="message" rows="3"></textarea>
+        </div>
+        <div class="form__foot">
+          <button class="btn btn--primary" type="submit" id="demo-send"><span data-i18n="cta.demo">Request a demo</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
+          <p class="form__note" data-i18n="form.note">A member of the OddaLab team will reply by email.</p>
+        </div>
+        <div class="form__status" id="form-status" role="status" aria-live="polite" hidden>
+          <h3 id="form-status-title"></h3>
+          <p id="form-status-text"></p>
+        </div>
+      </form>
     </div>
   </section>
-</div>
+  </div>
+</section>
 </main>
 
-<!-- The walk-through: at the last stop of the tour the visitor takes the camera (src/walk.js). It lies over the whole
-     screen while it is on, and is hidden the rest of the time. -->
+<!-- The walk-through: at the last stop of the tour, and in every room after it, the visitor can take the camera
+     (src/walk.js). It lies over the whole screen while it is on, and is hidden the rest of the time. -->
 <div class="walk" hidden>
   <div class="walk__surface" tabindex="0" role="application" aria-label="Apartment walk-through. Drag to look around and click the floor to walk there. The arrow keys walk and turn, and Escape goes back to the tour." data-i18n-attr="aria-label:walk.surface"></div>
   <div class="walk__top">

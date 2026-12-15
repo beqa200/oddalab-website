@@ -3,7 +3,9 @@
 //
 //   const hero = await createScrollScene({ section: document.querySelector('.scroll3d'), base: './hero/' });
 //
-// Markup it expects (see index.html):  section.scroll3d > .scroll3d__stage > canvas + [data-stop="<marker name>"] panels
+// Markup it expects (see index.html):  section.scroll3d > .scroll3d__stage > canvas + [data-stop="<marker name>"] panels,
+// and optionally a .scroll3d__track after the stage: then the timeline plays over the height of that track, and whatever
+// follows it in the section scrolls over the stage, which stays in place to the end of the section.
 // Files it loads from `base`: stops.json and the .glb it names (both written by scripts/export_scroll_scene.py).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -15,6 +17,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export async function createScrollScene({
   section,                       // the tall element whose scroll distance drives the timeline
   canvas = section.querySelector('canvas'),
+  track = section.querySelector('.scroll3d__track'),   // when present: the timeline plays over its height, not the whole section's
   base = './hero/',              // folder with stops.json + the .glb
   vhPerSecond = 60,              // scroll distance per second of Blender timeline, in viewport heights x 100
   damping = 7,                   // higher = camera follows the scroll more tightly; 0 = no smoothing
@@ -89,7 +92,8 @@ export async function createScrollScene({
 
   // ---- layout
   const panels = [...section.querySelectorAll('[data-stop]')].map((el) => ({ el, i: stops.findIndex((s) => s.name === el.dataset.stop) })).filter((p) => p.i >= 0);
-  if (setHeight) section.style.height = `${100 + duration * vhPerSecond}vh`;
+  if (setHeight) { if (track) track.style.height = `${duration * vhPerSecond}vh`; else section.style.height = `${100 + duration * vhPerSecond}vh`; }
+  const span = (r) => (track ? track.offsetHeight : r.height - innerHeight);       // the scroll distance of the whole timeline, px
   let lastW = 0, lastH = 0;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -113,7 +117,7 @@ export async function createScrollScene({
   // ---- scroll -> progress
   let target = 0, current = -1, activeStop = -1, visible = true, raf = 0, last = 0, ready = false, disposed = false;
   function readScroll() {
-    const r = section.getBoundingClientRect(), total = r.height - innerHeight;
+    const r = section.getBoundingClientRect(), total = span(r);
     target = total > 0 ? clamp(-r.top / total) : 0;
   }
   const nearest = (p) => { let k = 0; for (let i = 1; i < stops.length; i++) if (Math.abs(stops[i].t - p) < Math.abs(stops[k].t - p)) k = i; return k; };
@@ -121,7 +125,7 @@ export async function createScrollScene({
   let hud = null;
   if (debug) { hud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;font:12px/1.4 ui-monospace,monospace;background:#000c;color:#fff;padding:6px 8px;border-radius:4px;pointer-events:none'; document.body.append(hud); }
 
-  function apply(p) {
+  function apply(p, dt = 0) {
     p = clamp(p);
     // an action that ever reaches either end is "finished" and pauses itself, which would freeze the camera for good
     for (const a of actions) { a.paused = false; a.enabled = true; }
@@ -142,9 +146,13 @@ export async function createScrollScene({
     const frame = stopsFile.frame_start + p * (stopsFile.frame_end - stopsFile.frame_start);
     onProgress?.(p, frame);
     if (hud) hud.textContent = `p ${p.toFixed(3)}  frame ${frame.toFixed(0)}  stop ${stops[k].name}  ${renderer.info.render.calls} calls  ${renderer.info.render.triangles.toLocaleString()} tris`;
-    const eye = api.view || camera;                                 // a camera of the page's own (the walk-through) wins while it is set
+    // the page moves a camera of its own here (the walk through the rooms): after the timeline has been set, so that it
+    // can start from where the timeline's camera is now, and before the drawing
+    const busy = api.onFrame ? api.onFrame(dt) === true : false;
+    const eye = api.view || camera;                                 // that camera wins while it is set
     if (draw) draw(renderer, scene, eye); else renderer.render(scene, eye);
     if (!ready) { ready = true; section.classList.add('is-ready'); onReady?.(api); }
+    return busy;
   }
 
   function frame(now) {
@@ -158,8 +166,7 @@ export async function createScrollScene({
     const next = (current < 0 || damping <= 0 || reduce.matches) ? goal : current + (goal - current) * (1 - Math.exp(-damping * dt));
     const settled = Math.abs(goal - next) < 0.0004;
     current = clamp(settled ? goal : next);
-    const busy = api.onFrame ? api.onFrame(dt) === true : false;    // the page moves a camera of its own here (the walk-through)
-    apply(current);
+    const busy = apply(current, dt);
     if (!settled || busy) raf = requestAnimationFrame(frame);      // render only while something is moving
   }
   function invalidate() { if (!raf && !disposed) { last = 0; raf = requestAnimationFrame(frame); } }
@@ -178,12 +185,12 @@ export async function createScrollScene({
     invalidate,                                                     // call after you change the scene yourself
     view: null,                                                     // set to a camera to draw from it instead of the timeline's camera
     onViewResize: null,                                             // onViewResize(aspect): keep that camera's projection right
-    onFrame: null,                                                  // onFrame(seconds): runs before each drawing; return true to be drawn again next frame
+    onFrame: null,                                                  // onFrame(seconds): runs before each drawing, once the timeline is set; return true to be drawn again next frame
     hold: null,                                                     // set to a progress (0..1) to keep the timeline there, whatever the scroll says
+    scrollOf(t) { const r = section.getBoundingClientRect(); return scrollY + r.top + t * span(r); },   // where the page is when the timeline is at t
     scrollToStop(name, behavior = 'smooth') {
       const s = stops.find((x) => x.name === name); if (!s) return;
-      const r = section.getBoundingClientRect();
-      scrollTo({ top: scrollY + r.top + s.t * (r.height - innerHeight), behavior: reduce.matches && behavior === 'smooth' ? 'auto' : behavior });
+      scrollTo({ top: api.scrollOf(s.t), behavior: reduce.matches && behavior === 'smooth' ? 'auto' : behavior });
     },
     dispose() {
       disposed = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); removeEventListener('scroll', invalidate);

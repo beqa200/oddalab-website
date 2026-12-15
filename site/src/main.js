@@ -13,20 +13,14 @@ const links = new Map([...nav.querySelectorAll('.site-nav__list a')].map((a) => 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let queued = false;
 
-// "Here" is one line across the screen, a little above the middle: the scene it crosses is the current one, and its
-// name is marked in the header. Each scene on screen also learns how far it is from the middle (--v, 1 below the
-// screen to -1 above it), which lets its render drift a little against the light behind it.
+// "Here" is one line across the screen, a little above the middle: the section it crosses is the current one, and its
+// name is marked in the header.
 function place() {
   queued = false;
   header.classList.toggle('is-solid', scrollY > 24);
-  const line = Math.min(innerHeight * 0.42, 380), marks = [];
+  const line = Math.min(innerHeight * 0.42, 380);
   let here = null;
-  for (const el of scenes) {
-    const r = el.getBoundingClientRect();
-    if (r.top <= line && r.bottom > line) here = el;
-    if (!calm.matches && r.bottom > 0 && r.top < innerHeight) marks.push([el, ((r.top + r.height / 2 - innerHeight / 2) / ((innerHeight + r.height) / 2)).toFixed(3)]);
-  }
-  for (const [el, v] of marks) el.style.setProperty('--v', v);
+  for (const el of scenes) { const r = el.getBoundingClientRect(); if (r.top <= line && r.bottom > line) here = el; }
   for (const [id, a] of links) { if (here?.id === id) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); }
 }
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
@@ -40,10 +34,6 @@ if ('IntersectionObserver' in window && !calm.matches) {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); seen.unobserve(e.target); }
   }, { rootMargin: '0px 0px -10% 0px', threshold: 0.06 });
   for (const el of document.querySelectorAll('[data-reveal]')) seen.observe(el);
-}
-// On the three cards the light follows the pointer.
-for (const el of document.querySelectorAll('.role')) {
-  el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`); el.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`); });
 }
 
 function setMenu(open) {
@@ -73,7 +63,7 @@ if (saveData) {
     tour = await startTour(section, { onStop: markStop });
     // each tick of the rail goes where its stop is on the timeline, so the line that fills it is true to the scroll
     if (tour) for (const b of stopButtons) { const stop = tour.stops.find((x) => x.name === b.dataset.goto); if (stop) b.parentElement.style.setProperty('--t', stop.t); }
-    // at the last stop the visitor can take the camera and walk around the apartment
+    // from the last stop on the page walks through the apartment, and the visitor can take the camera in any room
     const walk = tour ? await createWalk(tour, section) : null;
     if (new URLSearchParams(location.search).has('debug')) window.__oddalab = { tour, walk };
   } catch (err) {
@@ -92,11 +82,11 @@ section.addEventListener('click', (e) => {
 // Without script, or with reduced motion, the route is simply there (the stylesheet's default).
 const plan = document.getElementById('plan-figure'), steps = document.getElementById('steps');
 if (plan && steps && !calm.matches) {
-  const beside = matchMedia('(min-width: 1081px)');         // the plan stays beside the steps; below that it follows them
   let waiting = false;
   const draw = () => {
     waiting = false;
-    const r = (beside.matches ? steps : plan).getBoundingClientRect(), from = innerHeight * 0.82, span = beside.matches ? r.height : r.height * 0.7;
+    const beside = plan.getBoundingClientRect().top < steps.getBoundingClientRect().bottom;      // the plan stands beside the steps; on a narrow screen it follows them
+    const r = (beside ? steps : plan).getBoundingClientRect(), from = innerHeight * 0.82, span = beside ? r.height : r.height * 0.7;
     plan.style.setProperty('--route', Math.min(1, Math.max(0, (from - r.top) / span)).toFixed(3));
   };
   const redraw = () => { if (!waiting) { waiting = true; requestAnimationFrame(draw); } };

@@ -1,9 +1,11 @@
 # OddaLab website
 
 A one-page site for residential developers: what OddaLab does, how a tour is made, and a demo request.
-The page opens with a scroll-driven 3D tour of a sample building. Scrolling moves the camera around the
-building, lifts the upper storeys, looks down at one apartment's plan and ends inside the living room.
-There the visitor can take the camera and walk around the apartment on their own.
+The whole page is one 3D tour of a sample building. Scrolling moves the camera around the building, lifts the
+upper storeys, looks down at one apartment's plan and goes in through its front door. From there the page
+walks through the apartment, and every section of the site is read in one of its rooms: the product in the
+living room, the steps in the kitchen, the team in the bedroom, the company at the balcony door and the
+request form in front of the view. In every room the visitor can take the camera and walk around on their own.
 English and Georgian are both included.
 
 ## What is in this folder
@@ -54,49 +56,55 @@ repository needs a paid GitHub plan. Any other static host works as well: upload
    It was built to be flown through, so up close it is simple: the furniture is made of plain blocks, and the
    bathroom and the second bedroom hold little. A visitor who walks around sees that. See "Use a real
    building" below.
-6. **The renders.** The apartment, the terraced building, the tower and the four light backgrounds in
-   `site/public/brand` were taken out of the brand book PDF, so they are only as sharp as the PDF (the
-   apartment is 1034 px wide). Replace them with the source files, keeping the names, or with renders of a
-   real project.
+6. **The backdrop.** The two wave backgrounds in `site/public/brand` (behind the building while the tour
+   loads, and where 3D is off) were taken out of the brand book PDF, so they are only as sharp as the PDF.
+   Replace them with the source files, keeping the names. The brand book's renders (apartment, terraced
+   building, tower) are no longer on the page: every section now shows the sample apartment itself.
 7. **Frame rate.** Not measured yet. See "Checks".
 
 ## The design
 
-Every screen is a scene, the way the brand book itself is laid out: a render stands in the brand's light, and
-the words sit on glass in front of it. The 3D tour is the first scene. The five sections under it are built
-the same way, each around one render, and the whole page stays on the brand's deep night.
+The site is its own product. OddaLab sells a walk through a home that is not built yet, so the page is one: the
+visitor never leaves the building, and the words come to them on glass, room by room.
 
 - Colours, type sizes and motion timings are the brand book's, as tokens at the top of `site/src/styles.css`.
   Headlines are in sentence case and end with a full stop, as the brand book sets them, but in a light serif
   rather than the brand book's bold Arial: the serif carries the headlines, one sans carries everything else,
   and each has a Georgian of its own, so both languages read as the same brand on every device.
 - Colour has three jobs. Aqua is the action (buttons, the route on the plan). Lavender is where you are (the
-  pill in the menu, the line that fills on the tour bar). White is the copy.
-- Glass is the one surface (`.glass`): the header bar, the tour bar, the apartment card, the four features,
-  the plan, the three team cards and the request form. Where a browser cannot blur what is behind it, the
-  glass becomes a dense navy fill, so the words stay readable.
+  pill in the menu, the line that fills on the tour bar, the name of the room). White is the copy.
+- Glass is the one surface (`.glass`): the header bar, the tour bar, and one panel per section. Over the rooms
+  the glass is denser than over the building, so the copy reads in front of a lit interior. Where a browser
+  cannot blur what is behind it, and on phones, the glass is a dense navy fill instead.
 - The header floats over the tour in separate pieces (logo, menu, language switch, request button) and comes
-  together on one glass bar once the page moves. The menu marks the scene being read. Below 1320 px the names
-  move into a full-screen menu, because the Georgian labels need that much room.
+  together on one glass bar once the page moves. The menu marks the section being read. Below 1320 px the
+  names move into a full-screen menu, because the Georgian labels need that much room.
 - The tour bar at the foot of the tour is the timeline: each stop sits where it is on the timeline, and the
-  lavender line fills as the visitor scrolls. On an upright phone it becomes a thin line with ticks.
-- At the last stop the first button is "Walk around". It hands the camera to the visitor: the tour's words,
-  its bar and the header step aside, and what is left is the apartment with a few controls on glass (the way
-  back, the demo button, a small plan with an aqua dot for the visitor, and one button per room, where
-  lavender marks the room you are in). "Request a demo" becomes the second button there.
-- The scenes and their renders:
-  - **Product:** the brand's apartment cutaway in the ring of light. The card on it (name, status, price,
-    button) is real text, in both languages, and is labelled as an example.
-  - **How it works:** a plan drawn for this page (inline SVG in `index.html`) on glass lit by the brand's
-    tile. Its aqua route draws itself as the four steps are read. The steps are the only numbered thing on
-    the page, because they are a sequence.
-  - **For your team:** three cards, each with a frame of the tour and the next step that person is given.
-  - **About:** the brand's terraced building, half built and half still a drawing.
-  - **Request a demo:** the form on glass, beside the brand's tower in its arc of light.
-- The lights are the brand's own backgrounds (ring, tile, wave, arch), faded into the night at their edges.
-- Motion stays inside the brand's 180 to 320 ms. Controls answer in 180 ms. Each block settles into place
-  once, when it is reached. A render drifts a little against its light as the page scrolls. With reduced
-  motion, or without scripts, everything is simply there and nothing moves.
+  lavender line fills as the visitor scrolls. On an upright phone it becomes a thin line with ticks. Once the
+  page is inside the apartment the bar and the tour's last words step aside.
+- The rooms and what is read in them (the order of the page is the order of the walk):
+  - **Product, in the living room.** The panel is on the right; the room, the sofa and the dusk outside are on
+    the left. The apartment card (name, status, price, button) is real text in both languages and is labelled
+    as an example.
+  - **How it works, in the kitchen.** The four steps, the only numbered thing on the page because they are a
+    sequence, with a small plan drawn for this page (inline SVG in `index.html`). Its aqua route draws itself
+    as the steps are read.
+  - **For your team, in the bedroom.** Three roles and the next step each is given. The walk there is the
+    longest on the page: round the sofa and through the bedroom door.
+  - **About, at the balcony door,** looking back into the home.
+  - **Request a demo, on the balcony,** with the form beside the view.
+- Each panel sits on one side of the screen and the view is turned towards the other, so the room is never
+  hidden behind the words. Between two sections there is a stretch of page with no words at all: that is the
+  walk, and its length follows the distance. On a long walk a small lavender tag names the room ahead.
+- Each panel begins with the name of its room and a "Walk around" button. It hands the camera to the visitor:
+  the words and the header step aside, and what is left is the apartment with a few controls on glass (the
+  way back, the demo button, a small plan with an aqua dot for the visitor, and one button per room, where
+  lavender marks the room you are in). The same button is the first one at the tour's last stop.
+- On a phone the panel takes the whole width, so a section covers most of the screen while it is read, and the
+  room is seen in the walk between two sections.
+- Motion stays inside the brand's 180 to 320 ms. Controls answer in 180 ms. Each panel settles into place
+  once, when it is reached. With reduced motion nothing travels: the page shows one room, then the next.
+  Without WebGL or without scripts every section stands in front of a still photograph of its room.
 
 ## Change the words
 
@@ -125,32 +133,61 @@ The light is baked in Blender and applied in the browser by `site/src/tour.js`:
 option for the phone camera, an `onSetup` hook that is awaited (lightmaps load before the first frame), an
 `antialias` option, a `draw` hook and an `onResize` hook (for the glow pass), the Draco loader replaced by
 the much smaller meshopt decoder, and the model address in `stops.json` may be a full URL as well as a file name.
-The walk-through added four things to what the rig returns: `view` (a camera to draw from in place of the
-timeline's), `onViewResize`, `onFrame` (runs before each drawing, so there is still one loop and one drawing
-per frame) and `hold` (keeps the timeline at one place whatever the scroll says).
+The walk added four things to what the rig returns: `view` (a camera to draw from in place of the
+timeline's), `onViewResize`, `onFrame` (runs after the timeline is set and before each drawing, so there is
+still one loop and one drawing per frame) and `hold` (keeps the timeline at one place whatever the scroll
+says). And because the page goes on inside the tour after the timeline ends, the timeline is scrolled over
+`.scroll3d__track`, an empty block inside the section whose height the rig sets, not over the whole section;
+`scrollOf(t)` gives the page position of a place on the timeline.
 
-### The walk-through
+### Through the rooms
 
-`site/src/walk.js` is the walk, and `site/public/hero/walk.json` describes the apartment it happens in.
+`site/src/walk.js` is everything that happens inside the apartment, and `site/public/hero/walk.json` describes
+the apartment. There are two ways of moving in it, and they share one camera.
+
+**The page leads.** In `index.html` the five sections of the site are inside the tour's own `<section>`, after
+the track, and scroll over the picture, which stays in place.
+
+- `walk.json` lists them under `"visit"`: for each section its id, where the visitor stands (`at`), what they
+  look at (`look`) and how far the head is tilted (`tilt`). Change a viewpoint there and reload. The order of
+  the walk is the order of the sections in the page.
+- A section's stay begins as its panel comes up into the screen and ends as it leaves at the top. During the
+  stay the view drifts a few degrees, so the room is never a frozen picture. `data-side` on the section says
+  which side the panel takes; the view is turned towards the other side.
+- Between two stays the camera walks. The route is found on the same plan that stops a free visitor (below),
+  so it goes through doorways and round furniture, and the head looks along the route and settles on the next
+  view as it arrives. The space between two sections in the page is set from the length of the route
+  (`--walk`, in metres), so a long walk is not rushed. The values in `index.html` are only what the page uses
+  before the script has measured the routes.
+- States for styling and tests are on the tour's `<section>`: the class `in-rooms`, `data-scene` (the section
+  being read, empty during a walk) and `data-guide-at` (place and heading).
+
+**The visitor leads.** "Walk around", at the tour's last stop and in every room, hands over the camera.
 
 - **Controls.** A drag turns the head. A click or a tap on the floor walks there; on a wall, a sofa or the
   view it walks as near as it can get. The arrow keys walk and turn (W A S D walk and step sideways), the wheel walks, each room
   has a button, and a click on the small plan walks to that spot. Escape or "Back to the tour" ends it. The
   page under the walk stays where it is; if it is moved anyway (the scroll bar, a link), the walk ends.
+- From the tour's last stop the walk starts at the front door. In a room it starts exactly where the page has
+  brought the visitor. On leaving, the view settles back if the visitor is still near; from another room it
+  dips to dark and returns, because the straight way back would go through walls.
 - **What stops you** is read from the model, not drawn by hand. Every triangle that stands between 0.15 m
   and 1.85 m above the floor is stamped onto a plan of 5 cm cells, and nobody comes nearer than 0.24 m to a
   stamped cell. Routes are found on that plan (A*), take the middle of a doorway, and are then straightened.
   The small plan in the corner is that same data: walls white, furniture lavender.
-- **The view from the balcony.** The tour sees the skyline from one side, as a picture on a plane. In the walk
-  that plane is repeated on the other three sides and the sky is closed above, so a visitor can turn round.
-- **`walk.json`** holds the floor height, the eye height, the limits of the apartment, the stop where the
-  walk starts, and for each room the place its button takes you to, what you face there and the rectangle
+- **The view from the balcony.** The tour sees the skyline from one side, as a picture on a plane. Inside the
+  apartment that plane is repeated on the other three sides and the sky is closed above, so the view holds
+  whichever way the camera turns.
+- **`walk.json`** also holds the floor height, the eye height, the limits of the apartment, the stop where the
+  rooms begin, and for each room the place its button takes you to, what you face there and the rectangle
   that counts as that room. For another apartment this file is all that changes. The room names are in
   `index.html` and `i18n.js` (`room.*`).
-- With reduced motion, a walk is a cut: you are simply there. Without WebGL or scripts the button is not shown
-  and "Request a demo" stays the first button.
+- With reduced motion, a walk is a cut: you are simply there. Without WebGL or scripts no walk is offered,
+  and each section shows the still of its room from `site/public/hero/stills` (`node tools/stills.mjs` retakes
+  them from the real scene; `--rooms` retakes only those five).
 - Add `?debug` to the address to get `window.__oddalab.walk` in the console (`stand(x, z, yaw, pitch)` puts
-  you somewhere, `plan` is the grid). `tools/checks.mjs` uses it to ask whether a place is clear of walls.
+  you somewhere, `plan` is the grid, `guide` holds the stays and the routes between them, `rebuild()` lays
+  the routes again after `cfg.visit` was changed by hand). `tools/checks.mjs` uses it.
 
 ### Rebuild the sample scene
 
@@ -193,8 +230,8 @@ script, so its shapes are simple.
    `pack_lightmaps.py` can be reused), or export without them: `tour.js` leaves a mesh alone when it names
    no lightmap, so add lights or an environment in `tour.js` in that case.
 5. Export with `tools/skill/scripts/export_scroll_scene.py`. `tools/skill/SKILL.md` has the full steps.
-6. Describe the apartment for the walk-through in `site/public/hero/walk.json` (see "The walk-through"), or
-   delete that file to leave the walk out.
+6. Describe the apartment in `site/public/hero/walk.json` (see "Through the rooms"): its limits and rooms,
+   and a viewpoint for each section of the site.
 7. Run the budget check, retake the stills and remove the "Sample building" note from `index.html` and `i18n.js`.
 
 ## Checks
@@ -212,33 +249,47 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
 - **Budget:** `scene.glb` is 1.88 MB packed (5.14 MB before `npm run pack-model`), 54,654 triangles, 76 draw
   calls, 36 materials, seven textures of at most 2048 px. `check_glb` reports OK. The draw calls are inside the
   skill's limit of 120 and above its target of 60. The four lightmaps add 0.9 MB.
-- **Behaviour:** `tools/checks.mjs` passes all 57 checks in Chrome: the tour starts, no console errors or failed
-  requests, the tour bar follows the timeline; the header floats over the tour and becomes one bar when the
-  page moves, the menu marks the scene being read, and a menu link lands with its headline clear of the bar;
-  blocks wait until they are reached and have all settled in by the end of the page, every picture loads, the
-  render drifts against its light, the route on the plan draws as the steps are read and the tile of light
-  stays behind its glass; the language switch, Georgian fully translated, the form's errors and its "not sent"
-  message, the phone camera and the full-screen menu, on a touch screen that no control's label can be
-  selected and that a tap leaves the button as it was, reduced motion, and the static layouts shown when WebGL
-  or scripts are off. One check goes through 28 widths from 320 to 2560 px in both languages and confirms that
-  nothing is wider than the screen, that the parts of the header stay clear of each other, and that the names
-  on the tour bar neither touch nor leave it. Eighteen of the checks are about the walk-through: it is offered
-  at the last stop only; the button hands over the camera and the tour's words step aside; a drag turns the
-  head; a click on the floor walks there; the edge of the apartment at the front door, a table and the glass
-  of the balcony door each stop you, and no place a visitor passed through was nearer to anything than the
-  plan allows; every room button arrives in its room through the doorways; the plan marks where you are and
-  walks where it is clicked; the wheel walks while the page stays put; Escape, the button and scrolling away
-  each end it; its demo button reaches the form; its controls stay on screen and clear of each other in
-  Georgian at seven screen sizes; on a touch screen a finger turns the head and a tap walks; with reduced
-  motion it cuts; and without WebGL or scripts it is not offered. The same 57 pass when the site is served
-  from a nested folder.
-- **By eye:** the first tour stop at six screen sizes, the floors stop on desktop and the plan stop on a phone,
-  each of those two in English and Georgian; every section at 1440 px, 1100 px and phone size in English and Georgian, and at
-  820 px in English; the header in both states and both languages; the open menu on a phone, a small laptop
-  and a phone held sideways; the form's messages in both languages; and the views without scripts and with
-  reduced motion. In the walk-through: the view from every room button on desktop and on a phone, the front
-  door from inside, the doorways, the balcony looking out, to both sides, up and down, the controls in
-  Georgian on desktop, phone and tablet, and on a phone held sideways.
+- **Behaviour:** `tools/checks.mjs` passes all 73 checks in Chrome. `PARTS=rooms,static node tools/checks.mjs`
+  runs only the parts named (the list is at the top of the file).
+  - *The page:* the tour starts, no console errors or failed requests, the track gets its height from the
+    timeline, the tour bar follows it; the header floats over the tour and becomes one bar when the page moves,
+    the menu marks the section being read, and a menu link lands with its headline clear of the bar; panels
+    wait until they are reached and have all settled in by the end of the page; the route on the plan draws as
+    the steps are read; the language switch, Georgian fully translated, the form's errors and its "not sent"
+    message; the phone camera and the full-screen menu; on a touch screen no control's label can be selected
+    and a tap leaves the button as it was. One check goes through 28 widths from 320 to 2560 px in both
+    languages and confirms that nothing is wider than the screen, that the parts of the header stay clear of
+    each other, that the names on the tour bar neither touch nor leave it, and that every glass panel is on
+    screen.
+  - *The rooms (19 checks):* every section has its place, in the order of the page; over the tour itself nothing
+    has changed; every route from room to room keeps to open floor, at least 0.3 m from walls and furniture,
+    in even steps and without a sudden turn of the head; half-way through each section's stay the view is at
+    that section's place, looking where `walk.json` says, turned towards the side the glass leaves free, with
+    the tour's words and bar out of the way and the right name marked in the menu; between two sections
+    nothing is being read, the camera is on open floor, and on a long way the room ahead is named; scrolling
+    back walks back, and at the top the tour has its camera again; "Walk around" in a room starts at the very
+    place and heading the page had, hides the words, and gives the room back on Escape with the page where
+    it was and the focus on the button; from a far room "Back to the tour" returns to the section and
+    scrolling on walks on; all of that holds after the window changes size, also during a walk; a link straight
+    to `#demo` opens on the balcony; on a phone each section is read on glass of the full width without
+    overflow, most of the screen is the room between two sections, and "Walk around" works by touch; with
+    reduced motion the page shows one room and then the next without walking; without WebGL, and without
+    scripts, every section stands in front of the still of its room with no empty stretch between them; and
+    with 3D running those stills are never downloaded.
+  - *Walking freely (18 checks):* it is offered at the last stop; the button hands over the camera and the
+    tour's words step aside; a drag turns the head; a click on the floor walks there; the edge of the
+    apartment at the front door, a table and the glass of the balcony door each stop you, and no place a
+    visitor passed through was nearer to anything than the plan allows; every room button arrives in its room
+    through the doorways; the plan marks where you are and walks where it is clicked; the wheel walks while
+    the page stays put; Escape, the button and scrolling away each end it; its demo button reaches the form;
+    its controls stay on screen and clear of each other in Georgian at seven screen sizes; on a touch screen a
+    finger turns the head and a tap walks; with reduced motion it cuts; and without WebGL or scripts it is not
+    offered.
+- **By eye:** every section in its room at 1440 px in English and Georgian and at phone size in both
+  languages; the half-way point of every walk on desktop and on a phone; walking freely from the bedroom
+  section and back; the ten stills; and from earlier rounds, which this round did not change: the tour's five
+  stops at several sizes, the header in both states and both languages, the open menu, the form's messages,
+  and the views of free walking from every room button.
 
 ### What was not checked
 
@@ -248,7 +299,10 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
   layout), and try a mid-range phone by hand. If it is low, the glow pass is the first thing to turn off
   (`tour.js` already does this by itself on phones and slow machines).
 - **Real devices and other browsers.** Phone sizes were emulated in Chrome. Safari, Firefox and a real phone
-  were not tried. That includes the walk-through: its touch controls were driven by emulated touches, and how
-  smoothly it walks on a real phone is not known. The glass blur could not be seen at phone pixel density in the test browser, so every glass
-  surface is made dense enough to read without it.
+  were not tried. That includes everything inside the apartment: touch was driven by emulated touches, and
+  how smoothly the page walks from room to room on a real phone is not known. The glass blur could not be
+  seen at phone pixel density in the test browser, so on phones the glass over the rooms is a dense fill
+  without blur.
+- **Serving from a nested folder** was checked in earlier rounds and not again in this one. Every address in
+  the page is still relative.
 - **The Georgian text** has not been read by a Georgian editor.
