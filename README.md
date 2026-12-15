@@ -41,9 +41,12 @@ repository needs a paid GitHub plan. Any other static host works as well: upload
 2. **Logo.** The brand book says to use the source SVG in production. The site uses a raster lockup taken from
    the brand book PDF (`site/public/brand/logo-lockup.webp`). Replace it with the SVG and update the two
    `<img>` tags in `site/index.html`.
-3. **Georgian typeface.** The brand typeface for Georgian is SS GEO HAKUNA, which is licensed. The site falls back
-   to Noto Sans Georgian (open licence, in `site/public/fonts`). To switch, add the web font file and uncomment
-   the `@font-face` block near the top of `site/src/styles.css`.
+3. **Typefaces.** The brand book pairs Arial with SS GEO HAKUNA. The site does not use them: Arial is the
+   default face of most computers and is missing on Android, and SS GEO HAKUNA is licensed and its file was
+   not supplied. The site ships its own faces instead, all under the SIL Open Font License (texts in
+   `site/public/fonts`): Fraunces for English headlines, Noto Serif Georgian for Georgian headlines, and
+   Google Sans for all other text in both scripts. If the brand book is to win here, change the four `--font`
+   tokens and the `@font-face` rules near the top of `site/src/styles.css`.
 4. **Georgian copy.** The Georgian text was written with care but has not been read by a Georgian editor, which
    the brand book asks for. It lives in `site/src/i18n.js`.
 5. **The building.** The model in the tour is a sample made for this site and is labelled as such on the page.
@@ -61,7 +64,9 @@ the words sit on glass in front of it. The 3D tour is the first scene. The five 
 the same way, each around one render, and the whole page stays on the brand's deep night.
 
 - Colours, type sizes and motion timings are the brand book's, as tokens at the top of `site/src/styles.css`.
-  Headlines are bold, in sentence case, and end with a full stop, as the brand book sets them.
+  Headlines are in sentence case and end with a full stop, as the brand book sets them, but in a light serif
+  rather than the brand book's bold Arial: the serif carries the headlines, one sans carries everything else,
+  and each has a Georgian of its own, so both languages read as the same brand on every device.
 - Colour has three jobs. Aqua is the action (buttons, the route on the plan). Lavender is where you are (the
   pill in the menu, the line that fills on the tour bar). White is the copy.
 - Glass is the one surface (`.glass`): the header bar, the tour bar, the apartment card, the four features,
