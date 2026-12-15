@@ -172,16 +172,17 @@ The tool scripts need Playwright (`npm i -D playwright && npx playwright install
 - **Budget:** `scene.glb` is 1.88 MB packed (5.14 MB before `npm run pack-model`), 54,654 triangles, 76 draw
   calls, 36 materials, seven textures of at most 2048 px. `check_glb` reports OK. The draw calls are inside the
   skill's limit of 120 and above its target of 60. The four lightmaps add 0.9 MB.
-- **Behaviour:** `tools/checks.mjs` passes all 37 checks in Chrome: the tour starts, no console errors or failed
+- **Behaviour:** `tools/checks.mjs` passes all 39 checks in Chrome: the tour starts, no console errors or failed
   requests, the tour bar follows the timeline; the header floats over the tour and becomes one bar when the
   page moves, the menu marks the scene being read, and a menu link lands with its headline clear of the bar;
   blocks wait until they are reached and have all settled in by the end of the page, every picture loads, the
   render drifts against its light, the route on the plan draws as the steps are read and the tile of light
   stays behind its glass; the language switch, Georgian fully translated, the form's errors and its "not sent"
-  message, the phone camera and the full-screen menu, reduced motion, and the static layouts shown when WebGL
+  message, the phone camera and the full-screen menu, on a touch screen that no control's label can be
+  selected and that a tap leaves the button as it was, reduced motion, and the static layouts shown when WebGL
   or scripts are off. One check goes through 28 widths from 320 to 2560 px in both languages and confirms that
   nothing is wider than the screen, that the parts of the header stay clear of each other, and that the names
-  on the tour bar neither touch nor leave it. The same 37 pass when the site is served from a nested folder.
+  on the tour bar neither touch nor leave it. The same 39 pass when the site is served from a nested folder.
 - **By eye:** the first tour stop at six screen sizes, the floors stop on desktop and the plan stop on a phone,
   each of those two in English and Georgian; every section at 1440 px, 1100 px and phone size in English and Georgian, and at
   820 px in English; the header in both states and both languages; the open menu on a phone, a small laptop

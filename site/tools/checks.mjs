@@ -39,7 +39,9 @@ let browser = await chromium.launch({ executablePath, args: gl });
   ok('rail: ticks sit at the stops of the timeline', await page.evaluate(async () => { const stops = (await (await fetch('./hero/stops.json')).json()).stops; return [...document.querySelectorAll('.tour-rail li')].every((li, i) => Math.abs(parseFloat(li.style.getPropertyValue('--t')) - stops[i].t) < 1e-4); }));
   // the header: its parts float over the tour and come together on one bar once the page moves
   const bar = () => page.evaluate(() => ({ solid: document.querySelector('.site-header').classList.contains('is-solid'), glass: getComputedStyle(document.querySelector('.site-header__inner'), '::before').opacity }));
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(900);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  // software rendering can hold the page for a second after the jump: wait for the bar to come to rest (ten seconds at most), then read it
+  await page.waitForFunction(() => !document.querySelector('.site-header').classList.contains('is-solid') && getComputedStyle(document.querySelector('.site-header__inner'), '::before').opacity === '0', null, { timeout: 10000 }).catch(() => {});
   const b0 = await bar();
   // the scenes under the tour: what has not been reached waits, the menu marks the scene being read, renders drift against their light
   const scene = () => page.evaluate(() => ({
@@ -125,6 +127,20 @@ let browser = await chromium.launch({ executablePath, args: gl });
   const m = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ready(m.page);
   ok('phone: uses the phone camera', await m.page.evaluate(() => document.querySelector('.scroll3d').dataset.camera === 'PhoneCam'), await m.page.evaluate(() => document.querySelector('.scroll3d').dataset.camera));
+  // touch: controls are pressed, not read. A press and hold must not select a label, and a tap must not leave a button lit.
+  ok('phone: no control label can be selected', await m.page.evaluate(() => {
+    const controls = [...document.querySelectorAll('button, .btn, .logo, .site-nav a')];
+    document.execCommand('selectAll'); const all = String(getSelection()); getSelection().removeAllRanges();
+    return controls.length > 10 && controls.every((e) => [e, ...e.querySelectorAll('*')].every((x) => getComputedStyle(x).userSelect === 'none'))
+      && !all.includes(document.querySelector('[data-i18n="hero.btn"]').textContent) && all.includes(document.querySelector('[data-i18n="hero.p"]').textContent.slice(0, 20));
+  }));
+  {
+    const b = await m.page.locator('.scroll3d__panel[data-stop="hero"] .btn--primary').boundingBox();
+    await m.page.touchscreen.tap(b.x + b.width * 0.4, b.y + b.height / 2); await m.page.waitForTimeout(1600);
+    const t = await m.page.evaluate(() => { const btn = document.querySelector('.scroll3d__panel[data-stop="hero"] .btn--primary'); return { stop: document.querySelector('.scroll3d__panel.is-active')?.dataset.stop, bg: getComputedStyle(btn).backgroundColor, icon: getComputedStyle(btn.querySelector('.icon')).transform, selected: String(getSelection()) }; });
+    ok('phone: a tap on Start tour moves the tour and leaves the button as it was', t.stop === 'around' && t.bg === 'rgb(31, 212, 198)' && t.icon === 'none' && t.selected === '', JSON.stringify(t));
+    await m.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await m.page.waitForTimeout(700);
+  }
   await m.page.click('#menu-btn'); await m.page.waitForTimeout(300);
   ok('phone: menu opens', await m.page.evaluate(() => document.querySelector('#site-nav').classList.contains('is-open') && document.querySelector('#menu-btn').getAttribute('aria-expanded') === 'true'));
   await m.page.screenshot({ path: `${out}/m-menu.png` });
