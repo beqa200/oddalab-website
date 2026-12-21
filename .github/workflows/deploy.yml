@@ -1,5 +1,5 @@
 # Builds the site in site/ and publishes site/dist to GitHub Pages.
-# Runs on every push to main, and by hand from the Actions tab.
+# Runs on every push to main, and by hand from the Actions tab (that is how a change to the preview branch is published).
 # One-time setting: Settings > Pages > Build and deployment > Source: GitHub Actions.
 name: Deploy to GitHub Pages
 
@@ -38,6 +38,19 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      # A preview of the next version of the page, built from its own branch and published under /next/ beside the
+      # live site. The live page is not touched. Take these three steps out when that branch is merged.
+      - name: Checkout the preview branch
+        uses: actions/checkout@v7
+        with:
+          ref: claude/scroll-experience
+          path: preview
+      - name: Build the preview
+        working-directory: preview/site
+        run: npm ci && npm run build
+      - name: Put the preview under /next/
+        working-directory: ${{ github.workspace }}
+        run: cp -r preview/site/dist site/dist/next
       - name: Set up Pages
         uses: actions/configure-pages@v6
       - name: Upload the built site
