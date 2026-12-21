@@ -4,24 +4,20 @@ import { initLang, onLangChange, t, lang } from './i18n.js';
 initLang();
 document.getElementById('year').textContent = new Date().getFullYear();
 
-// ---------------------------------------------------------------- header, and where you are
-const header = document.querySelector('.site-header');
-const nav = document.getElementById('site-nav');
-const menuBtn = document.getElementById('menu-btn');
-const scenes = [...document.querySelectorAll('.scene')];
-const links = new Map([...nav.querySelectorAll('.site-nav__list a')].map((a) => [a.getAttribute('href').slice(1), a]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let queued = false;
+const section = document.querySelector('.scroll3d'), explain = document.getElementById('explain'), jump = document.querySelector('.demo-jump');
 
-// "Here" is one line across the screen, a little above the middle: the section it crosses is the current one, and its
-// name is marked in the header.
+// ---------------------------------------------------------------- where the visitor is on the page
+// The way to the demo request is not there at the start: the envelope arrives once the visitor has scrolled well
+// into the visit. From the explanation on, the page is "explaining" (the header says so in its own way).
+let queued = false;
 function place() {
   queued = false;
-  header.classList.toggle('is-solid', scrollY > 24);
-  const line = Math.min(innerHeight * 0.42, 380);
-  let here = null;
-  for (const el of scenes) { const r = el.getBoundingClientRect(); if (r.top <= line && r.bottom > line) here = el; }
-  for (const [id, a] of links) { if (here?.id === id) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); }
+  const far = scrollY > innerHeight * 1.2, reading = explain.getBoundingClientRect().top < innerHeight * 0.55;
+  if (far && jump.hidden) { jump.hidden = false; void jump.offsetWidth; }
+  jump.classList.toggle('is-in', far);
+  jump.tabIndex = far ? 0 : -1;
+  document.documentElement.classList.toggle('explaining', reading);
 }
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); place();
@@ -36,47 +32,40 @@ if ('IntersectionObserver' in window && !calm.matches) {
   for (const el of document.querySelectorAll('[data-reveal]')) seen.observe(el);
 }
 
-function setMenu(open) {
-  nav.classList.toggle('is-open', open); header.classList.toggle('menu-open', open); menuBtn.setAttribute('aria-expanded', String(open));
-  document.documentElement.style.overflow = open ? 'hidden' : '';
+// ---------------------------------------------------------------- the visit
+// With 3D the scroll moves a camera. Without it (data saving, less motion asked for, no WebGL) the same visit is a
+// column of pictures, and each fades in as it comes on screen: that is all the motion there is.
+function pictures() {
+  section.classList.add('scroll3d--static');
+  const stills = [...section.querySelectorAll('.still')];
+  if (!('IntersectionObserver' in window)) { for (const el of stills) el.classList.add('is-in'); return; }
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); seen.unobserve(e.target); }
+  }, { threshold: 0.12 });
+  for (const el of stills) seen.observe(el);
 }
-matchMedia('(min-width: 1321px)').addEventListener('change', () => setMenu(false));
-menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
-nav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('is-open')) { setMenu(false); menuBtn.focus(); } });
-
-// ---------------------------------------------------------------- the scroll tour
-const section = document.querySelector('.scroll3d');
-const stopButtons = [...section.querySelectorAll('.tour-rail [data-goto]')];
-function markStop(name) {
-  for (const b of stopButtons) { if (b.dataset.goto === name) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }
-}
-markStop('hero');
 
 let tour = null;
-const saveData = navigator.connection?.saveData === true;
-if (saveData) {
-  section.classList.add('scroll3d--static');                 // respect data saving: pictures instead of the 3D model
-} else {
+if (navigator.connection?.saveData === true || calm.matches) pictures();
+else {
   try {
-    const { startTour, createWalk } = await import('./tour.js');   // three.js loads after the headline and first still are on screen
-    tour = await startTour(section, { onStop: markStop });
-    // each tick of the rail goes where its stop is on the timeline, so the line that fills it is true to the scroll
-    if (tour) for (const b of stopButtons) { const stop = tour.stops.find((x) => x.name === b.dataset.goto); if (stop) b.parentElement.style.setProperty('--t', stop.t); }
-    // from the last stop on the page walks through the apartment, and the visitor can take the camera in any room
-    const walk = tour ? await createWalk(tour, section) : null;
-    if (new URLSearchParams(location.search).has('debug')) window.__oddalab = { tour, walk };
+    const { startTour, createWalk, createStory } = await import('./tour.js');   // three.js loads after the first still is on screen
+    tour = await startTour(section);
+    if (!tour) pictures();                                   // no WebGL: the rig has said so
+    else {
+      // from the last stop on the page walks through the apartment, and the visitor can take the camera in any room
+      const walk = await createWalk(tour, section);
+      // what the picture shows besides the model, and the two things in the model that the scroll changes
+      const story = createStory(tour, walk, section), step = tour.onFrame;
+      tour.onFrame = (dt) => { const a = step ? step(dt) === true : false, b = story.update(dt) === true; return a || b; };
+      tour.invalidate();
+      if (new URLSearchParams(location.search).has('debug')) window.__oddalab = { tour, walk, story };
+    }
   } catch (err) {
     console.warn('[tour] falling back to pictures:', err);
-    section.classList.add('scroll3d--static');
+    pictures();
   }
 }
-// Buttons that move the tour: the "Start tour" button and the stop list. Without 3D they scroll to the stop's block.
-section.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-goto]'); if (!btn) return;
-  if (tour) tour.scrollToStop(btn.dataset.goto);
-  else section.querySelector(`[data-stop="${btn.dataset.goto}"]`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-});
 
 // ---------------------------------------------------------------- the route on the plan draws as the steps are read
 // Without script, or with reduced motion, the route is simply there (the stylesheet's default).

@@ -132,22 +132,32 @@ sky = np.zeros((H_, W_, 3))
 for k in range(3): sky[..., k] = np.interp(yy[:, 0], [s[0] for s in stops], [s[1][k] for s in stops])[:, None]
 sky += 0.05 * (np.tile(noise(512, 2.6), (1, 4))[:H_, :W_, None] - 0.5) * np.clip(1 - np.abs(yy - 0.55) * 3, 0, 1)[..., None]
 img = Image.fromarray((np.clip(sky, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)); d = ImageDraw.Draw(img)
+# the same city on a clear afternoon, for the day and night change: drawn alongside, building for building
+dstops = [(0.0, (0.10, 0.27, 0.62)), (0.40, (0.24, 0.46, 0.80)), (0.62, (0.52, 0.70, 0.90)), (hz, (0.80, 0.86, 0.92)), (1.0, (0.80, 0.86, 0.92))]
+dsky = np.zeros((H_, W_, 3))
+for k in range(3): dsky[..., k] = np.interp(yy[:, 0], [s[0] for s in dstops], [s[1][k] for s in dstops])[:, None]
+day = Image.fromarray((np.clip(dsky, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)); dd = ImageDraw.Draw(day)
 ridge = noise(2048, 2.4)[0]
-for x in range(W_): d.line([(x, H_ * hz - 4 - 26 * ridge[x]), (x, H_)], fill=(58, 44, 74))
+for x in range(W_): d.line([(x, H_ * hz - 4 - 26 * ridge[x]), (x, H_)], fill=(58, 44, 74)); dd.line([(x, H_ * hz - 4 - 26 * ridge[x]), (x, H_)], fill=(150, 170, 196))
 for depth, (col, lit) in enumerate([((34, 34, 62), 0.10), ((16, 19, 38), 0.16)]):
     x = -20
     while x < W_:
         w = random.randint(18, 46); hgt = random.randint(10, 44) * (1 + depth * 0.5) * (1.7 if random.random() < 0.1 else 1)
         top = H_ * hz + 22 * depth - hgt
-        d.rectangle([x, top, x + w, H_], fill=col)
+        d.rectangle([x, top, x + w, H_], fill=col); dd.rectangle([x, top, x + w, H_], fill=((176, 184, 196), (146, 154, 170))[depth])
+        dd.rectangle([x, top, x + max(3, w // 4), H_], fill=((196, 202, 210), (166, 173, 186))[depth])              # the sunlit side
         for wy in range(int(top) + 4, int(H_ * hz) + 30 * depth + 40, 6):
             for wx in range(x + 3, x + w - 3, 5):
-                if random.random() < lit: d.rectangle([wx, wy, wx + 1, wy + 2], fill=random.choice([(255, 196, 120), (255, 214, 160), (190, 220, 255)]))
+                if random.random() < lit: d.rectangle([wx, wy, wx + 1, wy + 2], fill=random.choice([(255, 196, 120), (255, 214, 160), (190, 220, 255)])); dd.rectangle([wx, wy, wx + 1, wy + 2], fill=(104, 122, 150))
         x += w + random.randint(-6, 24)
 img = img.filter(ImageFilter.GaussianBlur(2.2))
 haze = np.asarray(img).astype(np.float32) / 255; band = np.clip(1 - np.abs(yy - (hz + 0.02)) * 5, 0, 1)[..., None] * 0.35     # air between here and there
 img = Image.fromarray((np.clip(haze * (1 - band) + np.array([0.80, 0.52, 0.42]) * band, 0, 1) * 255).astype(np.uint8))
 img.save(os.path.join(OUT, "skyline.jpg"), quality=86, optimize=True)
+day = day.filter(ImageFilter.GaussianBlur(2.2))
+haze = np.asarray(day).astype(np.float32) / 255
+day = Image.fromarray((np.clip(haze * (1 - band) + np.array([0.86, 0.90, 0.95]) * band, 0, 1) * 255).astype(np.uint8))
+day.save(os.path.join(OUT, "skyline-day.jpg"), quality=86, optimize=True)     # the page loads this one itself: copy it to site/public/hero
 # 7. the apartment's floor: oak boards 15 cm wide and 1.2 to 2.4 m long (the tile is 2.4 m square), fine joints
 NF = 1024; rows = 16; h = NF // rows; floor = np.zeros((NF, NF, 3))
 grain = noise(NF, 1.7, (1.0, 26.0)); fine = noise(NF, 0.8, (1.0, 9.0)); cloud = noise(NF, 2.4)

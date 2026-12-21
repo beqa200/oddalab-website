@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Where the walk-through happens. Metres, in the model's own space as three.js loads it: x east, y up, z towards the garden (Blender's -y). What blocks the way is read from the model itself. Each room: where its button takes you (at), what you face on arrival (look), how far the head is tilted (tilt, degrees, optional), and the rectangle that counts as that room (area). Each visit: a section of the page (scene, its id), where the page's own walk stops for it (at), what it faces there (look) and the tilt. The sections are visited in the order they have on the page. On the way to a visit the head looks along the route; with gaze set to view, the eyes go to what that visit looks at and stay on it, whichever way the feet go. They turn to it by the short way round, or with way set to long by the other, for when the short way would sweep across a wall close by.",
+ "note": "Where the walk-through happens. Metres, in the model's own space as three.js loads it: x east, y up, z towards the garden (Blender's -y). What blocks the way is read from the model itself. Each room: where its button takes you (at), what you face on arrival (look), how far the head is tilted (tilt, degrees, optional), and the rectangle that counts as that room (area). Each visit: a stretch of the page (scene, the id of its element in index.html), where the page's own walk stops for it (at), what it faces there (look) and the tilt. They are visited in the order they have on the page; the light turns from day to dusk during the stay at room-window. On the way to a visit the head looks along the route; with gaze set to view, the eyes go to what that visit looks at and stay on it, whichever way the feet go. They turn to it by the short way round, or with way set to long by the other, for when the short way would sweep across a wall close by.",
  "floor": 16.63,
  "eye": 1.59,
  "bounds": {"x": [4.06, 15.75], "z": [-4.44, 8.22]},
@@ -16,10 +16,10 @@
   {"id": "balcony", "at": [13.4, 7.4], "look": [5.84, 10.0], "area": {"x": [4.06, 15.75], "z": [6.5, 8.22]}, "tilt": -5}
  ],
  "visit": [
-  {"scene": "product", "room": "living", "at": [14.5, 1.6], "look": [9.6, 6.2], "tilt": -5},
-  {"scene": "how", "room": "kitchen", "at": [13.8, 0.3], "look": [10.9, -2.6], "tilt": -9},
-  {"scene": "team", "room": "bedroom", "at": [8.0, 2.9], "look": [4.4, 3.4], "tilt": -6},
-  {"scene": "about", "room": "balcony", "at": [12.4, 6.9], "look": [11.2, 1.0], "tilt": -4, "gaze": "view", "way": "long"},
-  {"scene": "demo", "room": "balcony", "at": [13.4, 7.4], "look": [5.84, 10.0], "tilt": -5}
+  {"scene": "room-living", "room": "living", "at": [14.5, 1.6], "look": [9.6, 6.2], "tilt": -5},
+  {"scene": "room-kitchen", "room": "kitchen", "at": [13.8, 0.3], "look": [10.9, -2.6], "tilt": -9},
+  {"scene": "room-bedroom", "room": "bedroom", "at": [8.0, 2.9], "look": [4.4, 3.4], "tilt": -6},
+  {"scene": "room-window", "room": "living", "at": [12.2, 3.2], "look": [10.4, 9.0], "tilt": -3, "gaze": "view"},
+  {"scene": "room-balcony", "room": "balcony", "at": [13.4, 7.4], "look": [5.84, 10.0], "tilt": -5}
  ]
 }

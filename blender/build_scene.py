@@ -29,7 +29,7 @@ Then, in ../site:  npm run pack-model  (compresses scene.glb)  and  node tools/s
 Units are metres, Z up. The building's long axis is X, the garden side faces -Y.
 Timeline: 30 fps, one marker per content stop: hero, around, floors, plan, inside.
 """
-import bpy, bmesh, math, random, sys, os, runpy, time, json, subprocess
+import shutil, bpy, bmesh, math, random, sys, os, runpy, time, json, subprocess
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -40,8 +40,11 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 opt = lambda name, default: argv[argv.index(name) + 1] if name in argv else default
 OUT = os.path.abspath(opt("--out", os.path.join(HERE, "..", "site", "public", "hero")))
 LM, SPP, GAIN = int(opt("--lm", 2048)), int(opt("--spp", 64)), float(opt("--gain", 0.5))
+DAY_SUN, DAY_SKY, DAY_GAIN = float(opt("--sun", 9.0)), float(opt("--sky", 12.0)), float(opt("--day-gain", 0.25))   # the afternoon is brighter than the lamps: it is stored at a lower gain
 BAKE, EXPORT = "--no-bake" not in argv, "--no-export" not in argv
 ONLY = [n for n in opt("--only", "").split(",") if n]          # e.g. --only apt: bake that lightmap again, keep the others as baked last
+DAY = opt("--light", "dusk") == "day"                         # --light day: bake the apartment's second light (a clear afternoon, lamps off) as lm-apt-day.webp, and nothing else
+if DAY: ONLY = ["apt"]
 T0 = time.time()
 log = lambda *a: print(f"[build {time.time() - T0:6.1f}s]", *a, flush=True)
 
@@ -1062,6 +1065,12 @@ fill.data.energy, fill.data.color, fill.data.angle = 1.1, (0.86, 0.89, 1.0), mat
 fill.rotation_euler = (math.radians(-52), 0, math.radians(-32))
 w = bpy.data.worlds.new("Dusk"); sc.world = w; w.use_nodes = True
 w.node_tree.nodes["Background"].inputs[0].default_value = (0.085, 0.11, 0.19, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.7
+if DAY:                                                    # the same rooms on a clear afternoon: every lamp off, the sun low over the garden side, a blue sky
+    for o in lc.objects:
+        if o.data.type != 'SUN': o.data.energy = 0.0
+    sun.data.energy, sun.data.color, sun.data.angle = DAY_SUN, (1.0, 0.93, 0.82), math.radians(2.5)
+    fill.data.energy = 0.0
+    w.node_tree.nodes["Background"].inputs[0].default_value = (0.74, 0.84, 1.0, 1); w.node_tree.nodes["Background"].inputs[1].default_value = DAY_SKY
 
 
 LM_FULL = LM
@@ -1069,11 +1078,12 @@ LM_FULL = LM
 
 def bake():
     """Lightmaps for the architecture (one per atlas, shared by the meshes that name it), vertex light for the planting."""
-    tmp = os.path.join(HERE, ".bake" if LM_FULL >= 2048 else ".bake-draft"); os.makedirs(tmp, exist_ok=True)
+    tmp = os.path.join(HERE, (".bake" if LM_FULL >= 2048 else ".bake-draft") + ("-day" if DAY else "")); os.makedirs(tmp, exist_ok=True)
     sc.render.engine = 'CYCLES'; cy = sc.cycles
     cy.device, cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 'CPU', SPP, False, False
     cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 4, 3, 0, 0, 6
     cy.sample_clamp_indirect, cy.caustics_reflective, cy.caustics_refractive = 3.0, False, False
+    if DAY: cy.max_bounces, cy.diffuse_bounces, cy.sample_clamp_indirect = 8, 7, 6.0      # daylight reaches the back rooms by many bounces
     meshes = [o for o in sc.objects if o.type == 'MESH']
     for o in meshes:                                       # glass would block the lamps; glowing parts are stand-ins for them
         o.hide_render = o.name.endswith(("Glass", "Glow")) or o.name in ("WireWing", "Rings", "Skyline", "SkylineApron")
@@ -1105,6 +1115,13 @@ def bake():
         for m in {m for o in objs for m in o.data.materials}: m.node_tree.nodes["LM"].image = None
         bpy.data.images.remove(img)
         log(f"baked lightmap '{name}': {len(objs)} meshes, {sum(len(o.data.polygons) for o in objs)} faces, {time.time() - t:.0f} s")
+    if DAY:                                                # only the apartment has a second light; it is packed beside the first and named in lightmaps.json
+        for o in meshes: o.hide_render = False
+        for m in (M["cut"], M["cap"]): m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.0
+        side = os.path.join(tmp, "out"); os.makedirs(side, exist_ok=True)
+        subprocess.run(["python3", os.path.join(HERE, "pack_lightmaps.py"), tmp, side, str(DAY_GAIN)], check=True)
+        shutil.copyfile(os.path.join(side, "lm-apt.webp"), os.path.join(OUT, "lm-apt-day.webp"))
+        return
     # Planting: light per vertex. Cycles cannot sample exactly at the corner of a free-standing card (the ray starts on
     # the card's own edge and is lost), so every card gets a small square of a scratch image, the light is baked into
     # that, and the texels next to each corner are read back. Leaves are evenly half transparent for this bake: a card's
@@ -1163,6 +1180,10 @@ def bake():
 
 os.makedirs(OUT, exist_ok=True)
 if BAKE: bake()
+lmj = os.path.join(OUT, "lightmaps.json")
+if os.path.exists(lmj) and os.path.exists(os.path.join(OUT, "lm-apt-day.webp")):      # the day light, when it has been baked: its file, and how much brighter than the stored value it is
+    info = json.load(open(lmj)); info["day"] = {"map": "lm-apt-day.webp", "gain": round(GAIN / DAY_GAIN, 4)}; json.dump(info, open(lmj, "w"), indent=1)
+if DAY: log("done: the apartment by day"); sys.exit(0)      # the model, the other lightmaps and the .blend stay as they are
 # Where the page takes its reflections for the polished surfaces: one look round from the middle of the living room,
 # and the box of that room, so a reflection lands where its wall or window really is. In the page's axes (y up, z = -Y).
 lmj = os.path.join(OUT, "lightmaps.json")

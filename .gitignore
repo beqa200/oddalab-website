@@ -11,3 +11,5 @@ __pycache__/
 *.blend1
 blender/.bake/
 blender/.bake-draft/
+blender/.bake-day/
+blender/.bake-draft-day/

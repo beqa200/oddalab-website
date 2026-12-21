@@ -33,6 +33,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 // radian of turning costs as much as SWING metres of walking, so a turn is never rushed by a short way.
 const GRAIN = 0.05, SWING = 3.0;       // metres between two samples of a walk; metres one radian is worth
 const LONGEST = 15;                    // no walk gets more of the page than this much effort would: beyond it, it is simply brisker
+const PER = 11;                        // how much of the page one unit of effort gets, in hundredths of a screen
 // Along one walk the pace rises over the first RAMP of the way, is even in the middle and falls over the last RAMP.
 const RAMP = 0.22, TOP = 1 / (1 - RAMP), rise = (u) => u * u * u * (1 - u / 2);
 const glide = (f) => (f < RAMP ? TOP * RAMP * rise(f / RAMP) : f > 1 - RAMP ? 1 - TOP * RAMP * rise((1 - f) / RAMP) : TOP * (f - RAMP / 2));
@@ -303,7 +304,7 @@ export async function createWalk(tour, section) {
   function fit(aspect) {
     cam.aspect = aspect;
     wide = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW) / 2) / aspect)), 58, 84);
-    sizeMap(); layout();
+    sizeMap(); size(); layout();
   }
   function sizeMap() {
     if (!ui.map || !plan) return;
@@ -319,7 +320,7 @@ export async function createWalk(tour, section) {
   // Every section of the site that walk.json lists under "visit" has a viewpoint. While a section is on screen the
   // view rests there (and drifts a little); in the space between two sections it walks from one viewpoint to the
   // next, along a route found on the plan, looking where it goes and turning to the next view as it arrives.
-  const guide = { ready: false, S: [], legs: [], y: -1, now: { x: first.at[0], z: first.at[1], yaw: 0, pitch: 0, shift: 0, mix: 0 }, viewing: false, away: -1, ahead: -1, scene: null, said: '' };
+  const guide = { ready: false, S: [], legs: [], y: -1, now: { x: first.at[0], z: first.at[1], yaw: 0, pitch: 0, shift: 0, mix: 0 }, viewing: false, away: -1, scene: null, at: { i: 0, f: -1, h: 0, out: 0 } };
   const tWake = tour.stops[tour.stops.indexOf(stop) - 1]?.t ?? 0;    // the plan is read once the tour has passed the stop before the rooms
 
   function buildGuide() {
@@ -338,9 +339,18 @@ export async function createWalk(tour, section) {
       S[i].yawIn = S[i].yaw - dir * SWEEP / 2; S[i].yawOut = S[i].yaw + dir * SWEEP / 2;
     }
     const legs = []; for (let i = 0; i + 1 < S.length; i++) legs.push(track(S[i], S[i + 1]));
-    for (let i = 1; i < S.length; i++) S[i].el.style.setProperty('--walk', Math.min(legs[i - 1].effort, LONGEST).toFixed(1));   // a longer walk, or a wider turn, gets more of the page (styles.css)
     guide.S = S; guide.legs = legs; guide.ready = true;
-    layout();
+    size(); layout();
+  }
+  // How much of the page each room gets: its walk (a longer walk, or a wider turn, gets more), then its stay (data-stay,
+  // in screens: how long the view rests there), then whatever happens after it before the page moves on (data-out).
+  function size() {
+    if (!guide.ready) return;
+    const S = guide.S, vh = ui.stage.clientHeight || innerHeight, tail = tour.scrollOf(1) - tour.scrollOf(stop.t + 0.012);   // the first walk begins on the timeline's own track
+    for (let i = 1; i < S.length; i++) {
+      const s = S[i]; s.leg = Math.min(guide.legs[i - 1].effort, LONGEST) * PER / 100 * vh; s.stay = (+s.el.dataset.stay || 0.2) * vh; s.out = (+s.el.dataset.out || 0) * vh;
+      s.el.style.height = `${Math.round((i === 1 ? Math.max(0, s.leg - tail) : s.leg) + s.stay + s.out)}px`;
+    }
   }
   // One leg of the walk: where the visitor is and which way they look, in steps of equal effort (see SWING).
   // The feet take the route found on the plan, with its corners rounded as far as the furniture allows. The head
@@ -415,17 +425,14 @@ export async function createWalk(tour, section) {
     }
     return out;
   }
-  // where each section's stay begins and ends, in page scroll: it begins as its glass comes up into the screen and
-  // ends as the glass leaves at the top; the walk to the next takes the space between
+  // where each room's stay begins and ends, in page scroll: the walk to it takes the first part of its stretch of the page
   function layout() {
     if (!guide.ready) return;
-    const S = guide.S, vh = ui.stage.clientHeight || innerHeight, vw = ui.stage.clientWidth || innerWidth;
+    const S = guide.S, vh = ui.stage.clientHeight || innerHeight;
     S[0].depart = tour.scrollOf(stop.t + 0.012);
     for (let i = 1; i < S.length; i++) {
-      const s = S[i], top = s.el.getBoundingClientRect().top + scrollY + (s.panel === s.el ? 0 : s.panel.offsetTop);
-      s.arrive = Math.max(top - 0.62 * vh, S[i - 1].depart + 0.25 * vh);
-      s.depart = Math.max(top + s.panel.offsetHeight - 0.42 * vh, s.arrive + 0.3 * vh);
-      s.shift = s.panel.offsetWidth > 0.66 * vw ? 0 : s.side * SHIFT;      // glass across the whole screen: nothing to turn towards
+      const s = S[i], bottom = s.el.getBoundingClientRect().bottom + scrollY - vh;      // the page is here when the room's stretch ends at the foot of the screen
+      s.depart = bottom - s.out; s.arrive = Math.max(s.depart - s.stay, S[i - 1].depart + 0.2 * vh);
     }
     guide.span = vh; guide.y = -1;
   }
@@ -449,18 +456,12 @@ export async function createWalk(tour, section) {
   }
   function guideAt(y) {
     const S = guide.S, g = guide.now, { i, f } = poseAt(y, g);
-    let ahead = 0;
-    if (f >= 0) {
-      // the room ahead is named once the words behind have gone, until the next ones come up into the screen
-      const span = guide.span, from = S[i].depart + (i === 0 ? 0.3 : 0.05) * span, to = S[i + 1].arrive - 0.36 * span;
-      ahead = ease(clamp((y - from) / (0.1 * span), 0, 1)) * (1 - ease(clamp((y - (to - 0.1 * span)) / (0.1 * span), 0, 1)));
-      const name = S[i + 1].label?.textContent.trim() || '';
-      if (name !== guide.said && ui.ahead) { guide.said = name; ui.ahead.firstElementChild.textContent = name; }
-    }
-    // what the page shows of this: the tour's last words fade, its rail steps aside, the room ahead is named
+    // for the page (src/story.js): the room last reached, how far the walk to the next one is (-1 while the view
+    // rests), how far through its stay the view is, and how far the page has moved on after the last room
+    const s = S[i], last = S[S.length - 1];
+    guide.at.i = i; guide.at.f = f; guide.at.h = i === 0 ? 0 : clamp((y - s.arrive) / Math.max(1, s.depart - s.arrive), 0, 1); guide.at.out = last.out ? clamp((y - last.depart) / last.out, 0, 1) : 0;
     const away = i > 0 ? 1 : clamp((y - S[0].depart) / (0.26 * guide.span), 0, 1), scene = f < 0 && i > 0 ? S[i].id : '';
     if (away !== guide.away) { guide.away = away; section.style.setProperty('--away', away.toFixed(3)); section.classList.toggle('in-rooms', away >= 1); }
-    if (ahead !== guide.ahead) { guide.ahead = ahead; section.style.setProperty('--ahead', ahead.toFixed(3)); }
     if (scene !== guide.scene) { guide.scene = scene; section.dataset.scene = scene; }
     const where = `${g.x.toFixed(2)},${g.z.toFixed(2)},${((Math.round(THREE.MathUtils.radToDeg(g.yaw)) % 360) + 360) % 360}`;
     if (where !== section.dataset.guideAt) section.dataset.guideAt = where;
