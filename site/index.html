@@ -21,20 +21,35 @@
 <body>
 <a class="skip-link" href="#explain" data-i18n="skip">Skip to the explanation</a>
 
-<!-- All that stands over the pictures: the mark, the two languages and, once the visitor is well into the page, a way
-     to the demo request. No words until the explanation. -->
+<!-- All that stands over the pictures: the mark, the two languages, an envelope (the way to the demo request) and a
+     menu button. No words on the first screen: the menu's words are there only when the visitor opens it. -->
 <header class="site-header" id="top">
   <a class="logo" href="#top" aria-label="OddaLab, back to the top" data-i18n-attr="aria-label:logo.label">
     <img src="/brand/logo-lockup.webp" alt="OddaLab" width="1225" height="545">
   </a>
   <div class="site-header__actions">
-    <a class="demo-jump" href="#demo" aria-label="Request a demo" data-i18n-attr="aria-label:cta.demo" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg><span data-i18n="cta.demo">Request a demo</span></a>
+    <a class="demo-jump" href="#demo" aria-label="Request a demo" data-i18n-attr="aria-label:cta.demo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg><span data-i18n="cta.demo">Request a demo</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Main menu" data-i18n-attr="aria-label:nav.label"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h16M4 15.5h16"/></svg></button>
     <div class="lang" id="lang-switch" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label" data-active="en">
       <button type="button" data-lang="en" lang="en" aria-pressed="true" aria-label="English">Eng</button>
       <button type="button" data-lang="ka" lang="ka" aria-pressed="false" aria-label="ქართული">ქარ</button>
     </div>
   </div>
+  <nav class="menu glass" id="site-menu" aria-label="Main menu" data-i18n-attr="aria-label:nav.label" hidden>
+    <ul>
+      <li><a href="#top" data-i18n="footer.tour">3D tour</a></li>
+      <li><a href="#product" data-i18n="nav.product">Product</a></li>
+      <li><a href="#how" data-i18n="nav.how">How it works</a></li>
+      <li><a href="about.html#team" data-i18n="nav.team">For your team</a></li>
+      <li><a href="about.html#about" data-i18n="nav.about">About</a></li>
+      <li><a href="about.html#contact" data-i18n="nav.contact">Contact</a></li>
+      <li><a class="menu__cta" href="#demo" data-i18n="cta.demo">Request a demo</a></li>
+    </ul>
+  </nav>
 </header>
+
+<!-- One step back along the visit: the chapter or room before this one, or from the explanation back to the balcony. -->
+<button class="step-back" type="button" hidden aria-label="Go back one step" data-i18n-attr="aria-label:back.step"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
 
 <main>
 <!-- Part A. The visit, without a word: the picture (the stage) stays in place and the page scrolls under it. First the
@@ -92,7 +107,7 @@
     <div class="scene" id="room-kitchen" data-stay="0.2"></div>
     <div class="scene" id="room-bedroom" data-stay="0.2"></div>
     <div class="scene" id="room-window" data-stay="0.9"></div>
-    <div class="scene" id="room-balcony" data-stay="0.6" data-out="0.6"></div>
+    <div class="scene" id="room-balcony" data-stay="0.6" data-out="1.3"></div>
   </div>
 </section>
 
@@ -115,6 +130,7 @@
         <h2 id="product-h" data-i18n="product.h2">From floor plan to reservation request, in one visit.</h2>
         <p class="lead" data-i18n="product.lead">Everything a buyer needs to choose a home sits in one place on your site: the building, the apartment and the next step.</p>
       </div>
+      <figure class="block__picture" data-reveal><img src="/hero/stills/b-floors.jpg" alt="The building with its two upper storeys lifted off, one floor open, and three homes marked as free, held and sold." data-i18n-attr="alt:alt.b1" loading="lazy" width="1600" height="900"></figure>
       <div class="block__body block__body--card">
     <ul class="features" data-reveal>
       <li>
@@ -155,6 +171,7 @@
         <h2 id="how-h" data-i18n="how.h2">Bring one plan to the meeting.</h2>
         <p class="lead" data-i18n="how.lead">We start with one pilot apartment, so you can judge the tour on a layout you know well.</p>
       </div>
+      <figure class="block__picture" data-reveal><img src="/hero/stills/b-plan.jpg" alt="The apartment seen from above, its walls rising from the plan." data-i18n-attr="alt:alt.b2" loading="lazy" width="1600" height="900"></figure>
       <div class="block__body block__body--plan">
         <!-- Numbered because it is a sequence: each step depends on the one before. -->
     <ol class="steps" id="steps" data-reveal>
@@ -187,6 +204,7 @@
 
   <section class="block block--demo" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
+      <figure class="block__picture" data-reveal><img src="/hero/stills/b-inside.jpg" alt="The living room in daylight, with the balcony and the city beyond the windows." data-i18n-attr="alt:alt.b3" loading="lazy" width="1600" height="900"></figure>
       <div class="block__head" data-reveal>
         <h2 id="demo-h" data-i18n="demo.h2">Start with one apartment.</h2>
         <p class="lead" data-i18n="demo.p">Tell us about your project. If you can, bring one plan: the layout that takes longest to explain.</p>
@@ -265,6 +283,7 @@
 <footer class="site-footer">
   <div class="wrap site-footer__inner">
     <img class="site-footer__logo" src="/brand/logo-lockup.webp" alt="OddaLab" loading="lazy" width="1225" height="545">
+    <nav class="site-footer__links" aria-label="Footer" data-i18n-attr="aria-label:footer.label"><a href="about.html" data-i18n="footer.more">For your team, about us and contact</a></nav>
     <p class="site-footer__legal"><span data-i18n="tour.note">Sample building, modelled for illustration.</span> © <span id="year">2026</span> OddaLab</p>
   </div>
 </footer>

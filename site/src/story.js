@@ -106,13 +106,17 @@ export function createStory(tour, walk, section) {
 
     // ---- on the glass
     const cam = tour.view || tour.camera, w = stage.clientWidth, h = stage.clientHeight;
-    const out = g ? g.out : 0, veil = ss(0.04, 0.8, out);
+    let out = g ? g.out : 0;
+    // After the last room the page itself is asked, not the view that follows it a little behind: however fast the
+    // visitor scrolls or jumps, the first words are never over a bright picture.
+    if (g && Bal > 0 && !walking) { const last = walk.guide.S[Bal]; if (last.out) out = Math.max(out, Math.min(1, Math.max(0, (scrollY - last.depart) / last.out))); }
+    const veil = ss(0.02, 0.4, out);       // the picture is dark by the time the first words reach the screen (styles.css: .explain)
     fade(ui.veil, veil);
     put(section, 'veiled', veil > 0.985 ? 'yes' : 'no');
     fade(ui.cue, 1 - ss(0.003, 0.02, p));
     const k = section.dataset.stop ? tour.stops.findIndex((s) => s.name === section.dataset.stop) : 0;
     ui.chapters.forEach((li, i) => put(li, 'at', i === k ? 'here' : i < k ? 'past' : 'ahead'));
-    put(section, 'canWalk', !walking && (F >= SETTLE[1] - 2 || (g && g.i > 0)) && out < 0.25 ? 'yes' : 'no');
+    put(section, 'canWalk', !walking && (F >= SETTLE[1] - 2 || (g && g.i > 0)) && out < 0.12 ? 'yes' : 'no');
 
     // floors: the ring climbs to the chosen storey, and stays on it while the storeys above lift off
     const floorsOn = B ? ss(102, 112, F) * (1 - ss(294, 316, F)) : 0;
@@ -142,10 +146,10 @@ export function createStory(tour, walk, section) {
     if (lightOn > 0.004) put(ui.light, '--night', (1 - day).toFixed(3));
 
     // the reservation request on the balcony
-    const there = !walking && g && g.i === Bal && g.f < 0, reserveOn = there ? ss(0.04, 0.16, g.h) * (1 - ss(0.0, 0.14, out)) : 0;
+    const there = !walking && g && g.i === Bal && g.f < 0, reserveOn = there ? ss(0.04, 0.16, g.h) * (1 - ss(0.0, 0.07, out)) : 0;
     fade(ui.reserve, reserveOn);
     if (reserveOn > 0.004) { const press = ss(0.24, 0.66, g.h); put(ui.reserve, '--press', press.toFixed(3)); put(ui.reserve, 'state', press >= 0.999 ? 'held' : 'free'); }
-    put(section, 'inviting', there && g.h > 0.8 && out < 0.25 ? 'yes' : 'no');
+    put(section, 'inviting', there && g.h > 0.8 && out < 0.12 ? 'yes' : 'no');
     return busy;
   }
 

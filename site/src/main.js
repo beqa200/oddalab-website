@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { initLang, onLangChange, t, lang } from './i18n.js';
+import { initMenu, initJumps, initReveals, initContact } from './chrome.js';
 
 initLang();
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -7,30 +8,24 @@ document.getElementById('year').textContent = new Date().getFullYear();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const section = document.querySelector('.scroll3d'), explain = document.getElementById('explain'), jump = document.querySelector('.demo-jump');
 
+const back = document.querySelector('.step-back');
+
 // ---------------------------------------------------------------- where the visitor is on the page
-// The way to the demo request is not there at the start: the envelope arrives once the visitor has scrolled well
-// into the visit. From the explanation on, the page is "explaining" (the header says so in its own way).
+// The envelope (the way to the demo request) and the menu button are there from the first screen, as icons. From
+// the explanation on, the page is "explaining" (the header says so in its own way). The step back is offered once
+// there is somewhere to go back to.
 let queued = false;
 function place() {
   queued = false;
-  const far = scrollY > innerHeight * 1.2, reading = explain.getBoundingClientRect().top < innerHeight * 0.55;
-  if (far && jump.hidden) { jump.hidden = false; void jump.offsetWidth; }
-  jump.classList.toggle('is-in', far);
-  jump.tabIndex = far ? 0 : -1;
+  const moved = scrollY > innerHeight * 0.45, reading = explain.getBoundingClientRect().top < innerHeight * 0.55;
+  if (moved && back.hidden) { back.hidden = false; void back.offsetWidth; }
+  back.classList.toggle('is-in', moved);
+  back.tabIndex = moved ? 0 : -1;
   document.documentElement.classList.toggle('explaining', reading);
 }
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); place();
-
-// What arrives on screen settles into place, once. The class that hides things first is added here, so a page
-// whose script never ran, or a visitor who asked for less motion, simply sees everything.
-if ('IntersectionObserver' in window && !calm.matches) {
-  document.documentElement.classList.add('reveals');
-  const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); seen.unobserve(e.target); }
-  }, { rootMargin: '0px 0px -10% 0px', threshold: 0.06 });
-  for (const el of document.querySelectorAll('[data-reveal]')) seen.observe(el);
-}
+initMenu(); initJumps(); initReveals();
 
 // ---------------------------------------------------------------- the visit
 // With 3D the scroll moves a camera. Without it (data saving, less motion asked for, no WebGL) the same visit is a
@@ -45,7 +40,7 @@ function pictures() {
   for (const el of stills) seen.observe(el);
 }
 
-let tour = null;
+let tour = null, rooms = null;
 if (navigator.connection?.saveData === true || calm.matches) pictures();
 else {
   try {
@@ -54,7 +49,7 @@ else {
     if (!tour) pictures();                                   // no WebGL: the rig has said so
     else {
       // from the last stop on the page walks through the apartment, and the visitor can take the camera in any room
-      const walk = await createWalk(tour, section);
+      const walk = await createWalk(tour, section); rooms = walk;
       // what the picture shows besides the model, and the two things in the model that the scroll changes
       const story = createStory(tour, walk, section), step = tour.onFrame;
       tour.onFrame = (dt) => { const a = step ? step(dt) === true : false, b = story.update(dt) === true; return a || b; };
@@ -66,6 +61,25 @@ else {
     pictures();
   }
 }
+
+// ---------------------------------------------------------------- one step back
+// The places the visit stops at, in page scroll: the five chapters, then each room (well into its stay, where what
+// happens there has happened). Without 3D they are the pictures. The step back goes to the last one before here,
+// so from the explanation it returns to the balcony.
+function places() {
+  const list = [0];
+  if (tour) {
+    for (const s of tour.stops) list.push(tour.scrollOf(s.t));
+    const S = rooms?.guide?.ready ? rooms.guide.S : [];
+    for (let i = 1; i < S.length; i++) list.push(S[i].arrive + (S[i].depart - S[i].arrive) * 0.85);
+  } else for (const el of section.querySelectorAll('.still')) list.push(el.getBoundingClientRect().top + scrollY);
+  return list.sort((a, b) => a - b);
+}
+back.addEventListener('click', () => {
+  const here = scrollY - innerHeight * 0.12;
+  let to = 0; for (const y of places()) if (y < here) to = y;
+  scrollTo({ top: to, behavior: calm.matches || Math.abs(to - scrollY) > innerHeight * 3 ? 'instant' : 'smooth' });
+});
 
 // ---------------------------------------------------------------- the route on the plan draws as the steps are read
 // Without script, or with reduced motion, the route is simply there (the stylesheet's default).
@@ -83,22 +97,7 @@ if (plan && steps && !calm.matches) {
 }
 
 // ---------------------------------------------------------------- contact details (only what is filled in)
-const contact = document.getElementById('contact-list');
-const icons = {
-  email: '<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>',
-  phone: '<path d="M6 3h4l1.5 5-2.5 1.5a11 11 0 0 0 5.5 5.5L16 12.5l5 1.5v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2Z"/>',
-  address: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
-};
-function row(kind, text, href) {
-  const li = document.createElement('li');
-  li.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[kind]}</svg>`;
-  const el = document.createElement(href ? 'a' : 'span'); el.textContent = text; if (href) el.href = href;
-  li.append(el); contact.append(li);
-}
-if (CONFIG.email) row('email', CONFIG.email, `mailto:${CONFIG.email}`);
-if (CONFIG.phone) row('phone', CONFIG.phone, `tel:${CONFIG.phone.replace(/[^+\d]/g, '')}`);
-if (CONFIG.address) row('address', CONFIG.address);
-contact.hidden = !contact.children.length;
+initContact();
 
 // ---------------------------------------------------------------- demo request
 const form = document.getElementById('demo-form');

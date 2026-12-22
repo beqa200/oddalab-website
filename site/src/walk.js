@@ -347,10 +347,14 @@ export async function createWalk(tour, section) {
   function size() {
     if (!guide.ready) return;
     const S = guide.S, vh = ui.stage.clientHeight || innerHeight, tail = tour.scrollOf(1) - tour.scrollOf(stop.t + 0.012);   // the first walk begins on the timeline's own track
+    const after = section.nextElementSibling, was = after ? after.getBoundingClientRect().top : 0;
     for (let i = 1; i < S.length; i++) {
       const s = S[i]; s.leg = Math.min(guide.legs[i - 1].effort, LONGEST) * PER / 100 * vh; s.stay = (+s.el.dataset.stay || 0.2) * vh; s.out = (+s.el.dataset.out || 0) * vh;
       s.el.style.height = `${Math.round((i === 1 ? Math.max(0, s.leg - tail) : s.leg) + s.stay + s.out)}px`;
     }
+    // A visitor who is already past the rooms (they went straight to the explanation while the model was loading)
+    // stays where they are. Some browsers hold the page in place when what is above it grows; others do not.
+    if (after) { const moved = after.getBoundingClientRect().top - was; if (Math.abs(moved) > 1 && was < vh) scrollBy({ top: moved, behavior: 'instant' }); }
   }
   // One leg of the walk: where the visitor is and which way they look, in steps of equal effort (see SWING).
   // The feet take the route found on the plan, with its corners rounded as far as the furniture allows. The head
