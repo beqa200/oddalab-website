@@ -36,7 +36,7 @@ vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,out float s){
       f=1.-b;y0=y1;}}
   s=1./max(inv(d,m,fu),1e-4);return vec4(textureLod(c,fu,0.).rgb,.003);}
 void main(){
-  vec3 r=normalize(R*vec3(q.x*t.x,1.,q.y*t.y));vec3 col;float s=0.;
+  float px=abs(dFdy(q.y))*t.y;vec3 r=normalize(R*vec3(q.x*t.x,1.,q.y*t.y));vec3 col;float s=0.;
   if(mode==1){float s0,s1;vec4 a=hit(c0,d0,e0,m0,p0,r,s0),b=hit(c1,d1,e1,m1,p1,r,s1);
     float n=min(a.a>.5?s0:1e4,b.a>.5?s1:1e4),l0=length(P+r*s0-p0),l1=length(P+r*s1-p1);if(n>9e3)n=max(s0,s1);
     float h=clamp(k,.001,.999),wa=(1.-h)*mix(.02,1.,smoothstep(.8,.93,n/s0))/(1.+l0*l0),wb=h*mix(.02,1.,smoothstep(.8,.93,n/s1))/(1.+l1*l1);
@@ -45,7 +45,8 @@ void main(){
     col=(a.rgb*wa+b.rgb*wb)/max(wa+wb,1e-20);s=n;
     if(max(a.a,b.a)<.5&&max(s0,s1)>60.&&ov.y>0.){vec2 u=at(normalize(P+r*140.-po));u.y=clamp((u.y-ov.x)/(ov.y-ov.x),.004,.996);col=textureLod(far,u,0.).rgb;}}   // and behind a window it is the hills
   else{vec2 u=at(r);col=textureLod(c0,u,0.).rgb;if(mode==2)col=mix(col,textureLod(c1,u,0.).rgb,k);if(sh>0.)s=1./max(inv(d0,m0,u),1e-4);}
-  if(sh>0.){vec3 X=P+r*s;if(abs(X.z-fl)<.05+.012*s){float g=0.,e=.004+.0016*s;for(int i=0;i<8;i++){float d=length(X.xy-M[i].xy);g=max(g,M[i].z*(smoothstep(e,-e,abs(d-.27)-.012)+.16*smoothstep(e,-e,d-.27)+.75*smoothstep(e,-e,d-.05)));}col=mix(col,vec3(.96,.93,.89),g*sh);}}
+  // rings on the floor where one can go; as soft as a pixel is large there, which is long and narrow where one looks along the floor
+  if(sh>0.){vec3 X=P+r*s;if(r.z<-.01&&abs(X.z-fl)<.05+.012*s){s=(fl-P.z)/r.z;X=P+r*s;float g=0.,a=px*s,l=s/max(P.z-fl,.1);vec2 h=r.xy/max(length(r.xy),1e-3);for(int i=0;i<8;i++){if(M[i].z<=0.)continue;vec2 b=X.xy-M[i].xy;float d=length(b),c=dot(b,h)/max(d,1e-3),e=.8*a*sqrt(1.+c*c*(l*l-1.));g=max(g,M[i].z*(smoothstep(e,-e,abs(d-.27)-max(.012,.45*e))+.16*smoothstep(e,-e,d-.27)+.75*smoothstep(e,-e,d-.05)));}col=mix(col,vec3(.96,.93,.89),g*sh);}}
   float gr=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;o=vec4(col+gr*.01,1);}`;
 
 export async function createVisit(base, { onopen, onclose } = {}) {
