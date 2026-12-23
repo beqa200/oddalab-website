@@ -33,6 +33,8 @@ await part('page', async () => {
   // the order of the walk is the order of the page, and it never turns back
   const run = await page.evaluate(() => { const s = window.__story, n = 400, U = []; for (let i = 0; i <= n; i++) U.push(s.uAt(i / n * s.S.end)); let back = 0, top = 0; for (let i = 1; i <= n; i++) { back = Math.min(back, U[i] - U[i - 1]); top = Math.max(top, U[i] - U[i - 1]); } return { back, top, from: U[0], to: U[n] }; });
   ok('scrolling moves the walk forward everywhere, without a jump', run.back >= 0 && run.top < 0.012 && run.from === 0 && run.to > 0.999, run);
+  // on a slow machine the picture gets coarser; the canvas may never be left empty by that
+  await page.evaluate(() => { const f = window.__story.film(), draw = f.draw; let w = f.canvas.width; window.__empty = 0; f.draw = (...a) => { const r = draw.apply(f, a); w = f.canvas.width; return r; }; (function look() { requestAnimationFrame(() => setTimeout(() => { if (f.canvas.width !== w) window.__empty++; look(); })); })(); });
   for (const id of CHAPTERS) {
     await to(page, id);
     const s = await page.evaluate((id) => { const p = window.__story.parts.find((x) => x.id === id), h = p.el.querySelector('h2').getBoundingClientRect(), bar = document.querySelector('.bar').getBoundingClientRect(), c = document.querySelector('.stage__film canvas'); return { u: window.__story.S.u, want: p.u, head: h.top >= bar.bottom - 2 && h.bottom <= innerHeight && h.left >= 0 && h.right <= innerWidth, alone: window.__story.parts.filter((x) => x.on).length, canvas: c.width > 0 }; }, id);
@@ -42,6 +44,7 @@ await part('page', async () => {
   await to(page, 'walk'); const trace = await page.evaluate(() => new Promise((done) => { const s = window.__story.S, from = s.y, L = []; scrollTo({ top: scrollY + 240, behavior: 'instant' }); const step = () => { L.push(s.y - from); if (L.length < 4 || Math.abs(s.y - scrollY) > 0.2) requestAnimationFrame(step); else done(L); }; requestAnimationFrame(step); }));
   ok('a wheel step is followed without overshoot', trace.every((v, i) => !i || v >= trace[i - 1] - 0.01) && Math.max(...trace) <= 240.5, `${trace.length} frames`);
   await page.waitForTimeout(600); ok('when nothing moves, nothing is drawn', await page.evaluate(() => new Promise((done) => { const f = window.__story.film(), draw = f.draw; let n = 0; f.draw = (...a) => { n++; return draw.apply(f, a); }; setTimeout(() => { f.draw = draw; done(n < 3); }, 700); })));
+  const gone = await page.evaluate(() => [window.__empty, window.__story.S.scale]); ok('the picture never goes black when it gets coarser', gone[0] === 0, `scale ${gone[1].toFixed(2)}, ${gone[0]} empty frames`);
   // floors
   await to(page, 'floors'); const line = () => page.evaluate(() => [document.querySelector('.marks__fill').getAttribute('d'), document.querySelector('.marks__tag').textContent]); const a = await line(); await page.click('[data-floor="4"]'); await page.waitForTimeout(200); const b = await line();
   ok('floors: a floor can be chosen, and is marked on the house', a[0]?.length > 20 && b[0] !== a[0] && b[1].includes('Apartment 401') && await page.getAttribute('[data-floor="4"]', 'aria-pressed') === 'true', b[1]);

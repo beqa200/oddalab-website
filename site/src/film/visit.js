@@ -170,7 +170,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   }
   onLangChange(words);
   function place(n) { const r = ROOM[n] || n; if (r === V.room) return; V.room = r; for (const b of el.querySelectorAll('[data-room]')) b.setAttribute('aria-pressed', String(b.dataset.room === r)); said.textContent = t(`look.${r}`); }
-  function arrive() { place(V.at); light.setAttribute('aria-pressed', String(V.evening)); words(); V.over = null; load(V.at); map(V.at); ahead(); outside(); wake(); }
+  function arrive() { V.scale = Math.min(1, V.scale * 1.25); place(V.at); light.setAttribute('aria-pressed', String(V.evening)); words(); V.over = null; load(V.at); map(V.at); ahead(); outside(); wake(); }
 
   // ---- the hand ----
   let drag = null; const touch = () => hint.classList.add('is-gone');

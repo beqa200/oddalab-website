@@ -72,6 +72,7 @@ export async function startStory(base) {
       // the eye leans with the pointer, round what it is looking at; on foot it also rises and falls a little with every step
       const lean = [S.px * 0.011 * deep, -S.py * 0.006 * deep], foot_ = onFoot(S.u) / (1 + (pace / 40) ** 2), step = along * Math.PI / 0.74, shift = [lean[0] + Math.sin(step) * 0.007 * foot_, lean[1] + Math.cos(step * 2) * 0.009 * foot_];
       const aspect = S.vw / S.sh, F = film.keys[0].t[0] / film.keys[0].t[1], tx = (aspect >= F ? c.t : c.t * aspect / F) * 0.965, lens = [cx + lean[0] / deep / tx, cy * 0.96 + lean[1] / deep / tx * aspect];
+      if (smaller) { smaller = false; size(); }                                                                  // a new size wipes the canvas, so it is set only just before it is drawn on
       const t0 = performance.now(); if (film.draw(S.u, { shift, zoom: 0.965, lens }) && !shown) { shown = true; film.canvas.classList.add('is-on'); setTimeout(() => { poster.style.visibility = 'hidden'; }, 700); }
       mark(line); if (fresh && !still) watch(now, performance.now() - t0);
     }
@@ -109,8 +110,8 @@ export async function startStory(base) {
   function turn(p) { const v = Math.round(clamp((S.u - 0.5) / 0.22) * 200) / 200; if (v !== sun) { sun = v; dial.style.setProperty('--sun', (0.45 + v * 0.55).toFixed(3)); p.slab.style.setProperty('--shade', (v * 0.24).toFixed(3)); } }
 
   // ---- if the machine cannot keep up, the picture gives way before the movement does ----
-  let slow = 0, seenAt = 0;
-  function watch(now) { const gap = now - seenAt; seenAt = now; if (gap > 200) return; slow = slow * 0.94 + (gap > 24 ? 0.06 : 0); if (slow > 0.55 && S.scale > 0.5) { S.scale *= 0.8; film.coarse = true; slow = 0; size(); } }
+  let slow = 0, seenAt = 0, smaller = false;
+  function watch(now) { const gap = now - seenAt; seenAt = now; if (gap > 200) return; slow = slow * 0.94 + (gap > 24 ? 0.06 : 0); if (slow > 0.55 && S.scale > 0.5) { S.scale *= 0.8; film.coarse = true; slow = 0; smaller = true; } }
 
   // ---- events ----
   addEventListener('scroll', () => { S.goal = scrollY; wake(); }, { passive: true });
