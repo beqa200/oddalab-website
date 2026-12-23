@@ -2,7 +2,7 @@
 // by oneself, the form, the second page, and what is left without motion, without WebGL and without scripts.
 //   npm run build && npm run preview   (in another terminal)
 //   npm run checks -- [http://127.0.0.1:4173/] [screenshot folder]
-// PARTS=page,phone npm run checks   runs only those parts: page, phone, widths, visit, calm, plain, noscript, about.
+// PARTS=page,phone npm run checks   runs only those parts: page, phone, widths, visit, evening, calm, plain, noscript, about.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -96,6 +96,15 @@ await part('visit', async () => {
   await page.keyboard.press('Escape'); await page.waitForTimeout(600); const back = (y) => see((y) => document.querySelector('.look').hidden && !document.querySelector('main').inert && document.activeElement.dataset.look === 'living' && Math.abs(scrollY - y) < 2, y), y = await see(() => scrollY); ok('Escape goes back to the same place on the page', await back(y));
   for (const [name, out] of [['the cross', () => page.click('.look__close')], ['the back button of the browser', () => page.goBack()]]) { await page.click('#walk [data-look="living"]'); await page.waitForSelector('.look.is-in', { timeout: 40000 }); await page.waitForTimeout(700); await out(); await page.waitForTimeout(700); ok(`so does ${name}`, await back(y) && page.url().startsWith(url)); }
   const others = errors.filter((e) => !e.includes('net::ERR_FAILED')); ok('no errors and no missing files', others.length === 0, others.slice(0, 3));
+});
+
+await part('evening', async () => {
+  const { page, errors } = await open('?debug', { viewport: { width: 960, height: 540 }, screen: { width: 1280, height: 800 } }); await film(page); await to(page, 'light'); await page.click('#light [data-look]'); await page.waitForFunction(() => window.__visit && document.querySelector('.look.is-in'), null, { timeout: 40000 });
+  const V = () => page.evaluate(() => { const V = window.__visit.V; return { at: V.at, evening: V.evening, on: document.querySelector('.look__light').getAttribute('aria-pressed') === 'true', way: V.way.length }; }), a = await V(); ok('from the part about light one steps into the bedroom in the evening', a.at === 'bedroom' && a.evening && a.on, a);
+  await page.evaluate(() => { const V = window.__visit.V; let last = 0; window.__back = 0; (function log() { if (V.way.length > 1) { window.__back = Math.max(window.__back, last - V.s); last = V.s; } requestAnimationFrame(log); })(); });
+  await page.click('.look [data-room="terrace"]'); await page.waitForFunction(() => window.__visit.V.at === 'terrace' && window.__visit.V.way.length === 1, null, { timeout: 90000 }); const b = await V(); ok('and it stays evening on the way through the rooms', b.evening && b.on, b); const thrown = await page.evaluate(() => window.__back); ok('the longest way goes on without being thrown back', thrown < 0.001, `${thrown.toFixed(2)} m`);
+  await page.click('.look__light'); await page.waitForFunction(() => !window.__visit.V.evening, null, { timeout: 30000 }); const c = await V(); ok('the switch brings back the day in the same place', c.at === 'terrace' && !c.on, c); await page.screenshot({ path: `${out}/evening-day.jpg`, type: 'jpeg' });
+  await page.evaluate(() => { const V = window.__visit.V; V.yaw = -1.571; V.face = null; }); await page.mouse.move(480, 200); for (let i = 0; i < 40 && (await V()).way < 2; i++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(60); } await page.waitForFunction(() => window.__visit.V.at !== 'terrace' && window.__visit.V.way.length === 1, null, { timeout: 60000 }); const d = await V(); ok('the wheel walks on, as it does on the page', d.at === 'rail2' || d.at === 'rail3', d.at); ok('no errors and no missing files', errors.length === 0, errors.slice(0, 3));
 });
 
 async function standing(name, opts, args) {

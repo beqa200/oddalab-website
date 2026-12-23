@@ -22,7 +22,7 @@ vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,out float s){
   vec3 v=P-a;float L=length(v);vec2 u=at(r);
   if(L<.004){s=1./max(inv(d,m,u),1e-4);return vec4(textureLod(c,u,0.).rgb,1);}
   v/=L;float ct=dot(v,r),st=length(cross(v,r));
-  if(st<.02){s=max(1./max(inv(d,m,u),1e-4)-L*ct,.1);return vec4(textureLod(c,u,0.).rgb,1);}
+  if(st<.02){float w=inv(d,m,u);s=w<.0167?120.:max(1./w-L*ct,.1);return vec4(textureLod(c,u,0.).rgb,1);}
   float T=atan(st,ct),a1=atan(L*st,L*ct+.35),n=floor(clamp(a1/.036,6.,64.)),was=a1,f=1.;vec2 fu=u;s=50.;
   #define DIR(x) ((sin(T-(x))*r+sin(x)*v)/st)
   #define NEAR(x) (sin(x)/(L*st))
@@ -31,7 +31,7 @@ vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,out float s){
     float y0=x0;for(float j=1.;j<=6.;j++){float y1=mix(x0,x,j/6.),b=step(NEAR(y1),inv(d,m,at(DIR(y1))));
       if(b*f>.5){float lo=y0,hi=y1;for(int z=0;z<4;z++){float y=(lo+hi)*.5;if(NEAR(y)<=inv(d,m,at(DIR(y))))hi=y;else lo=y;}
         vec2 ul=at(DIR(lo)),uh=at(DIR(hi));float wl=inv(d,m,ul),wh=inv(d,m,uh);
-        if(abs(wl-wh)<.12*max(wl,wh)+.003){s=hi<1e-4?900.:L*sin(T-hi)/sin(hi);return vec4(textureLod(c,uh,0.).rgb,1);}
+        if(abs(wl-wh)<.12*max(wl,wh)+.003){s=wh<.0167?120.:wh<.05?cos(hi)/wh-L*ct:L*sin(T-hi)/sin(hi);return vec4(textureLod(c,uh,0.).rgb,1);}   // far away the angle says little, so the map says it; the hills count as equally far from everywhere
         lo=min(lo+.012,a1);fu=wl<wh?at(DIR(lo)):uh;}
       f=1.-b;y0=y1;}}
   s=1./max(inv(d,m,fu),1e-4);return vec4(textureLod(c,fu,0.).rgb,.003);}
@@ -117,7 +117,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   function leg() { let i = 0, s = V.s; while (i < V.way.length - 2 && s >= gap(V.way[i], V.way[i + 1])) { s -= gap(V.way[i], V.way[i + 1]); i++; } const L = V.way.length > 1 ? gap(V.way[i], V.way[i + 1]) : 1; return { i, s, L, f: V.way.length > 1 ? Math.min(1, s / L) : 0 }; }
   const length = () => V.way.slice(1).reduce((a, n, i) => a + gap(V.way[i], n), 0), moving = () => V.way.length > 1;
   // the way as far as its pictures are there; the walk slows down before the end of it and goes on as soon as there is more
-  function open() { let d = 0; for (let i = 0; i < V.way.length - 1; i++) { if (!ready(V.way[i + 1])) return d; d += gap(V.way[i], V.way[i + 1]); } return d; }
+  function open() { const now = leg().i; let d = 0; for (let i = 0; i < V.way.length - 1; i++) { if (i >= now && !ready(V.way[i + 1])) return d; d += gap(V.way[i], V.way[i + 1]); } return d; }   // those already passed may have been put away again
   // the pictures of the next places on the way; asked for again if the walk had to stop because one did not come
   function further() { const { i } = leg(); V.way.slice(i + 1, i + 4).forEach((n) => { load(n).catch(() => {}); map(n).catch(() => {}); }); }
   function walk(to, { face = null, guided = false } = {}) {
@@ -136,10 +136,10 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     raf = 0; if (V.held) { while (queue.length) queue.shift()(); return; } if (el.hidden) { while (queue.length) queue.shift()(); return; } const gone = now - last, dt = Math.min(0.05, gone / 1000 || 0.016); last = now; if (queue.length) queue.shift()();
     const turning = (held.has('left') ? -1 : 0) + (held.has('right') ? 1 : 0), step = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0);
     if (turning) { V.vy += (turning * 1.15 - V.vy) * Math.min(1, dt * 7); V.face = null; V.guided = false; } else if (!drag) { const f = Math.exp(-4.6 * dt); V.vy *= f; V.vp *= f; }
-    if (step && !fade) { if (!moving()) { const n = onward(V.at, step < 0); if (n) { walk(n); V.guided = false; } } else if (length() - V.s < 1.3 && !drag) { const a = V.way.at(-1), n = onward(a, step < 0, V.way.at(-2)); if (n) { V.way.push(n); load(n); } } }
+    if (step && !fade) { if (!moving()) { const n = onward(V.at, step < 0); if (n) { walk(n); V.guided = false; } } else if (Math.cos(bearing(V.way[leg().i], V.way[leg().i + 1]) - V.yaw) * step < -0.35) { walk(V.way[leg().i]); V.guided = false; } else if (length() - V.s < 1.3 && !drag) { const a = V.way.at(-1), n = onward(a, step < 0, V.way.at(-2)); if (n) { V.way.push(n); load(n); } } }
     if (moving()) {
       if (V.leg !== V.way[leg().i] || V.v < 0.02 && now - V.asked > 2000) { V.leg = V.way[leg().i]; V.asked = now; further(); }
-      const total = length(), end = open(), top = Math.min(2.5, 1.25 + 0.16 * (total - V.s)), a = 2.4, want = Math.min(top, Math.sqrt(2 * a * 0.8 * Math.max(0, end - V.s))); V.v += Math.max(-a * 2 * dt, Math.min(a * dt, want - V.v)); V.s = Math.min(end, V.s + V.v * dt);
+      const total = length(), end = open(), top = Math.min(2.5, 1.25 + 0.16 * (total - V.s)), a = 2.4, want = Math.min(top, Math.sqrt(2 * a * 0.8 * Math.max(0, end - V.s))); V.v += Math.max(-a * 2 * dt, Math.min(a * dt, want - V.v)); V.s = Math.max(V.s, Math.min(end, V.s + V.v * dt));
       const { i, f } = leg(), A = info.at[V.way[i]], B = info.at[V.way[i + 1]], w = 9, e = Math.exp(-w * dt); for (const d of [0, 1]) { const g = A[d] + (B[d] - A[d]) * f, x = V.eye[d] - g, k = (V.ve[d] + w * x) * dt; V.eye[d] = g + (x + k) * e; V.ve[d] = (V.ve[d] - w * k) * e; }
       V.bob = (V.bob || 0) + V.v * dt; V.eye[2] = info.eye + Math.cos(V.bob * Math.PI / 0.72) * 0.009 * Math.min(1, V.v) - 0.009 * Math.min(1, V.v);
       const left = total - V.s; if (V.guided && !drag) { const near = V.last !== null && left < 2; V.face = near ? V.last : i < V.way.length - 1 && left > 0.5 ? Math.atan2(B[0] - A[0], B[1] - A[1]) : V.face; }
@@ -148,7 +148,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     }
     if (V.face !== null && !drag) { const w = 3.2, x = wrap(V.yaw - V.face), e = Math.exp(-w * dt), k = (V.vy + w * x) * dt; V.yaw = wrap(V.face + (x + k) * e); V.vy = (V.vy - w * k) * e; V.pitch += (-0.05 - V.pitch) * Math.min(1, dt * 1.6); if (!moving() && Math.abs(x) < 0.002 && Math.abs(V.vy) < 0.004) { V.face = null; V.vy = 0; } } else V.yaw = wrap(V.yaw + V.vy * dt);
     const w = canvas.clientWidth, h = canvas.clientHeight, ty = Math.tan((w > h ? 27.5 : 38) * D), tx = ty * w / h, most = info.lat - Math.atan(ty) - 0.01; V.pitch = Math.min(most, Math.max(-most, V.pitch + V.vp * dt)); V.tx = tx; V.ty = ty;
-    const busy = moving() && V.v > 0.02; if (busy && gone < 200) { slow = slow * 0.9 + gone * 0.1; if (slow > 24 && V.scale > 0.5) { V.scale *= 0.8; slow = 14; } }
+    const busy = moving() && V.v > 0.02; if (busy) { slow = slow * 0.9 + Math.min(gone, 60) * 0.1; if (slow > 24 && V.scale > 0.5) { V.scale *= 0.8; slow = 14; } }
     const r = Math.min(devicePixelRatio || 1, 2, 1920 / Math.max(w, h)) * (busy ? V.scale : 1), W = Math.round(w * r), H = Math.round(h * r); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     V.sh += ((moving() || fade ? 0 : 1) - V.sh) * Math.min(1, dt * 6); if (V.sh > 0.99) V.sh = 1; if (V.sh < 0.01) V.sh = 0;
     me.setAttribute('transform', `translate(${V.eye[0].toFixed(2)} ${(-V.eye[1]).toFixed(2)}) rotate(${(V.yaw / D).toFixed(1)})`);
@@ -192,6 +192,8 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' };
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') return close(); const k = KEYS[e.key] || KEYS[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); held.add(k); touch(); wake(); });
   el.addEventListener('keyup', (e) => { const k = KEYS[e.key] || KEYS[e.code]; if (k) held.delete(k); if (!moving()) ahead(); }); addEventListener('blur', () => held.clear());
+  // the wheel walks here as it does on the page: on, or back, for as long as it turns
+  let turn = 0; el.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); if (Math.abs(e.deltaY) < 3) return; const k = e.deltaY > 0 ? 'up' : 'down'; held.delete(k === 'up' ? 'down' : 'up'); held.add(k); clearTimeout(turn); turn = setTimeout(() => { held.delete(k); if (!moving()) ahead(); }, 160); touch(); wake(); }, { passive: false });
   go.addEventListener('pointerdown', (e) => { go.setPointerCapture(e.pointerId); held.add('up'); touch(); wake(); }); for (const k of ['pointerup', 'pointercancel']) go.addEventListener(k, () => held.delete('up')); go.addEventListener('contextmenu', (e) => e.preventDefault());
   go.addEventListener('click', (e) => { if (e.detail === 0) { const n = onward(V.at); if (n) walk(n); } });
   for (const b of el.querySelectorAll('[data-room]')) b.addEventListener('click', () => walk(ROOMS[b.dataset.room].at, { face: ROOMS[b.dataset.room].yaw * D, guided: true }));

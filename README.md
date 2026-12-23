@@ -58,7 +58,7 @@ gets slower.
   leaves free, as the shifting lens of an architectural camera does. On upright screens they come from below.
 - **Floors** marked on the building are drawn over the film from `site/src/film/house.json`: the edge of each floor, and the levels.
 - **Walking by yourself** (`site/src/film/visit.js`) is loaded when it is asked for. There are 18 places to stand in, two or three
-  steps apart. Each has a picture of everything round it and a map of how far away that is (`site/public/film/places`). At a place
+  steps apart, each by day and in the evening. Each has a picture of everything round it and a map of how far away that is (`site/public/film/places`). At a place
   the picture is shown as it is; on the way to the next one the view is worked out from both, ray by ray, for the exact position of
   the eye. A click on the floor, the arrow keys, the button, the room names and the small plan all walk the same ways. Buttons with
   `data-look="living"` (or `kitchen`, `bedroom`, `terrace`) open it.
