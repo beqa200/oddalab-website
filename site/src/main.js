@@ -20,15 +20,16 @@ async function begin() {
 initMenu(); initJumps((id) => story?.go(id) === true);
 begin();
 
-// ---------------------------------------------------------------- looking around by yourself (src/film/look.js), loaded when it is asked for
-let look = null;
-for (const b of CONFIG.lookAround ? document.querySelectorAll('[data-look]') : []) {
-  b.hidden = false;
-  b.addEventListener('click', async () => {
-    const { createLook } = await import('./film/look.js'); look ??= createLook(base, { onopen: () => story?.pause(true), onclose: () => story?.pause(false) });
-    look.open(b.dataset.look || 'living', b.dataset.evening === 'yes'); if (debug) window.__look = look;
-  });
-}
+// ---------------------------------------------------------------- walking by yourself (src/film/visit.js), loaded when it is asked for
+let visit = null;
+for (const b of document.querySelectorAll('[data-look]')) b.addEventListener('click', async () => {
+  if (b.classList.contains('is-busy')) return; b.classList.add('is-busy');
+  try {
+    visit ??= import('./film/visit.js').then(({ createVisit }) => createVisit(base, { onopen: () => story?.pause(true), onclose: () => story?.pause(false) }));
+    const v = await visit; if (debug) window.__visit = v; await v.start(b.dataset.look, b.dataset.evening === 'yes');
+  } catch (err) { console.warn('[visit]', err); visit = null; document.getElementById('walk').scrollIntoView(); }
+  b.classList.remove('is-busy');
+});
 
 // ---------------------------------------------------------------- the example card: it can be tried, and says what a request is
 const unit = document.querySelector('.unit');

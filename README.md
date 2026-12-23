@@ -53,12 +53,15 @@ scrolling, and when nothing moves, nothing runs. If a machine cannot keep up, th
 gets slower.
 
 - **Where each part stands** is `data-film` on its section in `index.html`: a place on the walk from 0 to 1. The page's scroll
-  is laid out so that the walk rests there while the text is read. `GAP` in `story.js` is the extra open film before a part.
+  is laid out so that the walk rests there while the text is read. `data-film-upright` names another place for upright screens. `GAP` in `story.js` is the extra open film before a part.
 - **The slabs** (`data-kind="wall"`) come from the side named in `data-side`. The picture's middle moves over to what the slab
   leaves free, as the shifting lens of an architectural camera does. On upright screens they come from below.
 - **Floors** marked on the building are drawn over the film from `site/src/film/house.json`: the edge of each floor, and the levels.
-- **Looking around by yourself** (`site/src/film/look.js`) is loaded when it is asked for: four places, each a full panorama by day
-  and in the evening (`site/public/film/look`).
+- **Walking by yourself** (`site/src/film/visit.js`) is loaded when it is asked for. There are 18 places to stand in, two or three
+  steps apart. Each has a picture of everything round it and a map of how far away that is (`site/public/film/places`). At a place
+  the picture is shown as it is; on the way to the next one the view is worked out from both, ray by ray, for the exact position of
+  the eye. A click on the floor, the arrow keys, the button, the room names and the small plan all walk the same ways. Buttons with
+  `data-look="living"` (or `kitchen`, `bedroom`, `terrace`) open it.
 - **Without motion** (`prefers-reduced-motion`, data saving), without WebGL 2 or without scripts, the same page stands still:
   one picture for each part, from `site/public/film/still`.
 - `?debug` in the address puts `window.__story` in the console.
@@ -86,7 +89,7 @@ English is in `index.html` and `about.html`. Each element has a `data-i18n` key;
 | `assets.py` | Downloads skies, some materials, plants and small things from Poly Haven (CC0). |
 | `textures.py` | Makes the travertine, limewash, cloth and water. |
 | `plan.py`, `building.py`, `interior.py`, `land.py`, `build.py` | The floor plan, the house, the apartment, the garden, and the scene file. |
-| `path.py`, `turn.py`, `between.py`, `pano.py` | The walk, keyframe by keyframe, and the places to look around from. |
+| `path.py`, `turn.py`, `between.py`, `places.py` | The walk, keyframe by keyframe; the places to walk to by oneself, the ways between them, and the small plan. |
 | `render.py` | Renders keyframes to linear EXR files with depth. |
 | `finish.py`, `post.py` | Haze, glow, exposure and colour. The mood of the film is set here, without rendering again. |
 | `panes.py`, `encode.py`, `rooms.py`, `stills.py` | Pack the film, the rooms and the single pictures for the page. The depth maps are simplified here so that railings, window frames and leaves stay whole while the camera moves. |

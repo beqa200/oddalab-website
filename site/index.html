@@ -55,13 +55,13 @@
 </div>
 
 <main>
-  <!-- data-film: where on the walk (0 to 1) the picture stands while this part is being read -->
+  <!-- data-film: where on the walk (0 to 1) the picture stands while this part is being read; data-film-upright: the same for upright screens, where it differs -->
   <section class="hero" data-film="0" data-kind="hero" aria-labelledby="hero-h">
     <div class="hero__in">
       <h1 id="hero-h"><span class="line"><span data-i18n="hero.h1a">Step inside</span></span> <span class="line"><span data-i18n="hero.h1b">before it’s built.</span></span></h1>
       <div class="hero__side">
         <p data-i18n="hero.p">Explore the apartment in your browser. OddaLab turns an apartment plan into a tour your buyers can walk through on your own website.</p>
-        <p class="hero__act"><a class="btn btn--light" href="#demo" data-i18n="cta.demo">Request a demo</a> <a class="go" href="#product"><span data-i18n="hero.walk">Scroll to walk in</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></p>
+        <p class="hero__act"><a class="btn btn--light" href="#demo" data-i18n="cta.demo">Request a demo</a> <button class="btn btn--line" type="button" data-look="living"><span data-i18n="look.self">Walk by yourself</span></button> <a class="go" href="#product"><span data-i18n="hero.walk">Scroll to walk in</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></p>
       </div>
       <p class="hero__note" data-i18n="tour.note">Sample building, modelled for illustration.</p>
     </div>
@@ -100,7 +100,7 @@
       <h2 id="walk-h" data-i18n="inside.h2">Walk through the plan.</h2>
       <p class="lead" data-i18n="plan.p">A plan tells you where the door is. Stepping through it tells you whether the living room feels connected to the terrace.</p>
       <p data-i18n="f2.p">A browser tour that starts at the entrance and shows how the rooms connect. The camera waits for the visitor’s choice before it moves.</p>
-      <p class="wall__act"><button class="btn" type="button" data-look="living" hidden><span data-i18n="look.open">Look around the room yourself</span></button></p>
+      <p class="wall__act"><button class="btn" type="button" data-look="living"><span data-i18n="look.open">Walk through it yourself</span></button></p>
     </div></div></div>
   </section>
 
@@ -120,7 +120,7 @@
     </div></div></div>
   </section>
 
-  <section class="chapter" id="light" data-film=".59" data-kind="wall" data-side="right" aria-labelledby="light-h">
+  <section class="chapter" id="light" data-film=".59" data-film-upright=".56" data-kind="wall" data-side="right" aria-labelledby="light-h">
     <div class="pin"><div class="wall wall--turning"><div class="wall__in">
       <h2 id="light-h" data-i18n="f3.t">Day and night</h2>
       <p class="lead" data-i18n="f3.p">Change the light and keep the view. Simulated light and surroundings are labelled.</p>

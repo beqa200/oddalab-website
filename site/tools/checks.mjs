@@ -1,8 +1,8 @@
-// Behaviour checks on the built site: the walk, the slabs with the text, the languages, the example card, looking around
-// a room, the form, the second page, and what is left without motion, without WebGL and without scripts.
+// Behaviour checks on the built site: the walk, the slabs with the text, the languages, the example card, walking
+// by oneself, the form, the second page, and what is left without motion, without WebGL and without scripts.
 //   npm run build && npm run preview   (in another terminal)
 //   npm run checks -- [http://127.0.0.1:4173/] [screenshot folder]
-// PARTS=page,phone npm run checks   runs only those parts: page, phone, widths, look, calm, plain, noscript, about.
+// PARTS=page,phone npm run checks   runs only those parts: page, phone, widths, visit, calm, plain, noscript, about.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -79,11 +79,23 @@ await part('widths', async () => {
   }
 });
 
-await part('look', async () => {
-  const { page, errors } = await open(); await film(page); await to(page, 'walk'); await page.click('[data-look="living"]'); await page.waitForFunction(() => window.__look?.V.tex, null, { timeout: 30000 }); ok('the room opens, and the page behind it rests', await page.evaluate(() => document.querySelector('main').inert && document.activeElement.closest('.look') !== null));
-  const yaw = () => page.evaluate(() => window.__look.V.yaw); const a = await yaw(); await page.mouse.move(700, 300); await page.mouse.down(); await page.mouse.move(400, 320, { steps: 6 }); await page.waitForTimeout(150); await page.mouse.up(); const b = await yaw(); ok('dragging turns the head', b - a > 0.3, `${(b - a).toFixed(2)} rad`);
-  await page.click('.look [data-room="kitchen"]'); await page.waitForFunction(() => window.__look.V.room === 'kitchen', null, { timeout: 30000 }); ok('one can go to the next room', true); await page.click('.look__light'); await page.waitForFunction(() => window.__look.V.evening, null, { timeout: 30000 }); ok('and turn day into evening', (await page.innerText('.look__light')).trim() === 'Evening');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(600); ok('Escape goes back to the same place on the page', await page.evaluate(() => document.querySelector('.look').hidden && !document.querySelector('main').inert && document.activeElement.dataset.look === 'living')); ok('no errors and no missing files', errors.length === 0, errors.slice(0, 3));
+await part('visit', async () => {
+  const { page, errors } = await open('?debug', { viewport: { width: 960, height: 540 }, screen: { width: 1280, height: 800 } }); await film(page); await to(page, 'walk'); await page.click('#walk [data-look="living"]'); await page.waitForFunction(() => window.__visit && document.querySelector('.look.is-in'), null, { timeout: 40000 });
+  ok('one can go in by oneself, and the page behind rests', await page.evaluate(() => document.querySelector('main').inert && document.activeElement.closest('.look') !== null));
+  const see = (f, arg) => page.evaluate(f, arg), yaw = () => see(() => window.__visit.V.yaw), info = await see(async () => (await fetch('film/places/places.json')).json()), there = (n) => page.waitForFunction((n) => { const V = window.__visit.V; return V.at === n && V.way.length === 1; }, n, { timeout: 90000 });
+  const a = await yaw(); await page.mouse.move(600, 220); await page.mouse.down(); await page.mouse.move(300, 240, { steps: 6 }); await page.waitForTimeout(150); await page.mouse.up(); const b = await yaw(); ok('dragging turns the head', b - a > 0.3, `${(b - a).toFixed(2)} rad`);
+  // look towards the next place, and click on its floor
+  const spot = await see(([[x, y], floor]) => { const v = window.__visit, V = v.V, dx = x - V.eye[0], dy = y - V.eye[1]; V.yaw = Math.atan2(dx, dy); V.pitch = -0.4; V.vy = V.vp = 0; v.wake(); const f = Math.hypot(dx, dy), z = floor - V.eye[2], c = Math.cos(V.pitch), s = Math.sin(V.pitch); return [innerWidth / 2, innerHeight * (0.5 - (z * c - f * s) / (f * c + z * s) / V.ty / 2)]; }, [info.at.step, info.floor]);
+  await page.waitForTimeout(500); await see(() => { const V = window.__visit.V; let last = null; window.__path = []; (function log() { const e = [...V.eye]; if (last) window.__path.push(Math.hypot(e[0] - last[0], e[1] - last[1])); last = e; requestAnimationFrame(log); })(); });
+  await page.mouse.click(...spot); await there('step'); const path = await see(() => window.__path); ok('a click on the floor walks there', true); ok('without a jump on the way', Math.max(...path) < 0.16 && path.filter((d) => d > 0).length > 8, `longest step ${(Math.max(...path) * 100).toFixed(0)} cm in ${path.filter((d) => d > 0).length} frames`);
+  await see(([x, y]) => { const v = window.__visit, V = v.V; V.yaw = Math.atan2(x - V.eye[0], y - V.eye[1]); V.pitch = -0.05; v.wake(); }, info.at.terrace); await page.keyboard.down('ArrowUp'); await page.waitForFunction(() => window.__visit.V.way.length > 1, null, { timeout: 20000 }); await page.keyboard.up('ArrowUp'); await there('terrace'); ok('the arrow up walks forward', true);
+  ok('the room one is in is named', await see(() => document.querySelector('.look [data-room="terrace"]').getAttribute('aria-pressed') === 'true' && document.querySelector('.look [role="status"]').textContent !== ''));
+  // the long way through the rooms, on which one picture does not come at the first try
+  let lost = 0; await page.route('**/kitchen-day/b2.avif', (r) => (lost++ ? r.continue() : r.abort()));
+  await page.click('.look [data-room="kitchen"]'); await there('kitchen'); ok('a room button walks the whole way to that room', true); ok('and a picture that was lost on the way is asked for again', lost > 1, `${lost} requests`); await page.waitForFunction(() => Math.abs(window.__visit.V.vy) < 0.01 && window.__visit.V.face === null, null, { timeout: 20000 }); await page.screenshot({ path: `${out}/visit-kitchen.png` });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(600); const back = (y) => see((y) => document.querySelector('.look').hidden && !document.querySelector('main').inert && document.activeElement.dataset.look === 'living' && Math.abs(scrollY - y) < 2, y), y = await see(() => scrollY); ok('Escape goes back to the same place on the page', await back(y));
+  for (const [name, out] of [['the cross', () => page.click('.look__close')], ['the back button of the browser', () => page.goBack()]]) { await page.click('#walk [data-look="living"]'); await page.waitForSelector('.look.is-in', { timeout: 40000 }); await page.waitForTimeout(700); await out(); await page.waitForTimeout(700); ok(`so does ${name}`, await back(y) && page.url().startsWith(url)); }
+  const others = errors.filter((e) => !e.includes('net::ERR_FAILED')); ok('no errors and no missing files', others.length === 0, others.slice(0, 3));
 });
 
 async function standing(name, opts, args) {

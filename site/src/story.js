@@ -15,7 +15,7 @@ const upright = matchMedia('(max-aspect-ratio: 4/5)'), fine = matchMedia('(hover
 export async function startStory(base) {
   const stage = document.querySelector('.stage'), holder = stage.querySelector('.stage__film'), foot = stage.querySelector('.stage__foot'), dip = stage.querySelector('.stage__dip'), poster = stage.querySelector('.stage__poster');
   const hero = document.querySelector('.hero'), heroIn = hero.querySelector('.hero__in'), ask = document.querySelector('.ask'), root = document.documentElement;
-  const parts = [...document.querySelectorAll('.chapter')].map((el) => ({ el, id: el.id, kind: el.dataset.kind, side: el.dataset.side === 'right' ? 1 : -1, u: +el.dataset.film, want: +el.dataset.film, pin: el.querySelector('.pin'), slab: el.querySelector('.wall, .plate, .open'), text: el.querySelector('.wall__in'), top: 0, h: 0, over: 0, w: 0, on: null }));
+  const parts = [...document.querySelectorAll('.chapter')].map((el) => ({ el, id: el.id, kind: el.dataset.kind, side: el.dataset.side === 'right' ? 1 : -1, u: +el.dataset.film, want: [+el.dataset.film, +(el.dataset.filmUpright ?? el.dataset.film)], pin: el.querySelector('.pin'), slab: el.querySelector('.wall, .plate, .open'), text: el.querySelector('.wall__in'), top: 0, h: 0, over: 0, w: 0, on: null }));
   const S = { y: scrollY, v: 0, goal: scrollY, u: 0, vh: 1, vw: 1, sh: 1, sheet: false, px: 0, py: 0, gx: 0, gy: 0, scale: 1 };
   let film = null, raf = 0, last = 0, map = null, shown = false, dusk = null, live = true;
 
@@ -25,7 +25,7 @@ export async function startStory(base) {
     const dir = `${base}${tall ? 'tall' : 'wide'}/`, res = await fetch(dir + 'film.json'); if (!res.ok) throw new Error('film ' + res.status);
     const data = await res.json(), canvas = document.createElement('canvas'), next = new Film(canvas, dir, data, { keep: tall ? 7 : 9 }); next.tall = tall; next.coarse = S.scale < 1;
     next.dist = data.keys.reduce((a, k, i) => (a.push(i ? a[i - 1] + Math.hypot(...k.p.map((v, d) => v - data.keys[i - 1].p[d])) : 0), a), []);
-    for (const p of parts) p.u = data.keys.reduce((a, k) => (Math.abs(k.u - p.want) < Math.abs(a - p.want) ? k.u : a), 9);   // the walk rests on a keyframe, where the picture is exact
+    for (const p of parts) { const want = p.want[tall ? 1 : 0]; p.u = data.keys.reduce((a, k) => (Math.abs(k.u - want) < Math.abs(a - want) ? k.u : a), 9); }   // the walk rests on a keyframe, where the picture is exact
     next.onready = wake; next.onload = wake; holder.append(canvas); const old = film; film = next; shown = false; measure(); film.here = film.at(S.u).i; await next.test(film.here); film.loadAll(navigator.connection?.effectiveType === '3g' ? 2 : 5); if (old) { old.canvas.remove(); old.stop(); } wake();
   }
   function size() {

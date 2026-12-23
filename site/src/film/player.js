@@ -32,12 +32,13 @@ float even(sampler2D e,float z){ivec2 i=ivec2(gl_FragCoord.xy);return(z+texelFet
 float nr(vec4 e){float v=(e.x*255.+e.y)/255.;return v*v*8.;}
 // Where neither neighbour saw what is behind an edge, the relief is only a stretched skin. There the picture is read
 // the other way round: from the place that the ray would meet, into the neighbour, a few steps of guessing its depth.
-// If it is the sky that shows there, that is taken as it is: it is so far away that it does not move.
-vec4 sky(sampler2D s,sampler2D d,mat3 r,vec2 t,vec3 ray){vec3 v=ray*r;vec2 u=v.xy/(-v.z*t)*.5+.5;u.y=1.-u.y;vec2 m=min(u,1.-u),e=texture(d,u).rg;return min(m.x,m.y)<.002||e.r+e.g>.0005?vec4(0):vec4(texture(s,u).rgb,1);}
-vec4 find(sampler2D s,sampler2D d,mat3 r,vec2 t,vec3 p,float m,vec3 ray,float w){vec2 u;
-  for(int i=0;i<4;i++){vec3 v=(pt+ray/w-p)*r;if(v.z>-.05)return vec4(0);u=v.xy/(-v.z*t)*.5+.5;u.y=1.-u.y;u=clamp(u,.003,.997);
-    vec2 e=texture(d,u).rg*255.;float q=(e.x*16.+floor(e.y/16.+.5))/4095.*m;if(q<1e-4)w=1e-4;else{vec3 g=p+r*(vec3((u.x*2.-1.)*t.x,(1.-u.y*2.)*t.y,-1.)/q)-pt;w=1./max(-(g*rt).z,.05);}}
-  return vec4(texture(s,u).rgb,1);}
+// If it is the sky that shows there, that is taken as it is: it is so far away that it does not move. Past the border of a
+// neighbour its picture is mirrored, and counts only where the other neighbour saw nothing either.
+vec4 sky(sampler2D s,sampler2D d,mat3 r,vec2 t,vec3 ray){vec3 v=ray*r;vec2 u=v.xy/(-v.z*t)*.5+.5;u.y=1.-u.y;vec2 m=min(u,1.-u),e=textureLod(d,u,0.).rg;return min(m.x,m.y)<.002||e.r+e.g>.0005?vec4(0):vec4(textureLod(s,u,0.).rgb,1);}
+vec4 find(sampler2D s,sampler2D d,mat3 r,vec2 t,vec3 p,float m,vec3 ray,float w){vec2 u,m2;
+  for(int i=0;i<4;i++){vec3 v=(pt+ray/w-p)*r;if(v.z>-.05)return vec4(0);u=v.xy/(-v.z*t)*.5+.5;u.y=1.-u.y;m2=clamp(1.-abs(abs(u)-1.),.003,.997);
+    vec2 e=textureLod(d,m2,0.).rg*255.;float q=(e.x*16.+floor(e.y/16.+.5))/4095.*m;if(q<1e-4)w=1e-4;else{vec3 g=p+r*(vec3((u.x*2.-1.)*t.x,(1.-u.y*2.)*t.y,-1.)/q)-pt;w=1./max(-(g*rt).z,.05);}}
+  vec2 i=min(u,1.-u);return vec4(textureLod(s,m2,0.).rgb,1)*mix(.02,1.,smoothstep(-.02,.0,min(i.x,i.y)));}
 void main(){
   vec4 a=texture(c0,q);vec3 col=a.rgb;
   if(one==2)col=mix(col,texture(c1,q).rgb,smoothstep(.3,.7,k));

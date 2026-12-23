@@ -82,6 +82,10 @@ html[lang="ka"] .lead { font-size: calc(var(--lead) * 0.92); line-height: 1.5; }
 .btn:active::after { inset: -3px; opacity: 1; }
 .btn:focus-visible { outline-color: var(--ring); outline-offset: 5px; border-radius: 999px; }
 .btn--light { background: #f5eee3; color: #20231b; --ring: #f5eee3; }
+.btn--line { background: rgba(27, 29, 23, 0.28); color: #f5eee3; --ring: #f5eee3; box-shadow: inset 0 0 0 1.5px rgba(245, 238, 227, 0.8); }
+.btn.is-busy { cursor: progress; }
+.btn.is-busy > span { animation: wait 900ms ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: 0.35; } }
 .btn[disabled] { opacity: 0.6; cursor: default; }
 .go { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 600; text-decoration: none; }
 .go span { border-bottom: 1px solid currentColor; }
@@ -244,7 +248,7 @@ html[lang="ka"] .open h2 { font-size: clamp(2rem, 0.8rem + 3vw, 4rem); line-heig
 .foot__links { display: flex; flex-wrap: wrap; gap: 2px 22px; }
 .foot__links a { padding: 6px 0; color: var(--ink); }
 
-/* ---------------------------------------------------------------- looking around by yourself (src/film/look.js) */
+/* ---------------------------------------------------------------- walking by yourself (src/film/visit.js) */
 .is-looking { overflow: hidden; }
 .look { position: fixed; z-index: 50; inset: 0; background: #1b1d17; opacity: 0; transition: opacity 400ms; overflow: hidden; }
 .look.is-in { opacity: 1; }
@@ -261,11 +265,20 @@ html[lang="ka"] .open h2 { font-size: clamp(2rem, 0.8rem + 3vw, 4rem); line-heig
 .look__light i::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; background: #e9e1d5; transform: translateX(110%); transition: transform 500ms var(--ease); }
 .look__light[aria-pressed="true"] i { background: #20231b; }
 .look__light[aria-pressed="true"] i::after { transform: translate(34%, -18%); }
-.look__spot { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 8px; padding: 8px 14px; border: 0; background: none; color: #f5eee3; font-size: 0.9375rem; font-weight: 600; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.75); cursor: pointer; transition: opacity 250ms; }
-.look__spot i { position: relative; width: 64px; height: 26px; border: 2px solid #f5eee3; border-radius: 50%; box-shadow: 0 0 18px rgba(0, 0, 0, 0.4), inset 0 0 14px rgba(0, 0, 0, 0.25); }
-.look__spot i::after { content: ""; position: absolute; inset: 5px 13px; border: 1.5px solid rgba(245, 238, 227, 0.75); border-radius: 50%; transition: inset 260ms var(--ease); }
-@media (hover: hover) { .look__spot:hover i::after { inset: 1px 3px; } }
-.look.is-busy .look__spot, .look.is-busy .look__bar { cursor: progress; }
+.look canvas.is-way { cursor: pointer; }
+.look__light[hidden] { display: none; }
+.look__go { position: absolute; right: var(--edge); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: #20231b; color: #f5eee3; cursor: pointer; touch-action: none; box-shadow: inset 0 0 0 4px #20231b, inset 0 0 0 5px rgba(245, 238, 227, 0.3), 0 14px 40px -18px rgba(15, 14, 9, 0.6); transition: transform 200ms var(--ease); }
+.look__go .icon { width: 26px; height: 26px; }
+.look__go:active { transform: scale(0.94); }
+.look__plan { position: absolute; left: var(--edge); bottom: max(22px, env(safe-area-inset-bottom)); width: 264px; padding: 12px 14px; border-radius: 26px 26px 26px 6px; background: #e9e1d5; box-shadow: 0 20px 50px -20px rgba(15, 14, 9, 0.7); cursor: pointer; }
+.look__plan .rim { fill: #d6c8b1; }
+.look__plan .floor { fill: #f5eee3; }
+.look__plan .things { fill: #d6c8b1; }
+.look__plan .glass { fill: none; stroke: #20231b; stroke-width: 0.12; }
+.look__plan .walls { fill: none; stroke: #20231b; stroke-width: 0.3; }
+.look__plan .cone { fill: rgba(164, 80, 31, 0.3); }
+.look__plan circle { fill: #a4501f; stroke: #f5eee3; stroke-width: 0.16; }
+@media (max-width: 1100px), (max-height: 560px) { .look__plan { display: none; } }
 .look__hint { position: absolute; white-space: nowrap; left: 50%; top: 32px; transform: translateX(-50%); color: #f5eee3; font-weight: 600; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8); transition: opacity 500ms; pointer-events: none; }
 .look__hint.is-gone { opacity: 0; }
 
@@ -376,10 +389,17 @@ html[lang="ka"] .talk h2 { font-size: clamp(2rem, 0.8rem + 3vw, 4rem); }
   .foot { margin-top: 10px; }
   .look__close { right: 12px; top: 10px; }
   .look__bar { left: 12px; right: 12px; flex-direction: column; align-items: stretch; border-radius: 34px; transform: none; }
-  .look__rooms { flex-wrap: wrap; }
+  .look__rooms { flex-wrap: nowrap; overflow-x: auto; border-radius: 28px; scrollbar-width: none; }
   .look__rooms button { flex: 1 1 auto; }
   .look__bar button { padding: 0 clamp(8px, 3vw, 16px); font-size: 0.875rem; }
+  :lang(ka) .look__rooms button { padding: 0 clamp(5px, 1.8vw, 12px); font-size: clamp(0.76rem, 3.35vw, 0.875rem); } /* the names of the rooms are longer */
   .look__light { justify-content: center; }
+  .look__go { right: 16px; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 76px); }
+  .look__hint { left: 20px; right: 84px; top: 22px; transform: none; white-space: normal; line-height: 1.35; }
+  .hero__act { gap: 14px 10px; }
+  .hero__act .btn { padding: 0 20px; }
+  .hero__act .go { flex-basis: 100%; }
+  .hero__act .go > * { flex: none; }
 }
 @media (max-aspect-ratio: 4/5), (max-width: 720px) {
   .spread, .talk, .talk .foot { grid-template-columns: minmax(0, 1fr); }

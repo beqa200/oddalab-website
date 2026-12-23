@@ -7,5 +7,4 @@ export const CONFIG = {
   email: '',
   phone: '',          // shown next to the form when set, e.g. '+995 5XX XX XX XX'
   address: '',        // shown next to the form when set
-  lookAround: false,  // the buttons that open the four rooms of public/film/look
 };

@@ -57,6 +57,8 @@ for i, f in enumerate(json.load(open(frames))):
     else: co.rotation_euler = (Vector(f['look']) - Vector(f['pos'])).to_track_quat('-Z', 'Y').to_euler()
     if f.get('pano'):                                                              # everything round one point, for looking around in a room
         cam.type = 'PANO'; (cam if hasattr(cam, 'panorama_type') else cam.cycles).panorama_type = 'EQUIRECTANGULAR'; q_ = cam if hasattr(cam, 'longitude_min') else cam.cycles; q_.longitude_min, q_.longitude_max = f.get('lon', (-math.pi, math.pi))
+        q_.latitude_min, q_.latitude_max = f.get('lat', (-math.pi / 2, math.pi / 2))
+    elif f.get('ortho'): cam.type = 'ORTHO'; cam.ortho_scale = f['ortho']                     # a plan, seen from under the ceiling
     else: cam.type = 'PERSP'; cam.angle = math.radians(f.get('fov', 58))
     pass; cam.shift_y = f.get('shift', 0); sc.render.resolution_x, sc.render.resolution_y = f.get('w', 1600), f.get('h', 900); sc.render.resolution_percentage = int(opt.get('pct', 100)); c.samples = int(opt.get('spp', f.get('spp', 64)))
     d = f.get('dusk', 0); [setattr(m, 'default_value', d) for m in mixf]; sun(f.get('sun', 8 * (1 - d)), f.get('elev', 11)); dim(f.get('lamps', .5 + .5 * d)); yy = max(0, min(1, (f['pos'][1] + 12.5) / 3)); inside.default_value = yy * yy * (3 - 2 * yy)
