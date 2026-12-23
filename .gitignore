@@ -8,8 +8,9 @@ dist/
 # Blender and Python working files
 __pycache__/
 *.pyc
-*.blend1
-blender/.bake/
-blender/.bake-draft/
-blender/.bake-day/
-blender/.bake-draft-day/
+*.blend*
+blender/.venv/
+blender/assets/
+blender/tex/
+blender/gen/
+blender/out/

@@ -4,5 +4,5 @@ import { defineConfig } from 'vite';
 // Two pages: the scroll-driven main page, and one plain page for the team, about and contact sections.
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900, rollupOptions: { input: { main: 'index.html', about: 'about.html' } } },
+  build: { target: 'es2022', assetsInlineLimit: 0, rollupOptions: { input: { main: 'index.html', about: 'about.html' } } },
 });

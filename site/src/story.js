@@ -1,157 +1,160 @@
-// The visit, told without words. The model and its camera path come from Blender, and the walk through the rooms
-// from src/walk.js; this module adds what the product's interface would show at each moment, as pictures in the
-// scene, and moves the two things the scroll changes in the model itself: the apartment rising from its plan, and
-// the time of day.
-//
-//   Floors   a ring climbs the building storey by storey and stops at the chosen one (in the model), and the floor
-//            selector follows it (on the glass). Once that floor is open, each home on it wears its state: free,
-//            held for someone, sold.
-//   Plan     the chosen home is first seen as its plan, white walls on navy. Its walls rise, then what stands in it.
-//   Inside   the rooms are walked by daylight. At the window the afternoon turns to dusk as the page moves on, and
-//            on the balcony the key is pressed: the home is held for an answer.
-//
-// The frames named here are the Blender timeline's (blender/build_scene.py and cameras.py): the two upper storeys
-// lift from 150 to 232, the camera is over the plan at 330, and the storeys settle back from 372 to 440.
-import * as THREE from 'three';
+// The main page as one movement. The page scrolls as any page does; this file reads how far, smooths that one number,
+// and derives everything on the screen from it in the same frame: the place on the walk, the slabs that slide in with
+// the text, and the middle of the picture, which moves over to what the slab leaves free. Nothing is measured while
+// scrolling. When nothing moves, nothing runs.
+import { Film } from './film/player.js';
+import house from './film/house.json';
+import { onLangChange } from './i18n.js';
 
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const LIFT = [150, 232], PLAN = 330, SETTLE = [372, 440];
-const SLIVER = { walls: 0.012, things: 0.004 };        // how much height is left to a wall, and to a table, while they lie flat: the lines stay above what is in the rooms
+const IN = 0.42, STAY = 0.5, OUT = 0.36;                     // how much scrolling a slab takes to come, stay and go, in screens
+const GAP = { product: 0, floors: 0, walk: 1.35, reserve: 0.35, light: 0.4, view: 0.9, how: 0.15 };   // extra open film before each part
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t); return t * t * t * (t * (6 * t - 15) + 10); };
+const upright = matchMedia('(max-aspect-ratio: 4/5)'), fine = matchMedia('(hover: hover) and (pointer: fine)');
 
-export function createStory(tour, walk, section) {
-  const q = (s) => section.querySelector(s), all = (s) => [...section.querySelectorAll(s)];
-  const ui = { floors: q('.hud-floors'), pins: all('.hud-pin'), light: q('.hud-light'), reserve: q('.hud-reserve'), veil: q('.scroll3d__veil'), cue: q('.cue'), chapters: all('.chapters li'), lightBtn: document.querySelector('.walk__light') };
-  const stage = q('.scroll3d__stage');
-  const first = tour.stops[0], last = tour.stops[tour.stops.length - 1], frames = (last.frame - first.frame) / last.t;
-  const shown = new Map();                                // what was last written to the page, so that nothing is written twice
-  const put = (el, key, value) => { if (!el) return; let m = shown.get(el); if (!m) shown.set(el, m = {}); if (m[key] === value) return; m[key] = value; if (key[0] === '-') el.style.setProperty(key, value); else if (key === 'transform' || key === 'opacity') el.style[key] = value; else el.dataset[key] = value; };
-  const fade = (el, a) => { put(el, 'opacity', a <= 0.004 ? '0' : a >= 0.996 ? '1' : a.toFixed(3)); put(el, 'shown', a > 0.004 ? 'yes' : 'no'); };
+export async function startStory(base) {
+  const stage = document.querySelector('.stage'), holder = stage.querySelector('.stage__film'), foot = stage.querySelector('.stage__foot'), dip = stage.querySelector('.stage__dip'), poster = stage.querySelector('.stage__poster');
+  const hero = document.querySelector('.hero'), heroIn = hero.querySelector('.hero__in'), ask = document.querySelector('.ask'), root = document.documentElement;
+  const parts = [...document.querySelectorAll('.chapter')].map((el) => ({ el, id: el.id, kind: el.dataset.kind, side: el.dataset.side === 'right' ? 1 : -1, u: +el.dataset.film, want: +el.dataset.film, pin: el.querySelector('.pin'), slab: el.querySelector('.wall, .plate, .open'), text: el.querySelector('.wall__in'), top: 0, h: 0, over: 0, w: 0, on: null }));
+  const S = { y: scrollY, v: 0, goal: scrollY, u: 0, vh: 1, vw: 1, sh: 1, sheet: false, px: 0, py: 0, gx: 0, gy: 0, scale: 1 };
+  let film = null, raf = 0, last = 0, map = null, shown = false, dusk = null, live = true;
 
-  // ---------------------------------------------------------------- the building, measured: its storeys and what each covers
-  const B = measure();
+  // ---- the film: one cut for screens wider than high, one for upright ones ----
+  let making = null;
+  async function open(tall) {
+    const dir = `${base}${tall ? 'tall' : 'wide'}/`, res = await fetch(dir + 'film.json'); if (!res.ok) throw new Error('film ' + res.status);
+    const data = await res.json(), canvas = document.createElement('canvas'), next = new Film(canvas, dir, data, { keep: tall ? 7 : 9 }); next.tall = tall; next.coarse = S.scale < 1;
+    next.dist = data.keys.reduce((a, k, i) => (a.push(i ? a[i - 1] + Math.hypot(...k.p.map((v, d) => v - data.keys[i - 1].p[d])) : 0), a), []);
+    for (const p of parts) p.u = data.keys.reduce((a, k) => (Math.abs(k.u - p.want) < Math.abs(a - p.want) ? k.u : a), 9);   // the walk rests on a keyframe, where the picture is exact
+    next.onready = wake; next.onload = wake; holder.append(canvas); const old = film; film = next; shown = false; measure(); film.here = film.at(S.u).i; await next.test(film.here); film.loadAll(navigator.connection?.effectiveType === '3g' ? 2 : 5); if (old) { old.canvas.remove(); old.stop(); } wake();
+  }
+  function size() {
+    if (!film) return; const w = S.vw, h = S.sh, k = Math.min(devicePixelRatio || 1, 2), W = Math.min(w * k, film.tall ? 900 : 1920, 1080 * 1.1 * w / h * (film.tall ? 2 : 1)) * S.scale, c = film.canvas, a = Math.round(W), b = Math.round(W * h / w);
+    if (c.width !== a || c.height !== b) { c.width = a; c.height = b; }
+  }
+
+  // ---- measuring: at the start, and when the window, the language or a typeface changes ----
   function measure() {
-    const scene = tour.scene, time = tour.mixer.time;
-    tour.mixer.setTime(0); scene.updateMatrixWorld(true);                       // with every storey in its place
-    const box = (name) => { const o = scene.getObjectByName(name); return o ? new THREE.Box3().setFromObject(o) : null; };
-    const apt = box('Apartment'), s6 = box('LiftStorey6'), s7 = box('LiftStorey7Roof'), shell = scene.getObjectByName('BuildingShell'), all = box('BuildingShell');
-    tour.mixer.setTime(time);
-    if (!apt || !s6 || !s7 || !shell) return null;
-    const h = s7.min.y - s6.min.y, top = s6.min.y, n = Math.max(1, Math.ceil((top - all.min.y) / h - 0.05)), levels = [];
-    for (let k = 0; k < n; k++) { const y1 = top - (n - 1 - k) * h; levels.push({ y0: Math.max(all.min.y, y1 - h), y1, x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }); }
-    const v = new THREE.Vector3();
-    shell.traverse((m) => {
-      if (!m.isMesh) return; const p = m.geometry.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-        const L = levels.find((l) => v.y > l.y0 + 0.5 && v.y < l.y1 - 0.5); if (!L) continue;
-        L.x0 = Math.min(L.x0, v.x); L.x1 = Math.max(L.x1, v.x); L.z0 = Math.min(L.z0, v.z); L.z1 = Math.max(L.z1, v.z);
-      }
-    });
-    if (levels.some((l) => !isFinite(l.x0))) return null;
-    // the homes on the chosen floor: the furnished one, and two more along the rest of the storey
-    const own = levels[n - 1], rest = apt.min.x - own.x0, z = (apt.min.z + apt.max.z) / 2, y = apt.max.y + 0.2;
-    const units = [new THREE.Vector3((apt.min.x + apt.max.x) / 2, y, z), new THREE.Vector3(apt.min.x - rest * 0.27, y, z), new THREE.Vector3(apt.min.x - rest * 0.76, y, z)];
-    return { levels, chosen: n - 1, count: n + 2, units };
+    S.vw = root.clientWidth; S.vh = parts[0].pin.clientHeight; S.sh = stage.clientHeight; S.sheet = upright.matches;
+    for (const p of parts) { p.over = p.text ? Math.max(0, p.text.scrollHeight - S.vh) : 0; if (S.sheet && p.kind !== 'open') p.over = Math.max(0, p.slab.scrollHeight - S.vh * 0.8); p.el.style.height = `${Math.round(S.vh * (1 + IN + STAY + OUT) + p.over)}px`; p.el.style.marginTop = `${Math.round(S.vh * ((GAP[p.id] ?? 0) - 0.35))}px`; }
+    for (const p of parts) { const r = p.el.getBoundingClientRect(); p.top = r.top + scrollY; p.h = r.height; p.w = p.slab.offsetWidth; p.sh = p.slab.offsetHeight; p.rest = p.top + S.vh * (IN + STAY / 2) + p.over / 2; }
+    S.ask = ask.getBoundingClientRect().top + scrollY - (S.sheet ? 72 : 0); S.end = Math.min(S.ask, root.scrollHeight - innerHeight);
+    // the walk slows down where there is something to read, and goes on after it
+    const X = [0], Y = [0]; parts.forEach((p, i) => { const a = parts[i - 1] || { rest: 0, u: 0 }, b = parts[i + 1] || { rest: S.end, u: 1 }, d = Math.min(S.vh * STAY / 2 + p.over / 2, (p.rest - a.rest) / 3, (b.rest - p.rest) / 3), e = 0.3 * d * Math.min((p.u - a.u) / (p.rest - a.rest), (b.u - p.u) / (b.rest - p.rest)); X.push(p.rest - d, p.rest, p.rest + d); Y.push(p.u - e, p.u, p.u + e); });
+    map = monotone([...X, S.end], [...Y, 1]); size(); S.goal = scrollY; wake();
   }
 
-  // the ring round a storey: twelve bars, in the aqua of the model's own lines
-  const band = B ? makeBand() : null;
-  function makeBand() {
-    const group = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1fd4c6).multiplyScalar(1.7), transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
-    const geo = new THREE.BoxGeometry(1, 1, 1), bars = [];
-    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; group.add(m); bars.push(m); }
-    group.visible = false; tour.scene.add(group);
-    const T = 0.1, G = 0.14;                               // a bar's thickness, and how far the ring stands off the walls
-    return {
-      mat, group,
-      set(x0, x1, y0, y1, z0, z1) {
-        x0 -= G; x1 += G; z0 -= G; z1 += G; let i = 0;
-        for (const y of [y0, y1]) for (const z of [z0, z1]) { bars[i].position.set((x0 + x1) / 2, y, z); bars[i++].scale.set(x1 - x0 + T, T, T); }
-        for (const y of [y0, y1]) for (const x of [x0, x1]) { bars[i].position.set(x, y, (z0 + z1) / 2); bars[i++].scale.set(T, T, z1 - z0 + T); }
-        for (const x of [x0, x1]) for (const z of [z0, z1]) { bars[i].position.set(x, (y0 + y1) / 2, z); bars[i++].scale.set(T, y1 - y0, T); }
-      },
-    };
-  }
-  if (B && ui.floors) { ui.floors.replaceChildren(...Array.from({ length: B.count }, () => document.createElement('li'))); }
-  const bars = ui.floors ? [...ui.floors.children].reverse() : [];           // the list is written from the roof down; bars[k] is storey k from the ground
+  // ---- one frame ----
+  function frame(now) {
+    raf = 0; const dt = Math.min(0.05, (now - last) / 1000 || 0.016), fresh = now - last < 200; last = now;
+    // a critically damped spring: follows at once, never overshoots, and gives the same movement at any frame rate
+    const w = 11, d = S.y - S.goal, e = Math.exp(-w * dt), k = (S.v + w * d) * dt; S.y = S.goal + (d + k) * e; S.v = (S.v - w * k) * e;
+    const still = Math.abs(S.y - S.goal) < 0.1 && Math.abs(S.v) < 1; if (still) { S.y = S.goal; S.v = 0; }
+    const g = 1 - Math.exp(-4.5 * dt); S.px += (S.gx - S.px) * g; S.py += (S.gy - S.py) * g; const calm = Math.abs(S.gx - S.px) + Math.abs(S.gy - S.py) < 0.002;
+    const y = S.y, vh = S.vh; S.u = map(y); if (film && y > 2) film.moved = true;
 
-  // ---------------------------------------------------------------- the light the visitor chooses while walking
-  const manual = { on: false, goal: 0, now: 0 };
-  ui.lightBtn?.addEventListener('click', () => { manual.goal = manual.goal > 0.5 ? 0 : 1; ui.lightBtn.setAttribute('aria-pressed', String(manual.goal > 0.5)); tour.invalidate(); });
-
-  const v = new THREE.Vector3();
-  let W = -1, Bal = -1;                                     // which of the walk's rooms are the window and the balcony
-
-  // Called before every drawing, after the camera has been placed. Returns true while something of its own is still moving.
-  function update(dt) {
-    const p = tour.progress, F = first.frame + p * frames, g = walk?.guide?.ready ? walk.guide.at : null, walking = walk && walk.state !== 'off';
-    if (g && W < 0) { const S = walk.guide.S; W = S.findIndex((s) => s.id === 'room-window'); Bal = S.length - 1; }
-    let busy = false;
-
-    // the apartment as a plan, and rising from it
-    const flat = ss(LIFT[0], LIFT[0] + 16, F);
-    tour.setPlan(flat * (1 - ss(PLAN + 2, PLAN + 28, F)), 1 - flat * (1 - ss(PLAN - 2, PLAN + 30, F)) * (1 - SLIVER.walls), 1 - flat * (1 - ss(PLAN + 10, PLAN + 40, F)) * (1 - SLIVER.things));
-
-    // the time of day: dusk outside; afternoon from the plan on (the change is made while the home is still paper); dusk again at the window
-    let day = ss(LIFT[0] + 20, LIFT[0] + 46, F), turning = -1;
-    if (g && W > 0 && g.i >= W) { turning = g.i === W && g.f < 0 ? ss(0.1, 0.86, g.h) : 1; day *= 1 - turning; }
-    if (walking) {
-      if (!manual.on) { manual.on = true; manual.goal = manual.now = day > 0.5 ? 1 : 0; ui.lightBtn?.setAttribute('aria-pressed', String(manual.goal > 0.5)); }
-      if (manual.now !== manual.goal) { const step = (dt || 0.016) / 0.9; manual.now = manual.goal > manual.now ? Math.min(manual.goal, manual.now + step) : Math.max(manual.goal, manual.now - step); busy = true; }
-      day = manual.now * manual.now * (3 - 2 * manual.now);
-    } else manual.on = false;
-    tour.setDay(day);
-    tour.setRoute(!g || g.i > 0 ? (g ? 0 : 1) : g.f < 0 ? 1 : 1 - ss(0.25, 0.8, g.f));       // the line on the plan leads in through the door, then leaves the floor
-
-    // ---- on the glass
-    const cam = tour.view || tour.camera, w = stage.clientWidth, h = stage.clientHeight;
-    let out = g ? g.out : 0;
-    // After the last room the page itself is asked, not the view that follows it a little behind: however fast the
-    // visitor scrolls or jumps, the first words are never over a bright picture.
-    if (g && Bal > 0 && !walking) { const last = walk.guide.S[Bal]; if (last.out) out = Math.max(out, Math.min(1, Math.max(0, (scrollY - last.depart) / last.out))); }
-    const veil = ss(0.02, 0.4, out);       // the picture is dark by the time the first words reach the screen (styles.css: .explain)
-    fade(ui.veil, veil);
-    put(section, 'veiled', veil > 0.985 ? 'yes' : 'no');
-    fade(ui.cue, 1 - ss(0.003, 0.02, p));
-    const k = section.dataset.stop ? tour.stops.findIndex((s) => s.name === section.dataset.stop) : 0;
-    ui.chapters.forEach((li, i) => put(li, 'at', i === k ? 'here' : i < k ? 'past' : 'ahead'));
-    put(section, 'canWalk', !walking && (F >= SETTLE[1] - 2 || (g && g.i > 0)) && out < 0.12 ? 'yes' : 'no');
-
-    // floors: the ring climbs to the chosen storey, and stays on it while the storeys above lift off
-    const floorsOn = B ? ss(102, 112, F) * (1 - ss(294, 316, F)) : 0;
-    if (band) {
-      band.group.visible = floorsOn > 0.004; band.mat.opacity = floorsOn;
-      if (band.group.visible) {
-        const at = ss(112, LIFT[0] - 2, F) * B.chosen, i = Math.min(B.chosen - 1, Math.floor(at)), u = at - i, a = B.levels[i], b = B.levels[Math.min(B.chosen, i + 1)], e = u * u * (3 - 2 * u), mix = (m, n) => m + (n - m) * e;
-        band.set(mix(a.x0, b.x0), mix(a.x1, b.x1), mix(a.y0, b.y0), mix(a.y1, b.y1), mix(a.z0, b.z0), mix(a.z1, b.z1));
-        bars.forEach((li, n) => put(li, 'at', n === Math.round(at) ? 'here' : 'no'));
-      }
+    // the slabs, and how much of the screen they take
+    let cx = 0, cy = 0, night = 0, line = 0;
+    for (const p of parts) {
+      const t = y - p.top, a = t / (IN * vh), b = (p.h - vh - t) / (OUT * vh), on = t > -0.02 * vh && t < p.h - vh * 0.98; if (!on) { if (p.on !== false) { p.on = false; place(p, 0, 0); } continue; }
+      p.on = true; const s = Math.min(smooth(a), smooth(b)); place(p, s, p.over ? clamp((t - IN * vh * 0.9) / (p.h - vh * (1 + IN * 0.9 + OUT * 0.9))) * p.over : 0);
+      if (p.kind === 'open') { night = Math.max(night, s); } else if (S.sheet) cy = Math.max(cy, s * p.sh / S.sh); else if (p.kind === 'wall') cx -= p.side * s * p.w / S.vw;
+      if (p.id === 'floors') line = s; if (p.id === 'light') turn(p);
     }
-    fade(ui.floors, floorsOn);
+    const lead = clamp(y / (0.42 * vh)), over = clamp((S.ask - y) / vh); if (S.sheet) cy = Math.max(cy, Math.min(0.62, 1 - over) * 0.9);
+    if (S.sheet) cy = Math.max(cy, 0.33 * (1 - smooth((y / vh - 0.22) / 0.5)));                          // on the first screen the house stands above the headline
+    heroIn.style.opacity = S.sheet ? 1 - clamp(y / (0.3 * vh)) ** 2 : 1 - lead * lead; foot.style.opacity = Math.max(1 - smooth(S.sheet ? (y / vh - 0.4) / 0.6 : y / (0.75 * vh)), night * 0.74);
+    const dark = S.u > 0.7; if (dark !== dusk) { dusk = dark; root.classList.toggle('is-dusk', dark); }
 
-    // the homes on the open floor
-    const pinsOn = B ? ss(LIFT[1] - 22, LIFT[1] - 2, F) * (1 - ss(PLAN - 34, PLAN - 16, F)) : 0;
-    if (pinsOn > 0.004) { cam.updateWorldMatrix(true, false); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); }
-    ui.pins.forEach((pin, n) => {
-      let a = pinsOn * ss(0, 1, (pinsOn - n * 0.12) / 0.64);
-      if (a > 0.004) { v.copy(B.units[n]).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) a = 0; else put(pin, 'transform', `translate3d(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px, 0)`); }
-      fade(pin, a);
-    });
-    put(section, 'chosen', F > LIFT[1] + 8 && F < PLAN - 16 ? 'yes' : 'no');     // the card of the chosen home opens once the floor is open
-
-    // day and night at the window
-    const lightOn = !walking && g && g.i === W && g.f < 0 ? ss(0, 0.07, g.h) * (1 - ss(0.94, 1, g.h)) : 0;
-    fade(ui.light, lightOn);
-    if (lightOn > 0.004) put(ui.light, '--night', (1 - day).toFixed(3));
-
-    // the reservation request on the balcony
-    const there = !walking && g && g.i === Bal && g.f < 0, reserveOn = there ? ss(0.04, 0.16, g.h) * (1 - ss(0.0, 0.07, out)) : 0;
-    fade(ui.reserve, reserveOn);
-    if (reserveOn > 0.004) { const press = ss(0.24, 0.66, g.h); put(ui.reserve, '--press', press.toFixed(3)); put(ui.reserve, 'state', press >= 0.999 ? 'held' : 'free'); }
-    put(section, 'inviting', there && g.h > 0.8 && out < 0.12 ? 'yes' : 'no');
-    return busy;
+    let busy = false;
+    if (film) {
+      busy = film.prepare(S.u, S.v); const c = film.at(S.u), deep = depthAt(S.u), pace = Math.abs(S.v) * dt, along = mix(film.dist[c.i], film.dist[c.j], c.f);
+      // the eye leans with the pointer, round what it is looking at; on foot it also rises and falls a little with every step
+      const lean = [S.px * 0.011 * deep, -S.py * 0.006 * deep], foot_ = onFoot(S.u) / (1 + (pace / 40) ** 2), step = along * Math.PI / 0.74, shift = [lean[0] + Math.sin(step) * 0.007 * foot_, lean[1] + Math.cos(step * 2) * 0.009 * foot_];
+      const aspect = S.vw / S.sh, F = film.keys[0].t[0] / film.keys[0].t[1], tx = (aspect >= F ? c.t : c.t * aspect / F) * 0.965, lens = [cx + lean[0] / deep / tx, cy * 0.96 + lean[1] / deep / tx * aspect];
+      const t0 = performance.now(); if (film.draw(S.u, { shift, zoom: 0.965, lens }) && !shown) { shown = true; film.canvas.classList.add('is-on'); setTimeout(() => { poster.style.visibility = 'hidden'; }, 700); }
+      mark(line); if (fresh && !still) watch(now, performance.now() - t0);
+    }
+    if (!still || !calm || busy) wake();
+  }
+  function wake() { if (!raf && live) { raf = requestAnimationFrame(frame); } }
+  function place(p, s, lift) {
+    const k = p.slab.style;
+    if (p.kind === 'open') { k.opacity = s; k.transform = `translate3d(0,${((1 - s) * 40).toFixed(1)}px,0)`; }
+    else if (S.sheet) k.transform = `translate3d(0,${((1 - s) * (p.sh + 30) + (p.sh > S.vh * 0.8 ? p.over - lift : 0)).toFixed(1)}px,0)`;
+    else if (p.kind === 'plate') { k.transform = `translate3d(${((1 - s) * -(p.w + 80)).toFixed(1)}px,0,0)`; }
+    else { k.transform = `translate3d(${(p.side * (1 - s) * (p.w + 90)).toFixed(1)}px,0,0)`; p.text.style.transform = `translate3d(${(p.side * (1 - s) * -0.22 * p.w).toFixed(1)}px,${(-lift).toFixed(1)}px,0)`; }
+    const seen = s > 0; if (seen !== p.seen) { p.seen = seen; if (p.kind !== 'open') k.opacity = seen ? 1 : 0; k.pointerEvents = seen ? '' : 'none'; }
   }
 
-  return { update, building: B };
+  // ---- the floors, marked on the building where it stands in the picture ----
+  const svg = stage.querySelector('.marks'), area = svg.querySelector('.marks__fill'), stroke = svg.querySelector('.marks__line'), tag = stage.querySelector('.marks__tag'), buttons = [...document.querySelectorAll('[data-floor]')];
+  let floor = 3, drawn = 0, lit = 1;
+  function choose(n) {
+    floor = n; lit = 0; for (const b of buttons) b.setAttribute('aria-pressed', String(+b.dataset.floor === n));
+    const b = buttons.find((x) => +x.dataset.floor === n), said = b.querySelector('em').textContent; tag.firstElementChild.textContent = n; tag.lastElementChild.textContent = b.querySelector('span').textContent + (said ? `, ${said}` : ''); wake();
+  }
+  for (const b of buttons) b.addEventListener('click', () => choose(+b.dataset.floor)); choose(3); onLangChange(() => { choose(floor); requestAnimationFrame(measure); });
+  function mark(line) {
+    if (line < 0.02 && !drawn) return; drawn = line >= 0.02; svg.style.opacity = tag.style.opacity = drawn ? line : 0; if (!drawn || film.view?.apart) return;
+    const E = house.edges, L = house.levels, k = Math.max(0, floor - 2), up = Math.min(4, floor - 1), z0 = floor === 1 ? 0.25 : L[floor - 1] + 0.52, z1 = floor === 5 ? L[5] - 0.2 : L[floor] - 0.45, W = S.vw, H = S.sh;
+    const run = (P, z) => { const Q = P.map(([x, y]) => film.project([x, y, z])); let a = 0, b = Q.length - 1; Q.forEach((q, i) => { if (!q) return; if (!Q[a] || q[0] < Q[a][0]) a = i; if (!Q[b] || q[0] > Q[b][0]) b = i; }); return Q.slice(Math.min(a, b), Math.max(a, b) + 1).filter(Boolean).map((q) => [q[0] * W, q[1] * H]); };
+    const low = run(E[k], z0), high = run(E[floor === 1 ? 0 : up], z1), path = (Q) => Q.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L'); if (low.length < 2 || high.length < 2) return;
+    area.setAttribute('d', `M${path(low)}L${path(high.reverse())}Z`); stroke.setAttribute('d', `M${path(low)}`);
+    const end = low.reduce((a, q) => (Math.abs(q[0] - W * (S.sheet ? 0.3 : 0.62)) < Math.abs(a[0] - W * (S.sheet ? 0.3 : 0.62)) ? q : a)); tag.style.transform = `translate3d(${clamp(end[0], 12, W - 260).toFixed(1)}px,${clamp(end[1] - 23, 90, H * (S.sheet ? 0.4 : 0.92)).toFixed(1)}px,0)`;
+  }
+
+  // ---- day turning into night, in the bedroom ----
+  const dial = document.querySelector('.dial'); let sun = -1;
+  function turn(p) { const v = Math.round(clamp((S.u - 0.5) / 0.22) * 200) / 200; if (v !== sun) { sun = v; dial.style.setProperty('--sun', (0.45 + v * 0.55).toFixed(3)); p.slab.style.setProperty('--shade', (v * 0.24).toFixed(3)); } }
+
+  // ---- if the machine cannot keep up, the picture gives way before the movement does ----
+  let slow = 0, seenAt = 0;
+  function watch(now) { const gap = now - seenAt; seenAt = now; if (gap > 200) return; slow = slow * 0.94 + (gap > 24 ? 0.06 : 0); if (slow > 0.55 && S.scale > 0.5) { S.scale *= 0.8; film.coarse = true; slow = 0; size(); } }
+
+  // ---- events ----
+  addEventListener('scroll', () => { S.goal = scrollY; wake(); }, { passive: true });
+  if (fine.matches) { addEventListener('pointermove', (e) => { S.gx = e.clientX / S.vw * 2 - 1; S.gy = e.clientY / S.sh * 2 - 1; wake(); }, { passive: true }); document.addEventListener('pointerleave', () => { S.gx = S.gy = 0; wake(); }); }
+  let size0 = [innerWidth, innerHeight];
+  addEventListener('resize', () => { const [w, h] = size0; if (!fine.matches && w === innerWidth && Math.abs(h - innerHeight) < 170) return; size0 = [innerWidth, innerHeight]; measure(); S.y = S.goal = scrollY; if (film && film.tall !== upright.matches && !making) making = open(upright.matches).finally(() => { making = null; }); });
+  document.fonts?.ready.then(measure);
+  measure(); S.y = S.goal; await open(upright.matches);
+
+  // ---- a link to a part of the page: near ones are scrolled to; for far ones the picture dips, so that the visit is not run through ----
+  const where = (id) => { const p = parts.find((x) => x.id === id); return p ? p.top + S.vh * (IN + 0.06) : id === 'demo' ? S.ask : null; };
+  function go(id) {
+    const y = !id || id === 'top' ? 0 : where(id); if (y == null) return false;
+    if (Math.abs(y - scrollY) < S.vh * 1.9) scrollTo({ top: y, behavior: 'smooth' });
+    else { dip.classList.add('is-on'); setTimeout(() => { scrollTo({ top: y, behavior: 'instant' }); S.goal = S.y = scrollY; S.v = 0; wake(); setTimeout(() => dip.classList.remove('is-on'), 260); }, 240); }
+    return true;
+  }
+  // the keyboard can reach a link on a slab that has slid away: the page then moves to where the slab stands
+  document.addEventListener('focusin', (e) => { const p = parts.find((x) => x.el.contains(e.target)); if (!p || !e.target.matches(':focus-visible')) return; const t = scrollY - p.top; if (t < S.vh * IN * 0.9 || t > p.h - S.vh * (1 + OUT * 0.9)) requestAnimationFrame(() => go(p.id)); });
+  if (location.hash.length > 1 && where(location.hash.slice(1)) != null) { scrollTo({ top: where(location.hash.slice(1)), behavior: 'instant' }); S.goal = S.y = scrollY; wake(); }
+  return { go, S, parts, film: () => film, uAt: (y) => map(y), measure, pause(v) { live = !v; if (film) film.paused = v; if (!v) { last = performance.now(); wake(); } } };
+}
+
+// How far away things are along the walk, in metres: the pointer moves the eye in proportion.
+const DEEP = [[0, 45], [0.05, 32], [0.1, 18], [0.15, 10], [0.2, 6.5], [0.3, 5], [0.6, 4.5], [0.74, 6], [0.8, 14], [0.88, 17], [1, 40]];
+function depthAt(u) { for (let i = 1; i < DEEP.length; i++) if (u <= DEEP[i][0]) { const [a, x] = DEEP[i - 1], [b, y] = DEEP[i]; return mix(x, y, (u - a) / (b - a)); } return DEEP.at(-1)[1]; }
+const onFoot = (u) => clamp((u - 0.2) / 0.05) * clamp((0.79 - u) / 0.05);
+// A smooth curve through the given points that never turns back (Fritsch and Carlson).
+function monotone(X, Y) {
+  const n = X.length, h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h[i] = Math.max(1, X[i + 1] - X[i]); s[i] = (Y[i + 1] - Y[i]) / h[i]; }
+  m[0] = s[0] * 0.7; m[n - 1] = s[n - 2] * 0.5; for (let i = 1; i < n - 1; i++) { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / s[i - 1] + b / s[i]); }
+  return (x) => { if (x <= X[0]) return Y[0]; if (x >= X[n - 1]) return Y[n - 1]; let i = 0; while (x > X[i + 1]) i++; const t = (x - X[i]) / h[i], t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * Y[i] + (t3 - 2 * t2 + t) * h[i] * m[i] + (3 * t2 - 2 * t3) * Y[i + 1] + (t3 - t2) * h[i] * m[i + 1]; };
+}
+
+// The page standing still: less motion asked for, data saving, no WebGL 2 or no AVIF. The picture behind the text is
+// one still for each part, and changes when the next part is read.
+export function standStill(base) {
+  document.documentElement.classList.add('is-still'); const holder = document.querySelector('.stage__film'), tall = upright.matches ? '-m' : '', names = { product: 'pond', floors: 'floors', walk: 'living', reserve: 'kitchen', light: 'bedroom', view: 'terrace', how: 'garden', demo: 'end' };
+  const seen = new IntersectionObserver((list) => {
+    for (const e of list) if (e.isIntersecting) {
+      const n = names[e.target.id]; let img = n && holder.querySelector(`[data-still="${n}"]`); if (n && !img) { img = new Image(); img.className = 'still'; img.dataset.still = n; img.alt = ''; img.src = `${base}still/${n}${tall}.jpg`; holder.append(img); }
+      const show = () => { for (const x of holder.children) x.classList.toggle('is-on', x === img); }; if (img && !img.complete) img.onload = show; else show();
+      document.documentElement.classList.toggle('is-dusk', ['light', 'view', 'how', 'demo'].includes(e.target.id));
+    }
+  }, { rootMargin: '-45% 0px -45% 0px' });
+  for (const el of document.querySelectorAll('.hero, .chapter, .ask')) seen.observe(el);
 }

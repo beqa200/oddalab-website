@@ -1,100 +1,38 @@
 import { CONFIG } from './config.js';
 import { initLang, onLangChange, t, lang } from './i18n.js';
-import { initMenu, initJumps, initReveals, initContact } from './chrome.js';
+import { initMenu, initJumps, initContact, contours } from './chrome.js';
 
 initLang();
 document.getElementById('year').textContent = new Date().getFullYear();
+contours();
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const section = document.querySelector('.scroll3d'), explain = document.getElementById('explain'), jump = document.querySelector('.demo-jump');
-
-const back = document.querySelector('.step-back');
-
-// ---------------------------------------------------------------- where the visitor is on the page
-// The envelope (the way to the demo request) and the menu button are there from the first screen, as icons. From
-// the explanation on, the page is "explaining" (the header says so in its own way). The step back is offered once
-// there is somewhere to go back to.
-let queued = false;
-function place() {
-  queued = false;
-  const moved = scrollY > innerHeight * 0.45, reading = explain.getBoundingClientRect().top < innerHeight * 0.55;
-  if (moved && back.hidden) { back.hidden = false; void back.offsetWidth; }
-  back.classList.toggle('is-in', moved);
-  back.tabIndex = moved ? 0 : -1;
-  document.documentElement.classList.toggle('explaining', reading);
+// ---------------------------------------------------------------- the walk behind the page (src/story.js)
+// It needs WebGL 2 and AVIF pictures, which every current browser has. A visitor who asks for less motion or saves
+// data, or whose browser lacks either, gets the same page standing still.
+const base = new URL('film/', document.baseURI).href, debug = new URLSearchParams(location.search).has('debug');
+let story = null;
+const less = matchMedia('(prefers-reduced-motion: reduce)');
+async function begin() {
+  const { startStory, standStill } = await import('./story.js');
+  if (less.matches || navigator.connection?.saveData === true) return standStill(base);
+  try { story = await startStory(base); if (debug) window.__story = story; } catch (err) { console.warn('[film] standing still:', err); standStill(base); }
 }
-const ask = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
-addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); place();
-initMenu(); initJumps(); initReveals();
+initMenu(); initJumps((id) => story?.go(id) === true);
+begin();
 
-// ---------------------------------------------------------------- the visit
-// With 3D the scroll moves a camera. Without it (data saving, less motion asked for, no WebGL) the same visit is a
-// column of pictures, and each fades in as it comes on screen: that is all the motion there is.
-function pictures() {
-  section.classList.add('scroll3d--static');
-  const stills = [...section.querySelectorAll('.still')];
-  if (!('IntersectionObserver' in window)) { for (const el of stills) el.classList.add('is-in'); return; }
-  const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); seen.unobserve(e.target); }
-  }, { threshold: 0.12 });
-  for (const el of stills) seen.observe(el);
+// ---------------------------------------------------------------- looking around by yourself (src/film/look.js), loaded when it is asked for
+let look = null;
+for (const b of CONFIG.lookAround ? document.querySelectorAll('[data-look]') : []) {
+  b.hidden = false;
+  b.addEventListener('click', async () => {
+    const { createLook } = await import('./film/look.js'); look ??= createLook(base, { onopen: () => story?.pause(true), onclose: () => story?.pause(false) });
+    look.open(b.dataset.look || 'living', b.dataset.evening === 'yes'); if (debug) window.__look = look;
+  });
 }
 
-let tour = null, rooms = null;
-if (navigator.connection?.saveData === true || calm.matches) pictures();
-else {
-  try {
-    const { startTour, createWalk, createStory } = await import('./tour.js');   // three.js loads after the first still is on screen
-    tour = await startTour(section);
-    if (!tour) pictures();                                   // no WebGL: the rig has said so
-    else {
-      // from the last stop on the page walks through the apartment, and the visitor can take the camera in any room
-      const walk = await createWalk(tour, section); rooms = walk;
-      // what the picture shows besides the model, and the two things in the model that the scroll changes
-      const story = createStory(tour, walk, section), step = tour.onFrame;
-      tour.onFrame = (dt) => { const a = step ? step(dt) === true : false, b = story.update(dt) === true; return a || b; };
-      tour.invalidate();
-      if (new URLSearchParams(location.search).has('debug')) window.__oddalab = { tour, walk, story };
-    }
-  } catch (err) {
-    console.warn('[tour] falling back to pictures:', err);
-    pictures();
-  }
-}
-
-// ---------------------------------------------------------------- one step back
-// The places the visit stops at, in page scroll: the five chapters, then each room (well into its stay, where what
-// happens there has happened). Without 3D they are the pictures. The step back goes to the last one before here,
-// so from the explanation it returns to the balcony.
-function places() {
-  const list = [0];
-  if (tour) {
-    for (const s of tour.stops) list.push(tour.scrollOf(s.t));
-    const S = rooms?.guide?.ready ? rooms.guide.S : [];
-    for (let i = 1; i < S.length; i++) list.push(S[i].arrive + (S[i].depart - S[i].arrive) * 0.85);
-  } else for (const el of section.querySelectorAll('.still')) list.push(el.getBoundingClientRect().top + scrollY);
-  return list.sort((a, b) => a - b);
-}
-back.addEventListener('click', () => {
-  const here = scrollY - innerHeight * 0.12;
-  let to = 0; for (const y of places()) if (y < here) to = y;
-  scrollTo({ top: to, behavior: calm.matches || Math.abs(to - scrollY) > innerHeight * 3 ? 'instant' : 'smooth' });
-});
-
-// ---------------------------------------------------------------- the route on the plan draws as the steps are read
-// Without script, or with reduced motion, the route is simply there (the stylesheet's default).
-const plan = document.getElementById('plan-figure'), steps = document.getElementById('steps');
-if (plan && steps && !calm.matches) {
-  let waiting = false;
-  const draw = () => {
-    waiting = false;
-    const beside = plan.getBoundingClientRect().top < steps.getBoundingClientRect().bottom;      // the plan stands beside the steps; on a narrow screen it follows them
-    const r = (beside ? steps : plan).getBoundingClientRect(), from = innerHeight * 0.82, span = beside ? r.height : r.height * 0.7;
-    plan.style.setProperty('--route', Math.min(1, Math.max(0, (from - r.top) / span)).toFixed(3));
-  };
-  const redraw = () => { if (!waiting) { waiting = true; requestAnimationFrame(draw); } };
-  addEventListener('scroll', redraw, { passive: true }); addEventListener('resize', redraw); draw();
-}
+// ---------------------------------------------------------------- the example card: it can be tried, and says what a request is
+const unit = document.querySelector('.unit');
+unit.querySelector('.unit__btn').addEventListener('click', () => { unit.dataset.state = unit.dataset.state === 'held' ? 'free' : 'held'; });
 
 // ---------------------------------------------------------------- contact details (only what is filled in)
 initContact();

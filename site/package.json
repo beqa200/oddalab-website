@@ -1,16 +1,13 @@
 {
   "name": "oddalab-site",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "pack-model": "npx --yes @gltf-transform/cli@4 meshopt public/hero/scene.glb public/hero/scene.glb --quantize-texcoord 14"
-  },
-  "dependencies": {
-    "three": "0.187.0"
+    "checks": "node tools/checks.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.3"
