@@ -24,7 +24,7 @@ async function pictures() {
 // unpack what lies around the place p, the nearest first, and put away what is far
 function around(p) {
   const near = 3, far = S.set === 'l' ? 8 : 11, mine = open, way = S.v >= 0 ? 1 : -1, want = []; for (let d = 0; d <= far; d++) for (const i of [Math.floor(p) + d * way, Math.floor(p) - d * way]) if (i >= 0 && i < S.n && (d <= near || (i - p) * way > 0) && blobs[i] && !open.has(i) && !want.includes(i)) want.push(i);
-  for (const i of want) { if (busy >= 6) break; busy++; open.set(i, null); createImageBitmap(blobs[i]).then((b) => { if (mine === open) open.set(i, b); else b.close(); wake(); }, () => mine.delete(i)).finally(() => { busy--; wake(); }); }
+  for (const i of want) { if (busy >= 6) break; busy++; open.set(i, null); createImageBitmap(blobs[i], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then((b) => { if (mine === open) open.set(i, b); else b.close(); wake(); }, () => mine.delete(i)).finally(() => { busy--; wake(); }); }
   for (const [i, b] of open) if (b && Math.abs(i - p) > far + 2) { b.close(); open.delete(i); }
 }
 function best(i, side) { for (let d = 0; d < S.n; d++) { const j = i + d * side; if (j < 0 || j >= S.n) break; if (open.get(j)) return j; } return -1; }
@@ -46,6 +46,7 @@ function frame(now) {
   if (S.n) {
     const q = clamp((t - FILM[0]) / (FILM[1] - FILM[0])), p = place(q); around(p); const i = Math.min(Math.floor(p), S.n - 2), A = open.get(i), B = open.get(i + 1), f = p - i;
     const one = f < 0.5 ? best(i, -1) : best(i + 1, 1), any = one >= 0 ? one : Math.max(best(i, -1), best(i + 1, 1)), ok = A && B ? screen.draw(i, A, i + 1, B, clamp(f), cut(q), held(i, i + 1)) : any >= 0 && screen.draw(any, open.get(any), any, open.get(any), 0, cut(q), held(any, any));
+    const next = S.v >= 0 ? i + 2 : i - 1; if (ok) screen.ahead(next, open.get(next));
     if (ok && !canvas.on) { canvas.on = true; canvas.classList.add('is-on'); }
   }
   if (!calm) wake(); window.__scene = { t, open: [...open].filter(([, b]) => b).length, blobs: blobs.filter(Boolean).length, n: S.n, set: S.set };
@@ -54,7 +55,7 @@ function frame(now) {
 // no double image, however slowly one scrolls. Without WebGL 2 the nearer picture is shown.
 function glass(c) {
   const g = c.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
-  if (!g) { const x = c.getContext('2d', { alpha: false }); return { flow() {}, clear() {}, draw(i, A, j, B, f, [u, v, w, h], [l, r, k]) { const b = f < 0.5 ? A : B; x.drawImage(b, clamp((u - (f < 0.5 ? l : r)) / k, 0, 1 - w / k) * b.width, v * b.height, w / k * b.width, h * b.height, 0, 0, c.width, c.height); return true; } }; }
+  if (!g) { const x = c.getContext('2d', { alpha: false }); return { flow() {}, clear() {}, ahead() {}, draw(i, A, j, B, f, [u, v, w, h], [l, r, k]) { const b = f < 0.5 ? A : B; x.drawImage(b, clamp((u - (f < 0.5 ? l : r)) / k, 0, 1 - w / k) * b.width, v * b.height, w / k * b.width, h * b.height, 0, 0, c.width, c.height); return true; } }; }
   const VS = `#version 300 es
   out vec2 q; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); q=vec2(p.x,1.-p.y); gl_Position=vec4(p*2.-1.,0.,1.); }`;
   const FS = `#version 300 es
@@ -69,13 +70,17 @@ function glass(c) {
   const make = (t, s) => { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(h)); return h; };
   const P = g.createProgram(); g.attachShader(P, make(g.VERTEX_SHADER, VS)); g.attachShader(P, make(g.FRAGMENT_SHADER, FS)); g.linkProgram(P); g.useProgram(P); g.bindVertexArray(g.createVertexArray()); const U = (n) => g.getUniformLocation(P, n), u = Object.fromEntries(['a', 'b', 'm', 'cut', 'tile', 'held', 'cells', 'size', 'f', 'most'].map((n) => [n, U(n)]));
   const sheet = () => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
-  const pool = Array.from({ length: 5 }, () => ({ t: sheet(), i: -1, used: 0 })), map = sheet(); let way = null, clock = 0; g.activeTexture(g.TEXTURE0);
-  const tex = (i, bitmap) => { let s = pool.find((x) => x.i === i); if (!s) { s = pool.reduce((x, y) => (y.used < x.used ? y : x)); s.i = i; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, s.t); g.texImage2D(g.TEXTURE_2D, 0, g.RGB8, g.RGB, g.UNSIGNED_BYTE, bitmap); } s.used = ++clock; return s.t; };
+  const pool = Array.from({ length: 6 }, () => ({ t: sheet(), i: -1, used: 0 })), map = sheet(); let way = null, clock = 0, fresh = false; g.activeTexture(g.TEXTURE0);
+  const tex = (i, bitmap) => { let s = pool.find((x) => x.i === i); if (!s) { s = pool.reduce((x, y) => (y.used < x.used ? y : x)); s.i = i; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, s.t); fresh = true; g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, bitmap); }   // RGBA: as RGB the picture is converted first, three times slower on a Mac
+    s.used = ++clock; return s.t; };
   c.addEventListener('webglcontextlost', () => { c.classList.remove('is-on'); });
   return {
     flow(b, meta) { g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, map); g.texImage2D(g.TEXTURE_2D, 0, g.RGB8, g.RGB, g.UNSIGNED_BYTE, b); way = { ...meta, w: b.width, h: b.height }; b.close(); },
     clear() { for (const s of pool) { s.i = -1; s.used = 0; } },
+    // hands the card the picture that comes next, in a frame that had nothing new to load
+    ahead(i, bitmap) { if (!fresh && bitmap) tex(i, bitmap); },
     draw(i, A, j, B, f, cut, held) {
+      fresh = false;
       const a = tex(i, A), b = tex(j, B); g.viewport(0, 0, c.width, c.height); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, b); g.uniform1i(u.a, 0); g.uniform1i(u.b, 1); g.uniform1i(u.m, 2); g.uniform4fv(u.cut, cut); g.uniform3fv(u.held, held); g.uniform1f(u.f, f);
       if (way && i !== j) { const [w, h] = way.tile; g.uniform2f(u.size, w, h); g.uniform2f(u.cells, way.w, way.h); g.uniform3f(u.tile, i % way.columns * w * 2, Math.floor(i / way.columns) * h * 2, 0); g.uniform1f(u.most, way.most[i]); } else g.uniform1f(u.most, 0);
       g.drawArrays(g.TRIANGLES, 0, 3); return true;
