@@ -1,0 +1,88 @@
+# Renders the film of the page (blender/) on several machines at once.
+# Runs only when the branch claude/film-render is pushed; blender/film.json says what to render.
+# The finished frames are kept in a draft release, which only the owners of the repository see.
+name: Render the film
+
+on:
+  push:
+    branches: [claude/film-render]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: film
+  cancel-in-progress: true
+
+env:
+  ASSETS: ${{ github.workspace }}/work/assets
+  FILM: ${{ github.workspace }}/work
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - id: plan
+        run: |
+          python3 blender/src/parts.py blender/film.json >> "$GITHUB_OUTPUT"
+      - name: Sky, materials, plants (Poly Haven, CC0)
+        id: things
+        uses: actions/cache@v5
+        with:
+          path: work
+          key: film-assets-${{ hashFiles('blender/src/assets.py', 'blender/src/sky.py', 'blender/src/textures.py') }}
+      - if: steps.things.outputs.cache-hit != 'true'
+        run: |
+          pip install -q numpy scipy pillow opencv-python-headless OpenEXR
+          mkdir -p work/tex
+          python3 blender/src/assets.py
+          python3 blender/src/sky.py && rm -f work/assets/hdri/flamingo_pan_8k.exr
+          python3 blender/src/textures.py work/tex
+          du -sh work/*
+      - name: A place for the frames
+        run: gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --title "Frames of the film (working files)" --notes "Written by the render workflow. Can be deleted."
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+
+  render:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(needs.prepare.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/cache/restore@v5
+        with:
+          path: work
+          key: film-assets-${{ hashFiles('blender/src/assets.py', 'blender/src/sky.py', 'blender/src/textures.py') }}
+          fail-on-cache-miss: true
+      - name: Blender
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
+          pip install -q bpy==5.3.1 scipy
+      - name: Build the scene
+        run: python3 blender/src/build_complex.py work/complex.blend | tail -8
+      - name: Render
+        run: |
+          python3 blender/src/parts.py blender/film.json "${{ matrix.part }}" work/frames.json
+          python3 blender/src/cine.py work/complex.blend work/frames.json work/out | grep --line-buffered -E "^[a-z][^ ]* [0-9]+s|rror|open"
+      - name: Keep the frames
+        if: always()
+        run: |
+          cd work/out && rm -f ./*.part* && tar cf "../${{ matrix.part }}.tar" . && ls -la "../${{ matrix.part }}.tar"
+          for n in 1 2 3 4 5; do gh release upload "${{ needs.prepare.outputs.tag }}" "../${{ matrix.part }}.tar" -R "$GITHUB_REPOSITORY" --clobber && exit 0; sleep $((n * 10)); done; exit 1

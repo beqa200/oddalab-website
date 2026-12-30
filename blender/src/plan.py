@@ -1,8 +1,8 @@
 """The building in numbers: outlines, levels, the apartment. Shared by the building, the interior and the camera."""
 import numpy as np
 AX, Y0, Y1, RF, RB = 17.0, -8.5, 8.0, 6.5, 2.5        # half width, front, back, front and back corner radii of the glass line
-LEVELS = [4.6, 8.2, 11.8, 15.4]; ROOF = 19.0; H = 3.6; CEIL = 3.10  # floor heights above the garden
-APT = 1; ZA = LEVELS[APT]                               # the apartment that is visited
+H = 3.6; CEIL = 3.10; LEVELS = [round(4.6 + H * i, 3) for i in range(10)]; ROOF = LEVELS[-1] + H   # floor heights above the court
+APT = 6; ZA = LEVELS[APT]                               # the apartment that is visited
 
 def rrect(ax=AX, y0=Y0, y1=Y1, rf=RF, rb=RB, step=.15, inset=0.0):
     """The rounded outline, counter-clockwise from the front left: points, outward normals, running length."""

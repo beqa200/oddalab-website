@@ -1,0 +1,4 @@
+{"tag": "film-preview", "sets": [
+  {"kind": "wide", "n": 384, "size": "960x540", "spp": 12, "jobs": 14},
+  {"kind": "tall", "n": 240, "size": "540x960", "spp": 12, "jobs": 6}
+]}

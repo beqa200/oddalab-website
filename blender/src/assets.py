@@ -2,9 +2,9 @@
 Usage: assets.py   writes into ../assets (or $ASSETS), and skips what is already there"""
 import os, json, urllib.request, concurrent.futures as cf
 OUT = os.environ.get('ASSETS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/assets')
-SKIES = ['kiara_2_sunrise', 'kiara_1_dawn']
-MATERIALS = ['brown_leather', 'forrest_ground_01', 'herringbone_parquet', 'leafy_grass', 'oak_veneer_01', 'smoked_walnut_veneer']
-MODELS = ['book_encyclopedia_set_01', 'boulder_01', 'ceramic_vase_01', 'fern_02', 'island_tree_01', 'island_tree_02', 'jacaranda_tree', 'lemon', 'mid_century_lounge_chair', 'modern_arm_chair_01', 'namaqualand_boulder_02', 'namaqualand_boulder_05', 'pachira_aquatica_01', 'searsia_burchellii', 'searsia_lucida', 'tree_small_02', 'wild_rooibos_bush', 'wooden_bowl_01', 'wooden_cutting_board']
+SKIES = []                                             # sky.py fetches and cleans the evening sky itself
+MATERIALS = ['brick_wall_10', 'brick_wall_12', 'brick_wall_13', 'brown_leather', 'brushed_concrete_04', 'clean_asphalt', 'concrete_wall_006', 'forrest_ground_01', 'herringbone_parquet', 'leafy_grass', 'oak_veneer_01', 'smoked_walnut_veneer']
+MODELS = ['book_encyclopedia_set_01', 'boulder_01', 'cement_bag', 'ceramic_vase_01', 'fern_02', 'industrial_pastic_container', 'island_tree_01', 'island_tree_02', 'jacaranda_tree', 'lemon', 'mid_century_lounge_chair', 'modern_arm_chair_01', 'namaqualand_boulder_02', 'namaqualand_boulder_05', 'pachira_aquatica_01', 'plastic_broom', 'searsia_burchellii', 'searsia_lucida', 'tree_small_02', 'wild_rooibos_bush', 'wooden_bowl_01', 'wooden_cutting_board', 'wooden_ladder_02']
 def read(url):
     for n in range(4):
         try: return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'scene-asset-fetcher/1.0'}), timeout=120).read()
