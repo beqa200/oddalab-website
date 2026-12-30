@@ -38,13 +38,16 @@ workflow puts the branch `claude/scroll-experience` under `/next/`.
 ## How the film works
 
 There is no 3D scene in the browser. The film was rendered beforehand with a path tracer (Blender Cycles), which is what gives it
-real light, soft shadows and reflections: 384 pictures for wide screens (2,560 pixels wide, and a set of 1,600 for small windows)
-and 240 for upright ones. A frame costs the same whatever the scene holds.
+real light, soft shadows and reflections: 540 pictures for wide screens (3,200 pixels wide, and a set of 1,600 for small windows)
+and 320 for upright ones. A frame costs the same whatever the scene holds.
 
 - `site/src/home/reel.js` fetches the pictures, keeps the ones near the screen unpacked, and draws any moment in between: both
   neighbours are bent along the way every point goes (`flow-*.webp`) until they lie on each other, so there is no double image.
 - `site/src/home/home.js` reads how far the page is scrolled and smooths that one number. `AT` says at how many screens of scroll
   the camera passes which place, `CAPS` when each caption comes and goes. When nothing moves, nothing runs.
+- **The room is built in front of the visitor.** `blender/src/assemble.py` cuts the finished apartment into its slabs, boards, rings and
+  pieces of furniture and flies each one to its place; nothing is faded in. The clouds of the opening (`clouds.py`) are computed over the
+  rendered pictures, so they can be changed without rendering again.
 - **The title stands behind the towers.** The first pictures carry in their alpha channel where the sky is; the title is drawn only there.
 - **Floors** marked on the tower come from `site/src/home/floors.json` (`blender/src/floor_marks.py`).
 - **Walking by yourself** (`site/src/walk/visit.js`) is loaded when it is asked for. There are 18 places to stand in, two or three

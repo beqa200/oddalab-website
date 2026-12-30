@@ -6,7 +6,7 @@
 set -e; cd "$(dirname "$0")"
 if [ ! -d .venv ]; then python3.13 -m venv .venv; .venv/bin/pip install bpy==5.3.1 numpy scipy pillow opencv-python-headless opencolorio OpenEXR; fi   # bpy asks for the Python version it was built for
 P=.venv/bin/python; SITE=../site/public/film; export ASSETS=$PWD/assets FILM=$PWD; export OCIO=${OCIO:-$($P -c 'import bpy, os; print(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles/colormanagement/config.ocio"))')}; mkdir -p gen out tex assets
-[ -f assets/hdri/evening_8k.exr ] || { $P src/assets.py; $P src/sky.py; }      # skies, materials and plants (Poly Haven, CC0)
+[ -f assets/hdri/belfast_8k.exr ] || $P src/assets.py      # skies, materials and plants (Poly Haven, CC0)
 [ -f tex/travertine_d.jpg ] || $P src/textures.py tex                      # travertine, limewash, cloth, water: made here
 [ -f gen/complex.blend ] || $P src/build_complex.py gen/complex.blend      # the towers, the court, the river, the city, the apartment
 [ -f gen/panes.json ] || $P src/panes.py gen/complex.blend gen/panes.json  # where the glass is, for the depth maps

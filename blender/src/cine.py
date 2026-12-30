@@ -38,7 +38,7 @@ def sun(k, elev, az, warm):
     e, a = math.radians(elev), math.radians(az); d = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))); so.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sd.energy = k; sdv.inputs[1].default_value = d; sd.color = (1, .74 - .30 * warm, .52 - .40 * warm); so.hide_render = k <= 0
 lamps = [o for o in bpy.data.objects if o.type == 'LIGHT' and o.get('group') == 'lamps']; base = {o.name: o.data.energy for o in lamps}; em = [(m, m['lamp']) for m in bpy.data.materials if 'lamp' in m]
 def dim(k, kw):
-    for o in lamps: o.data.energy = base[o.name] * k
+    for o in lamps: o.data.energy = base[o.name] * k * o.get('on', 1.)
     for m, b in em:
         f = kw if m.name.startswith(('rooms', 'shops')) else .12 + .88 * k
         for n in m.node_tree.nodes:
@@ -61,16 +61,18 @@ def beams(f, p):
             if o.type != 'MESH' or o.hide_render or not (o.name.startswith((f'floor{APT}', f'floor{APT + 1}', f'L{APT}_frame', 'ap_', 'raw_shell', 'curtains', 'slid_frame'))): continue
             me = o.data; v = np.zeros(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', v); V += v.reshape(-1, 3).tolist(); skip = {i for i, m in enumerate(me.materials) if m and m.name.split('.')[0] in ('glass', 'sheer')}; F += [[i + n for i in q.vertices] for q in me.polygons if q.material_index not in skip]; n += len(me.vertices)
         TREE[f['state']] = BVHTree.FromPolygons(V, F)
-    T_ = TREE[f['state']]; W, H, N_ = 256, round(256 * f['h'] / f['w']), 30; e, a = math.radians(f['elev']), math.radians(f['az']); s = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))); mw = co.matrix_world.to_3x3(); tn = math.tan(math.radians(f['fov'] / 2)); o = Vector(f['pos']); out_ = np.zeros((H, W), 'f4'); r = np.random.default_rng(4); jt = r.random((H, W))
+    T_ = TREE[f['state']]; T2 = None
+    if f['state'] == 'build': import assemble; T2 = assemble.shade()                    # what flies through the light breaks it
+    W, H, N_ = 256, round(256 * f['h'] / f['w']), 30; e, a = math.radians(f['elev']), math.radians(f['az']); s = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))); mw = co.matrix_world.to_3x3(); tn = math.tan(math.radians(f['fov'] / 2)); o = Vector(f['pos']); out_ = np.zeros((H, W), 'f4'); r = np.random.default_rng(4); jt = r.random((H, W))
     for y in range(H):
         for x in range(W):
             d = (mw @ Vector((((x + .5) / W * 2 - 1) * tn, (1 - (y + .5) / H * 2) * tn * H / W, -1))).normalized(); z_ = min(T_.ray_cast(o, d, 14.)[3] or 14., 14.); st_ = z_ / N_; j = jt[y, x]; k = 0
             for i in range(N_):
                 q = o + d * ((i + j) * st_)
-                if q.y > Y0 and T_.ray_cast(q, s, 40.)[3] is None: k += 1
+                if q.y > Y0 and T_.ray_cast(q, s, 40.)[3] is None and (T2 is None or T2.ray_cast(q, s, 12.)[3] is None): k += 1
             out_[y, x] = k * st_
     np.save(p, out_)
-D = dict(burn=.8, sky='evening', skyrot=0, skygain=1, skytint=(1, 1, 1), skysat=1, sun=6, az=-51, elev=8, warm=.6, lamps=.8, rooms=1.0, state='full', fov=50, fstop=0, focus=30, w=960, h=540, spp=48)
+D = dict(burn=.8, sky='belfast', skyrot=0, skygain=1, skytint=(1, 1, 1), skysat=1, sun=6, az=-51, elev=8, warm=.6, lamps=.8, rooms=1.0, state='full', fov=50, fstop=0, focus=30, w=960, h=540, spp=48)
 def shoot(f):
     f = {**D, **f}; p = f'{out}/{f["name"]}.exr'
     if os.path.exists(p) and opt.get('force') != '1': return

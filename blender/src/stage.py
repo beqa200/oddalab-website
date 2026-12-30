@@ -36,7 +36,7 @@ def room():
     cen = np.zeros(n * 3, 'f4'); ap.data.polygons.foreach_get('center', cen); cen = cen.reshape(-1, 3); slats = sec['living'] & (np.abs(cen[:, 0] - 6.045) < .06)
     P = split(ap, dict(fin=sec['base'] | sec['shell'] | sec['ceiling'] | sec['kitchen'] | slats, furn=(sec['living'] & ~slats) | sec['dining'] | sec['bedroom'] | sec['terrace']))
     things = [o for o in coll('interior').objects if o.name in ('curtains', 'pots') or o.instance_type == 'COLLECTION']; L = [o for o in bpy.data.objects if o.type == 'LIGHT' and Z - .1 < o.location.z < Z + 3.3 and -13 < o.location.y < 1 and o.location.x > WBX and o.get('group') == 'lamps']
-    small = [o for o in L if o.name.split('.')[0] in ('floor_lamp', 'table_lamp', 'lantern', 'niche')]
+    small = [o for o in L if o.name.split('.')[0] in ('floor_lamp', 'table_lamp', 'lantern', 'niche')]; import assemble; bd, bn = assemble.boards(coll('interior')); assemble.S.update(boards=bd, board_no=bn)
     # ---- the raw room ----
     col = bpy.data.collections.new('raw'); bpy.context.scene.collection.children.link(col); m = Mesh(); Q, qn, s_ = rrect(inset=.12, step=.3)
     wall, soff, flo = concrete('raw_wall', val=2.5), concrete('raw_soffit', size=(4, 4), panel=(2.5, 1.25), val=2.6, ties=False), concrete('raw_floor', 'brushed_concrete_04', (3.6, 3.6), (60, 60), 2.9, False, '#d8d3cb', .5)
@@ -64,7 +64,7 @@ def room():
     for k, (x, y, z_) in enumerate([(x, y, z_) for z_ in range(3) for x in (11.75, 12.5) for y in (-1.0, -.52)] + [(12.2, -.8, 3)]): put(bag, (x + r.normal(0, .02), y + r.normal(0, .02), F + .125 + z_ * .155), math.pi / 2 + r.normal(0, .06), 1, col)
     put(bag, (13.75, -1.3, F), .5, 1, col); put(one('wooden_ladder_02'), (9.2, -1.15, F), 2.75, 1.12, col); put(one('plastic_broom'), (14.1, -.2, F), 2.2, 1.05, col); put(dull(one('industrial_pastic_container'), .12, .8), (10.2, -.75, F), 1.9, 1, col)
     lamps = [light('POINT', (2.4, -3.2, C - .62), 40, '#ffd9a8', .05, name='work_lamp'), light('AREA', (7.2, -4.6, F + .5), 60, '#ffd7ae', 1.2, (math.radians(150), 0, math.radians(-30)), 1.2, 'work_lamp'), light('AREA', (13, -5, F + .4), 45, '#ffe2c4', 1.6, (math.pi, 0, 0), 1.6, 'work_lamp')]
-    S['room'] = dict(P=P, things=things, L=L, small=small, raw=list(col.objects), work=lamps)
+    S['room'] = dict(P=P, things=things, L=L, small=small, raw=list(col.objects), work=lamps, boards=bd); S['build'] = (ap, sec, cen, {k: v for k, v in K.items()})
 WBX = -9.65
 def dull(c, sat, val):
     """Takes the loud colour out of a downloaded thing."""
@@ -75,9 +75,13 @@ def dull(c, sat, val):
     return c
 
 def apply(f):
-    """state: raw, bare (finished, without furniture) or full."""
-    s = f.get('state', 'full'); r = S.get('room')
-    if r: raw, bare = s == 'raw', s == 'bare'; vis([r['P']['fin']], not raw); vis([r['P']['furn'], *r['things']], s == 'full'); vis(r['L'], not raw); vis(r['small'], s == 'full'); vis(r['raw'] + r['work'], raw)
+    """state: raw, bare (finished, without furniture), full, or build: on the way from the first to the last, as far as f['build'] says (assemble.py)."""
+    import assemble; s = f.get('state', 'full'); r = S.get('room'); B = assemble.S
+    if not r: return
+    if s == 'build' and 'D' not in B: assemble.prepare(*S['build'][:3], r, S['build'][3])
+    if 'D' in B: vis(B['col'].objects, s == 'build'); s != 'build' and assemble.rest()
+    raw, bare = s in ('raw', 'build'), s == 'bare'; vis([r['P']['fin']], not raw); vis([r['boards']], not raw); vis([r['P']['furn'], *r['things']], s == 'full'); vis(r['L'], not raw); vis(r['small'], s == 'full'); vis(r['raw'] + r['work'], raw)
+    if s == 'build': assemble.pose(f['build'], f['pos'])
 
 # ======================================================================================================================
 # The land round the house: a green hillside above a city.

@@ -9,4 +9,6 @@ def pictures(spp=32):
     add('kitchen', 1800, 1200, (3.6, -5.9, 27.75), (1.2, .3, 27.2), 74, ev=.55, wb=(.90, 1, 1.2), sat=.94)
     room = ((6.9, -3.0, 27.76), (13.0, -6.8, 27.2), 71); add('sunset', 2400, 1230, *room, ev=.08, wb=(.90, 1, 1.2), sat=.94, con=1.2); add('night', 2400, 1230, *room, 'night', ev=.75)
     court = ((-6, -75, 2.7), (-3, -4, 19), 66); add('end', 2400, 1110, *court, 'night', ev=.75); add('end-m', 1000, 1100, (-6, -75, 2.7), (-1, -4, 19), 44, 'night', ev=.75)
-    out[-1]['skygain'] = out[-2]['skygain'] = .09; return out
+    out[-1]['skygain'] = out[-2]['skygain'] = .09
+    for f in out[:2] + out[-2:]: f['skyrot'] = -96      # outside, the red of the sky stands behind the towers
+    return out

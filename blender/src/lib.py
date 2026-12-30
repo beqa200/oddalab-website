@@ -157,10 +157,10 @@ def pbr(name, base, size=(1, 1), rot=0, tint=None, sat=1, val=1, nrm=1, rough=No
     if coat: s.set(b, 'Coat Weight', coat); s.set(b, 'Coat Roughness', .18)
     return s.done(b.outputs[0])
 
-def cloth(name, col, kind='linen', size=.4, bump=.5, dist=.002, sheen=.3, rough=.92, mot=.12):
+def cloth(name, col, kind='linen', size=.4, bump=.5, dist=.002, sheen=.3, rough=.92, mot=.12, deep=.62):
     """Fabric on soft shapes: projected from the sides, so nothing pinches."""
     s = N(name); G = T; uv = s.uv((1 / size,) * 3, coord='Object'); h = s.n('TexImage', {'Vector': uv}, image=img(f'{G}/{kind}_h.jpg', True), projection='BOX', projection_blend=.25).outputs[0]
-    n = s.n('TexNoise', {'Vector': s.uv((1, 1, 1), coord='Object'), 'Scale': 2.2, 'Detail': 3}).outputs[0]; c = s.mix(1, lin(col), s.mix(h, (.62, .60, .58, 1), (1.05, 1.05, 1.05, 1)), 'MULTIPLY'); c = s.n('HueSaturation', {'Color': c, 'Value': s.math('MULTIPLY_ADD', n, 2 * mot, 1 - mot)}).outputs[0]
+    n = s.n('TexNoise', {'Vector': s.uv((1, 1, 1), coord='Object'), 'Scale': 2.2, 'Detail': 3}).outputs[0]; c = s.mix(1, lin(col), s.mix(h, (deep, deep * .97, deep * .935, 1), (1.05, 1.05, 1.05, 1)), 'MULTIPLY'); c = s.n('HueSaturation', {'Color': c, 'Value': s.math('MULTIPLY_ADD', n, 2 * mot, 1 - mot)}).outputs[0]
     b = s.n('BsdfPrincipled', {'Base Color': c, 'Roughness': rough, 'Specular IOR Level': .15, 'Sheen Weight': sheen, 'Sheen Roughness': .45, 'Normal': s.n('Bump', {'Height': h, 'Strength': bump, 'Distance': dist}).outputs[0]}); return s.done(b.outputs[0])
 
 def plain(name, col, rough=.5, metal=0, spec=.5, bump=0, coat=0):

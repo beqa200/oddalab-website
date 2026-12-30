@@ -2,7 +2,7 @@
 Usage: assets.py   writes into ../assets (or $ASSETS), and skips what is already there"""
 import os, json, urllib.request, concurrent.futures as cf
 OUT = os.environ.get('ASSETS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/assets')
-SKIES = []                                             # sky.py fetches and cleans the evening sky itself
+SKIES = ['belfast_sunset_puresky']                       # called belfast in the scene
 MATERIALS = ['brick_wall_10', 'brick_wall_12', 'brick_wall_13', 'brown_leather', 'brushed_concrete_04', 'clean_asphalt', 'concrete_wall_006', 'forrest_ground_01', 'herringbone_parquet', 'leafy_grass', 'oak_veneer_01', 'smoked_walnut_veneer']
 MODELS = ['book_encyclopedia_set_01', 'boulder_01', 'cement_bag', 'ceramic_vase_01', 'fern_02', 'industrial_pastic_container', 'island_tree_01', 'island_tree_02', 'jacaranda_tree', 'lemon', 'mid_century_lounge_chair', 'modern_arm_chair_01', 'namaqualand_boulder_02', 'namaqualand_boulder_05', 'pachira_aquatica_01', 'plastic_broom', 'searsia_burchellii', 'searsia_lucida', 'tree_small_02', 'wild_rooibos_bush', 'wooden_bowl_01', 'wooden_cutting_board', 'wooden_ladder_02']
 def read(url):
@@ -16,7 +16,7 @@ def save(job):
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'wb').write(read(url))
 def jobs(kind, name):
     f = json.loads(read(f'https://api.polyhaven.com/files/{name}')); at = lambda d, r: d.get(r) or d[sorted(d)[0]]
-    if kind == 'sky': return [(f['hdri'][r]['exr']['url'], f'{OUT}/hdri/{name}_{r}.exr') for r in ('2k', '8k')]
+    if kind == 'sky': return [(f['hdri'][r]['exr']['url'], f'{OUT}/hdri/{name.split("_")[0]}_{r}.exr') for r in ('2k', '8k')]
     if kind == 'material': return [(at(f[m], '2k')['jpg']['url'], f'{OUT}/tex/{name}_{s}.jpg') for m, s in (('Diffuse', 'd'), ('nor_gl', 'n'), ('Rough', 'r'), ('Displacement', 'h')) if m in f]
     e = at(f['blend'], '1k')['blend']; return [(e['url'], f'{OUT}/models/{name}/{name}.blend')] + [(i['url'], f'{OUT}/models/{name}/{p}') for p, i in (e.get('include') or {}).items()]
 if __name__ == '__main__':

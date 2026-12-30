@@ -55,7 +55,7 @@ def build(M):
     col = coll('interior'); rnd = random.Random(2); M['paper'] = paper_mat(); M['ceramic'] = plain('ceramic', '#d9cdbb', .55, bump=.25); M['ceramicd'] = plain('ceramic_dark', '#4c4037', .6, bump=.4); M['black'] = plain('black_glass', '#0d0c0b', .08, spec=.6); M['steel'] = plain('steel', '#9a9286', .28, 1)
     s = N('shade'); M['shade'] = s.done(s.n('AddShader', {0: s.n('BsdfTranslucent', {0: lin('#e9dcc6')}).outputs[0], 1: s.n('BsdfDiffuse', {0: lin('#8d8474')}).outputs[0]}).outputs[0]); M['leather'] = pbr('leather', 'brown_leather', (.9, .9), tint='#d8b08a', val=1.3, sat=.85, nrm=.8)
     M['travi'] = pbr('travertine_in', 'travertine_fine', (2.4, 2.4), src=T, nrm=.5, spec=.5, rmul=.8); M['oakslat'] = pbr('oak_slat', 'oak_veneer_01', (1.1, 1.1), sat=.80, val=.86, rmul=.95, nrm=.5)
-    M['rugm'] = cloth('rug', '#d9ccb6', 'boucle', .8, .9, .012, .3); M['rugm2'] = cloth('rug_bed', '#cdbfaa', 'boucle', .7, .9, .012, .3); M['lime2'] = plain('wardrobe', '#d8ccb9', .62, spec=.3)
+    M['rugm'] = cloth('rug', '#d9ccb6', 'boucle', 1.5, 1., .02, .3, deep=.45); M['rugm2'] = cloth('rug_bed', '#cdbfaa', 'boucle', 1.3, 1., .02, .3, deep=.45); M['lime2'] = plain('wardrobe', '#d8ccb9', .62, spec=.3)
     s = N('art1'); M['art1'] = s.done(s.n('BsdfPrincipled', {'Base Color': s.tex(T + '/art1.jpg', s.n('TexCoord').outputs['UV']).outputs[0], 'Roughness': .8}).outputs[0])
     s = N('art2'); M['art2'] = s.done(s.n('BsdfPrincipled', {'Base Color': s.tex(T + '/art2.jpg', s.n('TexCoord').outputs['UV']).outputs[0], 'Roughness': .8}).outputs[0])
     m = Mesh(); P, n, s_ = rrect(inset=.12, step=.3); m.poly(P, F, M['floor']); m.poly(P, C, M['white'], up=False); m.poly(P, C + .3, M['white'], up=False)

@@ -11,7 +11,7 @@ PLACES = dict(living=(9.4, -6.3), step=(8.1, -7.4), terrace=(7.9, -9.4), hall=(7
 WAYS = '''step-living living-corner step-hall living-hall hall-bar hall-lamp lamp-island bar-island island-stove bar-kitchen kitchen-door door-beyond beyond-bedroom bedroom-window window-balcony
           balcony-rail4 rail4-rail3 rail3-rail2 rail2-terrace terrace-step'''.split()
 # the light of the film, and the same evening an hour later
-NIGHT = dict(skygain=.055, skysat=.7, skytint=(.66, .74, .95), burn=.6, sun=0, lamps=1.0, rooms=1.2)
+NIGHT = dict(skygain=.055, skysat=.7, skytint=(.66, .74, .95), burn=.6, sun=0, lamps=1.7, rooms=1.2)
 LOOK = {'day': dict(ev=.36, dust=0, vig=0, hz=1800, wb=(.90, 1, 1.2), sat=.94, con=1.16, dusk=1.0), 'evening': dict(ev=.80, dust=0, vig=0, hz=1800)}
 R = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]                                             # looking along +y, upright
 def drawing():

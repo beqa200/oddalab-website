@@ -13,9 +13,9 @@ const upright = matchMedia('(max-aspect-ratio: 4/5)'), fine = matchMedia('(hover
 const base = new URL('film/', document.baseURI).href, debug = new URLSearchParams(location.search).has('debug'), root = document.documentElement;
 
 // ---- how the flight lies along the scroll: at how many screens of scroll the camera passes which place (blender/src/flight.py) ----
-const AT = { river: 0, quay: 1.5, garden: 3.1, court: 4.7, rise: 5.9, balcony: 7.6, door: 9.5, raw: 10.4, bare: 12.1, living: 13.4, sunset: 14.4 }, LAST = 14.8;
-// when each caption comes and goes; the last one stays
-const CAPS = [[-1, -0.5, 0.3, 0.7], [1.2, 1.6, 2.35, 2.7], [4.1, 4.5, 5.2, 5.55], [5.95, 6.3, 7.0, 7.3], [7.55, 7.9, 8.5, 8.8], [9.9, 10.25, 10.9, 11.2], [11.65, 12.0, 12.65, 12.95], [13.5, 13.95, 99, 100]];
+const AT = { river: 0, quay: 2.0, garden: 3.0, court: 4.0, rise: 5.0, balcony: 6.3, door: 7.4, raw: 8.1, bare: 11.1, living: 13.6, sunset: 14.8 }, LAST = 15.2;
+// when each caption comes and goes; the last one stays. Between the sixth and the seventh the room is built, and nothing stands in front of it
+const CAPS = [[-1, -0.5, 0.3, 0.7], [1.75, 2.1, 2.7, 3.05], [3.5, 3.85, 4.45, 4.8], [4.95, 5.3, 5.85, 6.15], [6.2, 6.55, 7.1, 7.4], [7.7, 8.0, 8.5, 8.8], [11.5, 11.85, 12.5, 12.85], [13.7, 14.15, 99, 100]];
 const TITLE = [0.42, 0.95];                                          // the title fades on the way to the towers that rise in front of it
 const span = ([a, b, c, d], t) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)));
 

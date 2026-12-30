@@ -2,7 +2,7 @@
 import sys, os, glob, json, math, numpy as np, cv2; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import post
 CPU = {}
-D = dict(dust=.045, ev=.3, haze=1., hz=1800., top=150., air=(1.0, .62, .36), airk=.9, glow=.10, spread=1., wb=(1, 1, 1), con=1.12, sat=1.08, warmhi=.05, coolsh=.03, vig=.16, look='AgX - Medium High Contrast', ca=0, lift=0.0, maxhaze=.92, dusk=.75)
+D = dict(dust=.045, ev=.3, haze=1., hz=1800., top=150., air=(1.0, .62, .36), airk=.9, glow=.10, spread=1., wb=(1, 1, 1), con=1.12, sat=1.08, warmhi=.05, coolsh=.03, vig=.16, look='AgX - Medium High Contrast', ca=0, lift=0.0, sharp=.45, maxhaze=.92, dusk=.75)
 AIR = {}
 def horizon(f):
     """The colour of the sky just over the horizon, all the way round, as the camera of frame f has it: far things fade into it."""
@@ -37,6 +37,11 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
         f = ((1 - np.exp(-np.maximum(d - 25, 0) / o['hz'] * o['haze'])) * o['maxhaze']).astype('f4')
         if frame and frame.get('fstop'): f = follow(f, np.log1p(4 * (rgb @ np.array([.2126, .7152, .0722], 'f4'))))      # the haze follows the edges of the picture
         f = f[..., None]; rgb = rgb * (1 - f) + air * f
+    if frame and frame.get('cloud'):                     # low cloud between the camera and what stands behind it (clouds.py), and the sun itself
+        import clouds
+        D_ = rays(frame, W, H); D_ = D_ / np.linalg.norm(D_, axis=-1, keepdims=True); e, a = math.radians(frame['elev']), math.radians(frame['az']); mu = D_ @ np.array((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)), 'f4'); w = np.degrees(np.arccos(np.clip(mu, -1, 1))).astype('f4'); free = (z > 9e3).astype('f4')
+        k = frame['cloud'].get('disc', 1.); rgb = rgb + (k * (free * 60 * np.clip((.62 - w) / .12, 0, 1) + (.25 + .75 * free) * (2.6 * np.exp(-w / 1.3) + .85 * np.exp(-w / 5) + .28 * np.exp(-w / 14))))[..., None] * np.array((1, .56, .24), 'f4')
+        c, k = clouds.march(frame, z); rgb = rgb * (1 - k) + c; frame['_cover'] = k[..., 0]
     if beam is not None and o['dust']: b = cv2.GaussianBlur(cv2.medianBlur(beam.astype('f4'), 3), (0, 0), 1.3); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC).clip(0)[..., None]; rgb = rgb + o['dust'] * b * np.array([1.0, .60, .30], 'f4')      # sunbeams in the dust of the room
     if o['glow']:
         s = cv2.resize(np.minimum(rgb, 14), (max(1, W // 4), max(1, H // 4)), interpolation=cv2.INTER_AREA); hi = np.maximum(s - 1.1, 0); g = sum(cv2.GaussianBlur(hi, (0, 0), W / 4 * k * o['spread']) * a * np.array(c, 'f4') for k, a, c in ((.004, .5, (1, .9, .8)), (.018, .32, (1, .82, .62)), (.07, .22, (1, .72, .48)))); rgb = rgb + o['glow'] * 3 * cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
@@ -46,6 +51,8 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
     x = l + (x - l) * o['sat']; hi = np.clip((l - .45) / .5, 0, 1); lo = np.clip((.45 - l) / .45, 0, 1); x = x + hi * o['warmhi'] * np.array([.9, .25, -.9], 'f4') + lo * (1 - np.abs(lo * 2 - 1)) * o['coolsh'] * np.array([-.6, .1, .8], 'f4') + o['lift']
     if o['dusk']:                                        # no light blue: what is bluer than red turns to the pale rose grey of dusk, a little darker
         w = np.clip(np.maximum((x[..., 2:] - x[..., :1]) / .10, (np.minimum(x[..., 1:2], x[..., 2:]) - x[..., :1] + .02) / .05), 0, 1); w = w * w * (3 - 2 * w) * o['dusk']; l = (x @ np.array([.2126, .7152, .0722], 'f4'))[..., None]; x = x * (1 - w) + (l * np.array([1.035, .965, .985], 'f4') * .97 + (x - l) * .12) * w
+    if o['sharp']:                                       # the last touch of a lens: fine edges a little crisper, without a halo
+        l = (x @ np.array([.2126, .7152, .0722], 'f4')).astype('f4'); d = l - cv2.GaussianBlur(l, (0, 0), max(.7, W / 3600)); x = x + (o['sharp'] * np.clip(d, -.09, .09))[..., None]
     if o['vig']: yy, xx = np.mgrid[0:H, 0:W]; m = max(W, H); r = (((xx - W / 2) / m) ** 2 + ((yy - H / 2) / m) ** 2) * 4; x = x * (1 - o['vig'] * r[..., None])
     return x.clip(0, 1).astype('f4')
 def picture(p, out=None, q=93, **o):

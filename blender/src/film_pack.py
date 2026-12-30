@@ -6,20 +6,17 @@ import sys, os, glob, json, re, cv2, numpy as np; sys.path.insert(0, os.path.dir
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from PIL import Image
 cv2.setNumThreads(1); SKY = .08; STILLS = ('river', 'quay', 'court', 'rise', 'balcony', 'raw', 'bare', 'living')
-def sweep(z, f, p, new):
-    """Where the room has already changed, 0 to 1 for every point: the change runs through the room from the wall towards the windows, p says how far it is."""
-    import look; H, W = z.shape; X = np.array(f['pos']) + look.rays(f, W, H) * np.minimum(np.nan_to_num(z, nan=60, posinf=60), 60)[..., None]
-    s = np.hypot(X[..., 0] - 5.5, X[..., 1] - .6) if new == 'bare' else .45 * (X[..., 0] - 6) + .95 * (.5 - X[..., 1]); s = s + .16 * np.sin(X[..., 2] * 2.1 + X[..., 0] * .7)
-    s = np.clip(cv2.GaussianBlur(cv2.medianBlur(s.astype('f4'), 5), (0, 0), W / 900), -2, 13); e = -2.2 + p * 17; return np.clip((e - s) / 1.7, 0, 1)
+def dusk(day, night, z, mist, f, p):
+    """Evening into night, p from 0 to 1: the light goes evenly, but every window of the town comes on at its own moment."""
+    import look; H, W = mist.shape; d = cv2.GaussianBlur(cv2.medianBlur((5 + 3000 * np.clip(mist, 0, 1)).astype('f4'), 5), (0, 0), W / 1800); R = look.rays(f, W, H); X = np.array(f['pos']) + R * d[..., None]; c = np.floor(np.stack([X[..., 0] / 9, X[..., 1] / 9, X[..., 2] / 3.5], -1)); h = np.abs(np.sin(c @ np.array((12.9898, 78.233, 37.719))) * 43758.5453) % 1; h = cv2.GaussianBlur(h.astype('f4'), (0, 0), W / 2600)
+    w = np.clip((d - 28) / 15, 0, 1) * np.clip((night.max(-1) - .34) / .16, 0, 1); e = p * p * (3 - 2 * p); m = e * (1 - w) + w * np.clip((p * 1.25 - h * .95) / .12, 0, 1); return day * (1 - m[..., None]) + night * m[..., None]
 def _one(a):
-    of, F, src, out, o = a; import look; x = 0; F.sort(key=lambda f: ('raw', 'bare', 'full').index(f['state']) + (f['sun'] == 0)); I = []
+    of, F, src, out, o = a; import look; F.sort(key=lambda f: f['sun'] == 0); I = []
     for f in F:
         p = f'{src}/{f["name"]}.exr'; rgb, z, mist, _ = look.post.read(p); n = p[:-4] + '.npy'; b = np.load(n) if f.get('beams') and os.path.exists(n) else None; I.append(look.develop(rgb, z, mist, f, b, **{**f['look_'], **o}).astype('f4'))
-    if len(F) == 2 and F[0]['state'] != F[1]['state']:
-        m = sweep(z, F[1], F[1]['share'], F[1]['state']); m = m * m * (3 - 2 * m); edge = (4 * m * (1 - m))[..., None]; x = I[0] * (1 - m[..., None]) + I[1] * m[..., None]; x = x + edge * .10 * np.array([1, .72, .42], 'f4') * (.25 + x)      # a breath of light goes with it
-    else: x = sum(i * f['share'] for i, f in zip(I, F)) / sum(f['share'] for f in F)
-    if F[0]['u'] < SKY:                                  # where the sky is, smooth at the edges of the roofs: the title of the page stands in it
-        m = np.clip((np.clip(mist, 0, 1) - .5) / .47, 0, 1); far = np.where(np.isfinite(z), z, 1e9); m = np.where(cv2.erode(far.astype('f4'), np.ones((3, 3), 'u1')) > 1e4, 1, m); m[cv2.dilate(far.astype('f4'), np.ones((3, 3), 'u1')) < 9e3] = 0; os.makedirs(f'{out}/sky', exist_ok=True); cv2.imwrite(f'{out}/sky/{of}.png', (m * 255 + .5).astype('u1'))
+    x = dusk(I[0], I[1], z, mist, F[0], F[1]['share']) if len(F) == 2 else I[0]
+    if F[0]['u'] < SKY:                                  # where the sky is, smooth at the edges of the roofs and of the clouds: the title of the page stands in it
+        m = np.clip((np.clip(mist, 0, 1) - .5) / .47, 0, 1); far = np.where(np.isfinite(z), z, 1e9); m = np.where(cv2.erode(far.astype('f4'), np.ones((3, 3), 'u1')) > 1e4, 1, m); m[cv2.dilate(far.astype('f4'), np.ones((3, 3), 'u1')) < 9e3] = 0; m = m * (1 - np.clip(F[0].get('_cover', 0 * m), 0, 1)); os.makedirs(f'{out}/sky', exist_ok=True); cv2.imwrite(f'{out}/sky/{of}.png', (m * 255 + .5).astype('u1'))
     x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; cv2.imwrite(f'{out}/{of}.png', (x[..., ::-1].clip(0, 1) * 255 + .5).astype('u1'), [cv2.IMWRITE_PNG_COMPRESSION, 1]); return of     # the noise of one step keeps the sky from showing bands
 def looks(plan):
     """How each picture is developed, as flight.py has it now: the grade can change without a new render."""
@@ -54,7 +51,7 @@ def encode(src, out, plan):
     for kind, key in (('wide', 'w'), ('tall', 't')):
         s = next((q for q in S if q['kind'] == kind), None); N = sorted(glob.glob(f'{src}/{key}[0-9]*.png'))
         if not s or not N: continue
-        assert len(N) == s['n'], (kind, len(N), s['n']); marks = {k: round(v, 5) for k, v in flight.curve(kind == 'tall')[3].items()}; w, h = (int(v) for v in s['size'].split('x')); sets = [('w', (w, h), 80), ('s', (1600, 900), 78)] if kind == 'wide' else [('p', (min(w, 1080), min(w, 1080) * h // w), 78)]
+        assert len(N) == s['n'], (kind, len(N), s['n']); marks = {k: round(v, 5) for k, v in flight.curve(kind == 'tall')[3].items()}; w, h = (int(v) for v in s['size'].split('x')); sets = [('w', (w, h), 82), ('s', (1600, 900), 80)] if kind == 'wide' else [('p', (min(w, 1080), min(w, 1080) * h // w), 80)]
         for d, _, _ in sets: os.makedirs(f'{out}/{d}', exist_ok=True); [os.remove(x) for x in glob.glob(f'{out}/{d}/f*.webp')]
         def one(i):
             im = Image.open(N[i]).convert('RGB')
