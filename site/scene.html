@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">   <!-- a test for the team: one scene of the film -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OddaLab: test scene</title>
+<meta name="theme-color" content="#6d3d36">
+<link rel="icon" type="image/png" href="/brand/favicon.png">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/src/styles.css">
+<link rel="stylesheet" href="/src/scene/scene.css">
+</head>
+<body class="scene">
+<header class="top">
+  <a class="top__logo" href="#top" aria-label="OddaLab, back to the top"><span class="logo" aria-hidden="true"></span></a>
+  <nav class="top__nav" aria-label="Main menu"><a href="film.html#product">Product</a><a href="film.html#how">How it works</a><a href="film.html#about">About us</a><a href="film.html#contact">Contact</a></nav>
+  <a class="top__demo" href="film.html#demo">Request a demo</a>
+</header>
+<main id="top">
+  <section class="reel" aria-label="Flight from the clouds to the house">
+    <div class="reel__stage">
+      <img class="reel__first" src="/scene/first.jpg" alt="Clouds at sunset" width="1920" height="1080" fetchpriority="high">
+      <canvas class="reel__film" aria-hidden="true"></canvas>
+      <div class="reel__shade" aria-hidden="true"></div>
+      <div class="say say--title"><h1><span>Step inside</span> <span>before it’s built.</span></h1><p class="say__go">Scroll to begin</p></div>
+      <div class="say say--two"><h2>Every home<br>starts as a plan.</h2></div>
+      <div class="say say--three"><h2>Buyers choose<br>while you build.</h2><p>We turn your drawings into a home people can walk through, before the first brick.</p></div>
+      <p class="reel__note">Sample building, for illustration</p>
+    </div>
+  </section>
+</main>
+<script type="module" src="/src/scene/scene.js"></script>
+</body>
+</html>
