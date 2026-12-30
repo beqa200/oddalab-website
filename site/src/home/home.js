@@ -39,7 +39,7 @@ async function play() {
   }
   function measure() { S.vw = stage.clientWidth || root.clientWidth; S.vh = stage.clientHeight; section.style.height = `${Math.round((LAST + 2) * S.vh)}px`; top = site.getBoundingClientRect().top + scrollY; if (reel) { size(); words(); } wake(); }
   function size() {
-    const k = Math.min(devicePixelRatio || 1, 2), most = reel.kind === 'tall' ? 1300 : 2880, w = Math.round(Math.min(S.vw * k, most) * S.scale), h = Math.round(w * S.vh / S.vw), c = reel.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const k = Math.min(devicePixelRatio || 1, 2), most = reel.kind === 'tall' ? 1300 : 3456, w = Math.round(Math.min(S.vw * k, most) * S.scale), h = Math.round(w * S.vh / S.vw), c = reel.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     reel.choose(Math.max(S.vw, S.vh * reel.size[0] / reel.size[1]) * k, /2g|3g/.test(navigator.connection?.effectiveType || '') || navigator.connection?.downlink < 6);
   }
   // the title as a picture for the sky behind the towers, drawn exactly where the page has it
@@ -72,8 +72,14 @@ async function play() {
     }
     if (!still || !calm || more || (reel && !shown)) wake();
   }
-  // if the machine cannot keep up, the picture gives way before the movement does
-  let slow = 0, seen = 0; function watch(now) { const gap = now - seen; seen = now; if (gap > 200) return; slow = slow * 0.95 + (gap > 26 ? 0.05 : 0); if (slow > 0.6 && S.scale > 0.55) { S.scale *= 0.8; slow = 0; size(); } }
+  // If the machine cannot keep up, the picture gives way before the movement does. But only when that helps: a screen that is
+  // drawn 30 times a second (a Mac saving battery) looks slow too, and a smaller picture would only make it soft.
+  let seen = 0, sum = 0, count = 0, before = 0, settled = false;
+  function watch(now) {
+    const gap = now - seen; seen = now; if (settled || gap > 200) return; sum += gap; if (++count < 40) return; const mean = sum / count; sum = count = 0;
+    if (before && mean > before * 0.85) { S.scale = Math.min(1, S.scale / 0.8); settled = true; size(); return; }
+    before = 0; if (mean > 26 && S.scale > 0.65) { before = mean; S.scale *= 0.8; size(); }
+  }
   function wake() { if (!raf && live) raf = requestAnimationFrame(frame); }
 
   addEventListener('scroll', wake, { passive: true });
