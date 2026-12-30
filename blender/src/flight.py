@@ -47,7 +47,7 @@ def frames(n, tall=False, us=None, w=2560, h=1440, spp=16):
         if into[i] > 0 or u[i] > nm['balcony']: fr['beams'] = 1
         for state, sh in share.items():
             if sh < .004: continue
-            e = float(into[i]); room = dict(wb=(1 - .06 * e, 1, 1 + .12 * e), con=1.12 + .08 * e); lk = dict(room, **dict(raw=dict(ev=.3 + .25 * e, dust=.0028 * e), bare=dict(ev=-.10, dust=.0015), full=dict(ev=.06, dust=.001), night=dict(ev=.6, dust=0, wb=(1, 1, 1), con=1.12))[state]); lk['hz'] = 1800 + 900 * float(far[i]); lk['ev'] = round(lk['ev'] - .12 * float(far[i]), 4)
+            e = float(into[i]); room = dict(wb=(1 - .10 * e, 1, 1 + .20 * e), sat=1.08 - .14 * e, con=1.12 + .08 * e); lk = dict(room, **dict(raw=dict(ev=.3 + .25 * e, dust=.0028 * e), bare=dict(ev=-.10, dust=.0015), full=dict(ev=.06, dust=.001), night=dict(ev=.6, dust=0, wb=(1, 1, 1), con=1.12))[state]); lk['hz'] = 1800 + 900 * float(far[i]); lk['ev'] = round(lk['ev'] - .12 * float(far[i]), 4)
             if state == 'night': out.append(dict(fr, **NIGHT, name=name + ('' if sh > .996 else '.night'), state='full', beams=0, share=round(sh, 4), look_=lk)); continue
             out.append(dict(fr, name=name + ('' if sh > .996 else '.' + state), state=state, share=round(sh, 4), lamps=round(1.0 + (.4 * float(ss(nm['balcony'], nm['raw'], u[i])) if state == 'raw' else 0), 4), look_=lk))
     return out, nm, total

@@ -6,7 +6,7 @@
 import { t, onLangChange } from '../i18n.js';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
-const ROOMS = { living: { at: 'living', yaw: 24 }, kitchen: { at: 'kitchen', yaw: -14 }, bedroom: { at: 'bedroom', yaw: -72 }, terrace: { at: 'terrace', yaw: 164 } };
+const ROOMS = { living: { at: 'living', yaw: 64 }, kitchen: { at: 'kitchen', yaw: 14 }, bedroom: { at: 'bedroom', yaw: -80 }, terrace: { at: 'terrace', yaw: 116 } };
 const ROOM = { step: 'living', hall: 'living', corner: 'living', lamp: 'living', bar: 'kitchen', island: 'kitchen', stove: 'kitchen', door: 'kitchen', beyond: 'bedroom', window: 'bedroom', balcony: 'terrace', rail2: 'terrace', rail3: 'terrace', rail4: 'terrace' };
 const VS = '#version 300 es\nin vec2 a;out vec2 q;void main(){q=a;gl_Position=vec4(a,0,1);}';
 const FS = `#version 300 es

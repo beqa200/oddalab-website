@@ -13,7 +13,7 @@ def one(a):
     A, B = (look.post.read(f'{src}/{n}.{s}.exr') for s in 'ab'); f = json.load(open(f'{src}/{n}.a.json')); w = A[0].shape[1]; W = 2 * (w - places.OVER); m = 2 * w - W; k = np.linspace(0, 1, m, dtype='f4')     # the overlap, straight ahead
     def join(a, b): t = k if a.ndim == 2 else k[:, None]; return np.concatenate([a[:, :-m], a[:, -m:] * (1 - t) + b[:, :m] * t, b[:, m:]], 1)
     rgb, z, mist = [join(np.minimum(np.nan_to_num(a, nan=0, posinf=9e4), 9e4), np.minimum(np.nan_to_num(b, nan=0, posinf=9e4), 9e4)) for a, b in zip(A[:3], B[:3])]; e = PAD / W * 2 * np.pi
-    x = look.develop(round_(rgb), round_(z), round_(mist), dict(f, lon=(-np.pi - e, np.pi + e)), None, **f['look_'])[:, PAD:-PAD]; i = (x * 255 + .5).astype('u1'); size = 0
+    x = look.develop(round_(rgb), round_(z), round_(mist), dict(f, lon=(-np.pi - e, np.pi + e)), None, **places.LOOK[l])[:, PAD:-PAD]; i = (x * 255 + .5).astype('u1'); size = 0
     for t in range(4):
         q = i[:, t * W // 4:(t + 1) * W // 4]
         for s, z_, qu in (('b', (1280, 1920), 56), ('s', (1024, 1536), 56)): im = Image.fromarray(q); (im if im.size == z_ else im.resize(z_, Image.LANCZOS)).save(f'{d}/{s}{t}.avif', quality=qu, speed=6); size += os.path.getsize(f'{d}/{s}{t}.avif')
