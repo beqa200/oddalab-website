@@ -50,7 +50,7 @@ def flow(names, out, tw, th, cols):
         for k, v in enumerate(T): v = np.clip(v, -s, s); e = np.sign(v) * np.sqrt(np.abs(v) / s); A[y + k // 2 * th:y + k // 2 * th + th, x + k % 2 * tw:x + k % 2 * tw + tw] = np.clip(np.round(128 + e * 127), 1, 255)
     Image.fromarray(A).convert('RGB').save(out, quality=94, method=4); return dict(tile=[tw, th], columns=cols, most=most)
 def encode(src, out, plan):
-    import flight; S = json.load(open(plan))['sets']; info = {}; os.makedirs(out, exist_ok=True)
+    import flight; S = json.load(open(plan))['sets']; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}      # one kind can be packed without the other
     for kind, key in (('wide', 'w'), ('tall', 't')):
         s = next((q for q in S if q['kind'] == kind), None); N = sorted(glob.glob(f'{src}/{key}[0-9]*.png'))
         if not s or not N: continue
