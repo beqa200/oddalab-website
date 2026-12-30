@@ -2,7 +2,7 @@
 import sys, os, glob, json, math, numpy as np, cv2; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import post
 CPU = {}
-D = dict(dust=.045, ev=.3, haze=1., hz=1800., top=150., air=(1.0, .62, .36), airk=.9, glow=.10, spread=1., wb=(1, 1, 1), con=1.12, sat=1.08, warmhi=.05, coolsh=.03, vig=.16, look='AgX - Medium High Contrast', ca=0, lift=0.0, maxhaze=.92)
+D = dict(dust=.045, ev=.3, haze=1., hz=1800., top=150., air=(1.0, .62, .36), airk=.9, glow=.10, spread=1., wb=(1, 1, 1), con=1.12, sat=1.08, warmhi=.05, coolsh=.03, vig=.16, look='AgX - Medium High Contrast', ca=0, lift=0.0, maxhaze=.92, dusk=.75)
 AIR = {}
 def horizon(f):
     """The colour of the sky just over the horizon, all the way round, as the camera of frame f has it: far things fade into it."""
@@ -15,8 +15,13 @@ def horizon(f):
         q = np.r_[c, c, c]; AIR[k] = cv2.GaussianBlur(q.astype('f4'), (1, 0) if 0 else (1, 121), 24)[720:1440]
     return AIR[k]
 def rays(f, W, H):
+    if f.get('pano'):                                    # everything round one point
+        lon, lat = [np.linspace(q[0] + (q[1] - q[0]) / n / 2, q[1] - (q[1] - q[0]) / n / 2, n) for q, n in ((f['lon'], W), (f['lat'][::-1], H))]; return np.stack([np.sin(lon)[None] * np.cos(lat)[:, None], np.cos(lon)[None] * np.cos(lat)[:, None], np.sin(lat)[:, None] + 0 * lon[None]], -1)
     F = np.subtract(f['look'], f['pos']) if 'rot' not in f else -np.array(f['rot'])[:3, 2]; F = F / np.linalg.norm(F); r = np.cross(F, (0, 0, 1)); r /= np.linalg.norm(r); u = np.cross(r, F); t = math.tan(math.radians(f['fov'] / 2)); x = (np.arange(W) + .5) / W * 2 - 1; y = (1 - (np.arange(H) + .5) / H * 2) * H / W + 2 * f.get('shift', 0)
     return F + (x[None, :, None] * r + y[:, None, None] * u) * t
+def follow(p, g, r, eps=2e-3):
+    """Guided filter: p, smoothed, but with the edges of g."""
+    b = lambda a: cv2.boxFilter(a.astype('f4'), -1, (2 * r + 1,) * 2); mg, mp = b(g), b(p); k = (b(g * p) - mg * mp) / (b(g * g) - mg * mg + eps); return np.clip(b(k) * g + b(mp - k * mg), 0, 1)
 def develop(rgb, z, mist=None, frame=None, beam=None, **o):
     o = {**D, **o}; H, W = rgb.shape[:2]; rgb = np.nan_to_num(rgb, nan=0, posinf=60) * np.array(o['wb'], 'f4')
     if o['haze'] and mist is not None:                   # air: a layer of haze over the town, seen through more of it the farther and the lower one looks
@@ -25,7 +30,9 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
         d = cv2.GaussianBlur(np.minimum(5 + 3000 * np.clip(mist, 0, 1), cv2.dilate(q, np.ones((5, 5), 'u1'))), (0, 0), .9); D_ = rays(frame, W, H) if frame else None
         if frame: el = np.maximum(D_[..., 2] / np.linalg.norm(D_, axis=-1), .012); d = np.minimum(d, o['top'] / el); az = np.degrees(np.arctan2(D_[..., 1], D_[..., 0])); air = horizon(frame)[((az + 180) * 2).astype(int) % 720] * o['airk']
         else: air = np.array(o['air'], 'f4') * .55
-        f = ((1 - np.exp(-np.maximum(d - 25, 0) / o['hz'] * o['haze'])) * o['maxhaze'])[..., None].astype('f4'); rgb = rgb * (1 - f) + air * f
+        f = ((1 - np.exp(-np.maximum(d - 25, 0) / o['hz'] * o['haze'])) * o['maxhaze']).astype('f4')
+        if frame and frame.get('fstop'): f = follow(f, np.log1p(4 * (rgb @ np.array([.2126, .7152, .0722], 'f4'))), max(2, round(W / 320)))      # out of focus, the depth is grainy: let the haze follow the edges of the picture instead
+        f = f[..., None]; rgb = rgb * (1 - f) + air * f
     if beam is not None and o['dust']: b = cv2.GaussianBlur(cv2.medianBlur(beam.astype('f4'), 3), (0, 0), 1.3); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC).clip(0)[..., None]; rgb = rgb + o['dust'] * b * np.array([1.0, .60, .30], 'f4')      # sunbeams in the dust of the room
     if o['glow']:
         s = cv2.resize(np.minimum(rgb, 14), (max(1, W // 4), max(1, H // 4)), interpolation=cv2.INTER_AREA); hi = np.maximum(s - 1.1, 0); g = sum(cv2.GaussianBlur(hi, (0, 0), W / 4 * k * o['spread']) * a * np.array(c, 'f4') for k, a, c in ((.004, .5, (1, .9, .8)), (.018, .32, (1, .82, .62)), (.07, .22, (1, .72, .48)))); rgb = rgb + o['glow'] * 3 * cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
@@ -33,7 +40,9 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
     l = x @ np.array([.2126, .7152, .0722], 'f4'); l = l[..., None]
     if o['con'] != 1: y = l + 1e-4; q = .42 * (y / .42) ** o['con']; q = np.where(y > .42, 1 - (1 - .42) * ((1 - y).clip(0) / (1 - .42)) ** o['con'], q); x = x * (q / y); l = q
     x = l + (x - l) * o['sat']; hi = np.clip((l - .45) / .5, 0, 1); lo = np.clip((.45 - l) / .45, 0, 1); x = x + hi * o['warmhi'] * np.array([.9, .25, -.9], 'f4') + lo * (1 - np.abs(lo * 2 - 1)) * o['coolsh'] * np.array([-.6, .1, .8], 'f4') + o['lift']
-    if o['vig']: yy, xx = np.mgrid[0:H, 0:W]; r = ((xx / W - .5) ** 2 + ((yy / H - .5) * H / W) ** 2) * 4; x = x * (1 - o['vig'] * r[..., None])
+    if o['dusk']:                                        # no light blue: what is bluer than red turns to the pale rose grey of dusk, a little darker
+        w = np.clip(np.maximum((x[..., 2:] - x[..., :1]) / .10, (np.minimum(x[..., 1:2], x[..., 2:]) - x[..., :1] + .02) / .05), 0, 1); w = w * w * (3 - 2 * w) * o['dusk']; l = (x @ np.array([.2126, .7152, .0722], 'f4'))[..., None]; x = x * (1 - w) + (l * np.array([1.035, .965, .985], 'f4') * .97 + (x - l) * .12) * w
+    if o['vig']: yy, xx = np.mgrid[0:H, 0:W]; m = max(W, H); r = (((xx - W / 2) / m) ** 2 + ((yy - H / 2) / m) ** 2) * 4; x = x * (1 - o['vig'] * r[..., None])
     return x.clip(0, 1).astype('f4')
 def picture(p, out=None, q=93, **o):
     rgb, z, mist, _ = post.read(p); j = p[:-4] + '.json'; n = p[:-4] + '.npy'; fr = json.load(open(j)) if os.path.exists(j) else None; x = develop(rgb, z, mist, fr, np.load(n) if os.path.exists(n) and fr and fr.get('beams') else None, **{**((fr or {}).get('look_') or {}), **o}); i = (x * 255 + .5).astype('uint8')

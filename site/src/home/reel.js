@@ -1,0 +1,85 @@
+// The film: single pictures (public/film, made by blender/src/film_pack.py) that the scroll plays. All of them are fetched,
+// first a few along the whole way, then those ahead of the visitor; only the ones near the screen are kept unpacked.
+// Between two pictures both are bent along the way every point goes (flow-*.webp) until they lie on each other, so there is
+// no double image however slowly one scrolls. The big title stands in the sky behind the towers: the first pictures carry in
+// their alpha channel where the sky is (see SKY).
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const able = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
+
+export class Reel {
+  constructor(canvas, base, data, kind, wake) {
+    this.canvas = canvas; this.base = base; this.kind = kind; this.data = data; this.n = data.frames; this.marks = data.marks; this.wake = wake; this.size = data.size;
+    this.blobs = []; this.open = new Map(); this.busy = 0; this.at = 0; this.way = 1; this.paused = false; this.stopped = false; this.glass = glass(canvas); this.set = '';
+    fetch(`${base}flow-${kind}.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })).then((b) => { this.glass.flow(b, data.flow); wake(); }).catch(() => {});
+  }
+  // w: large, s: for small windows on simple screens and slow lines, p: upright
+  choose(px, slow) { const set = this.kind === 'tall' ? 'p' : slow || px < 1700 ? 's' : 'w'; if (set !== this.set) { this.set = set; this.blobs = []; for (const b of this.open.values()) b?.close(); this.open = new Map(); this.glass.clear(); this.load(); } }
+  file(i) { return `${this.base}${this.set}/f${String(i).padStart(3, '0')}.webp`; }
+  async load() {
+    const set = this.set, into = this.blobs, asked = new Set(), n = this.n, first = [0, 1, 2, 3], few = []; for (let i = 0; i < n; i += 8) few.push(i); few.push(n - 1);
+    // the first pictures; one in eight along the way; then whatever is nearest ahead of the visitor
+    const next = () => { for (const l of [first, few]) while (l.length) { const i = l.shift(); if (!asked.has(i)) return i; } for (let d = 0; d < n; d++) for (const i of [this.at + d * this.way, this.at - (d >> 2) * this.way]) if (i >= 0 && i < n && !asked.has(i)) return i; for (let i = 0; i < n; i++) if (!asked.has(i)) return i; return -1; };
+    const work = async () => {
+      while (this.set === set && !this.stopped) {
+        if (this.paused) { await new Promise((r) => setTimeout(r, 300)); continue; } const i = next(); if (i < 0) return; asked.add(i);
+        for (let k = 0; k < 4 && !into[i]; k++) { try { const r = await fetch(this.file(i)); if (r.ok) into[i] = await r.blob(); else throw 0; } catch { await new Promise((r) => setTimeout(r, 400 * (k + 1))); } if (this.set !== set) return; }
+        if (Math.abs(i - this.at) < 10 || i < 4) this.wake();
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, work));
+  }
+  get loaded() { let k = 0; for (const b of this.blobs) if (b) k++; return k / this.n; }
+  // unpack what lies round the place p, the nearest first, and put away what is far
+  around(p, v) {
+    const near = 3, far = this.set === 'w' ? 9 : 12, mine = this.open, way = this.way = v >= 0 ? 1 : -1, want = []; this.at = Math.floor(p);
+    for (let d = 0; d <= far; d++) for (const i of [Math.floor(p) + d * way, Math.floor(p) - d * way]) if (i >= 0 && i < this.n && (d <= near || (i - p) * way > 0) && this.blobs[i] && !mine.has(i) && !want.includes(i)) want.push(i);
+    for (const i of want) { if (this.busy >= 6) break; this.busy++; mine.set(i, null); createImageBitmap(this.blobs[i], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then((b) => { if (mine === this.open) mine.set(i, b); else b.close(); this.wake(); }, () => mine.delete(i)).finally(() => { this.busy--; this.wake(); }); }
+    for (const [i, b] of mine) if (b && Math.abs(i - p) > far + 2) { b.close(); mine.delete(i); }
+  }
+  best(i, side) { for (let j = i; j >= 0 && j < this.n; j += side) if (this.open.get(j)) return j; return -1; }
+  // what part of the picture is on the screen, as shares of the picture; lean: how far the pointer moves it, from -1 to 1
+  cut([lx, ly]) { const [w, h] = this.size, W = this.canvas.width, H = this.canvas.height, s = Math.max(W / w, H / h) * 1.012, cw = W / (w * s), ch = H / (h * s); return [(1 - cw) / 2 + clamp(lx * 0.006, -(1 - cw) / 2, (1 - cw) / 2), (1 - ch) / 2 + clamp(ly * 0.006, -(1 - ch) / 2, (1 - ch) / 2), cw, ch]; }
+  // p: the place among the pictures; title: how much of it is seen. Says whether there was anything to draw
+  draw(p, v, lean, title) {
+    this.around(p, v); const i = Math.min(Math.floor(p), this.n - 2), f = clamp(p - i), A = this.open.get(i), B = this.open.get(i + 1), cut = this.cut(lean); let ok = false;
+    if (A && B) { this.glass.draw(i, A, i + 1, B, f, cut, title); ok = true; } else { const near = f < 0.5 ? this.best(i, -1) : this.best(i + 1, 1), j = near >= 0 ? near : Math.max(this.best(i, -1), this.best(i + 1, 1)); if (j >= 0) { this.glass.draw(j, this.open.get(j), j, this.open.get(j), 0, cut, title); ok = true; } }
+    const next = v >= 0 ? i + 2 : i - 1; if (ok) this.glass.ahead(next, this.open.get(next)); return ok;
+  }
+  stop() { this.stopped = true; for (const b of this.open.values()) b?.close(); this.open = new Map(); this.glass.lose(); }
+}
+
+function glass(c) {
+  const g = c.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!g) throw new Error('no WebGL 2');
+  const VS = `#version 300 es
+  out vec2 q; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); q=vec2(p.x,1.-p.y); gl_Position=vec4(p*2.-1.,0.,1.); }`;
+  const FS = `#version 300 es
+  precision highp float; in vec2 q; out vec4 o; uniform sampler2D a,b,m,w; uniform vec4 cut,box; uniform vec2 tile,cells,size; uniform float f,most,title;
+  float part(vec2 p,vec2 k){ vec2 c=clamp(p*size,vec2(.5),size-.5); float v=(texture(m,(tile+k*size+c)/cells).r*255.-128.)/127.; return v*abs(v)*most; }
+  float grain(vec2 p){ vec3 h=fract(vec3(p.xyx)*.1031); h+=dot(h,h.yzx+33.33); return fract((h.x+h.y)*h.z); }
+  void main(){ vec2 p=cut.xy+q*cut.zw; vec4 c; if(f<=0.||most<=0.) c=mix(texture(a,p),texture(b,p),step(.5,f)); else {
+      vec2 u=vec2(part(p,vec2(0.,0.)),part(p,vec2(1.,0.))), v=vec2(part(p,vec2(0.,1.)),part(p,vec2(1.,1.)));
+      c=mix(texture(a,p-(1.-f)*f*u+f*f*v),texture(b,p+(1.-f)*(1.-f)*u-f*(1.-f)*v),f); }
+    if(title>0.){ vec2 t=(q-box.xy)/box.zw; if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){ float sky=smoothstep(.55,.97,c.a); c.rgb=mix(c.rgb,vec3(.992,.965,.918),texture(w,t).r*sky*title); } }
+    float n=grain(gl_FragCoord.xy)+grain(gl_FragCoord.xy+91.7)-1.; o=vec4(c.rgb+n*.018*(1.-.6*dot(c.rgb,vec3(.3,.6,.1))),1.); }`;         // a little grain, as on film
+  const make = (t, s) => { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(h)); return h; };
+  const P = g.createProgram(); g.attachShader(P, make(g.VERTEX_SHADER, VS)); g.attachShader(P, make(g.FRAGMENT_SHADER, FS)); g.linkProgram(P); g.useProgram(P); g.bindVertexArray(g.createVertexArray()); const u = Object.fromEntries(['a', 'b', 'm', 'w', 'cut', 'box', 'tile', 'cells', 'size', 'f', 'most', 'title'].map((n) => [n, g.getUniformLocation(P, n)]));
+  ['a', 'b', 'm', 'w'].forEach((n, k) => g.uniform1i(u[n], k));
+  const sheet = () => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
+  g.activeTexture(g.TEXTURE0); const pool = Array.from({ length: 6 }, () => ({ t: sheet(), i: -1, used: 0 })), map = sheet(), words = sheet(); let way = null, clock = 0, fresh = false, box = null;
+  g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
+  const tex = (i, bitmap) => { let s = pool.find((x) => x.i === i); if (!s) { s = pool.reduce((x, y) => (y.used < x.used ? y : x)); s.i = i; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, s.t); fresh = true; g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, bitmap); }   // RGBA: as RGB the picture is converted first, three times slower on a Mac
+    s.used = ++clock; return s.t; };
+  return {
+    flow(b, meta) { g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, map); g.texImage2D(g.TEXTURE_2D, 0, g.RGB8, g.RGB, g.UNSIGNED_BYTE, b); way = { ...meta, w: b.width, h: b.height }; b.close(); },
+    // the title as a picture, and where it stands: left, top, width, height as shares of the screen
+    words(pic, at) { box = at; if (!pic) return; g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, words); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, pic); g.uniform4fv(u.box, at); },
+    clear() { for (const s of pool) { s.i = -1; s.used = 0; } },
+    lose() { g.getExtension('WEBGL_lose_context')?.loseContext(); },
+    ahead(i, bitmap) { if (!fresh && bitmap) tex(i, bitmap); },                           // hands the card the picture that comes next, in a frame that had nothing new to load
+    draw(i, A, j, B, f, cut, title) {
+      fresh = false; const a = tex(i, A), b = tex(j, B); g.viewport(0, 0, c.width, c.height); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, b); g.uniform4fv(u.cut, cut); g.uniform1f(u.f, f); g.uniform1f(u.title, box ? title : 0);
+      if (way && i !== j) { const [w, h] = way.tile; g.uniform2f(u.size, w, h); g.uniform2f(u.cells, way.w, way.h); g.uniform2f(u.tile, i % way.columns * w * 2, Math.floor(i / way.columns) * h * 2); g.uniform1f(u.most, way.most[i]); } else g.uniform1f(u.most, 0);
+      g.drawArrays(g.TRIANGLES, 0, 3);
+    },
+  };
+}
