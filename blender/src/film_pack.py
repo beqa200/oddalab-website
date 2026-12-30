@@ -2,14 +2,18 @@
 Usage: film_pack.py develop <dir of exr> <dir of png> <film.json of parts.py> [look.py options]     grades every picture; where the room changes, mixes the two states
        film_pack.py encode <dir of png> <out dir> <film.json of parts.py>   writes w/ and s/ (large and small, wide), p/ (upright), flow-*.webp, film.json
        film_pack.py stills <dir of exr> <out dir>                           the single pictures of the second part into still/"""
-import sys, os, glob, json, re, cv2, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, glob, json, re, math, cv2, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from PIL import Image
 cv2.setNumThreads(1); SKY = .08; STILLS = ('river', 'quay', 'court', 'rise', 'balcony', 'raw', 'bare', 'living')
 def dusk(day, night, z, mist, f, p):
     """Evening into night, p from 0 to 1: the light goes evenly, but every window of the town comes on at its own moment."""
-    import look; H, W = mist.shape; d = cv2.GaussianBlur(cv2.medianBlur((5 + 3000 * np.clip(mist, 0, 1)).astype('f4'), 5), (0, 0), W / 1800); R = look.rays(f, W, H); X = np.array(f['pos']) + R * d[..., None]; c = np.floor(np.stack([X[..., 0] / 9, X[..., 1] / 9, X[..., 2] / 3.5], -1)); h = np.abs(np.sin(c @ np.array((12.9898, 78.233, 37.719))) * 43758.5453) % 1; h = cv2.GaussianBlur(h.astype('f4'), (0, 0), W / 2600)
-    w = np.clip((d - 28) / 15, 0, 1) * np.clip((night.max(-1) - .34) / .16, 0, 1); e = p * p * (3 - 2 * p); m = e * (1 - w) + w * np.clip((p * 1.25 - h * .95) / .12, 0, 1); return day * (1 - m[..., None]) + night * m[..., None]
+    import look; H, W = mist.shape; e = p * p * (3 - 2 * p); y = night.max(-1).astype('f4'); house = cv2.erode((np.clip(mist, 0, 1) < .8).astype('u1'), np.ones((3, 3), 'u1')) * (5 + 3000 * mist > 30)
+    lit = np.clip((y - cv2.GaussianBlur(y, (0, 0), W / 150) - .05) / .12, 0, 1) * house; n, L, _, C = cv2.connectedComponentsWithStats((lit > .25).astype('u1'))      # every lit window is one patch
+    R = look.rays(f, W, H); i = C[:, ::-1].round().astype(int); r = R[i[:, 0].clip(0, H - 1), i[:, 1].clip(0, W - 1)]; r = r / np.linalg.norm(r, axis=-1, keepdims=True); az, el = np.arctan2(r[:, 1], r[:, 0]), np.arcsin(r[:, 2]); h = np.arccos(np.cos(az * 170 + 2.3 * np.sin(el * 310) + el * 90)) / math.pi      # its moment follows from the direction it is seen in, so it stays the same while the camera moves
+    on = np.clip((p * 1.2 - h * .95) / .16, 0, 1); on[0] = 0; w = cv2.dilate((L > 0).astype('f4'), np.ones((3, 3), 'u1')); k = (1 - w)[..., None]; q = lambda x: cv2.GaussianBlur(x.astype('f4'), (0, 0), W / 260); g = q(k)[..., None]
+    dark = np.where(w[..., None] > 0, np.minimum(night, q(night * k) / np.maximum(g, 1e-3)), night); t = cv2.GaussianBlur(cv2.dilate(np.where(L > 0, on[L], 0).astype('f4'), np.ones((3, 3), 'u1')), (0, 0), W / 2400)      # the town with its lamps out, and the light that each window adds
+    return day * (1 - e) + dark * e + (night - dark) * (t * (.55 + .45 * e))[..., None]
 def _one(a):
     of, F, src, out, o = a; import look; F.sort(key=lambda f: f['sun'] == 0); I = []
     for f in F:
