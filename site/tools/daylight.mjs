@@ -1,0 +1,6 @@
+// The two pictures of the slider between day and evening: the same place of the walk (src/film/visit.js), in both lights.
+// Usage: node tools/daylight.mjs <address of film.html?debug> <out dir> [room]
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/')('playwright'), [,, url, out, room = 'living'] = process.argv;
+const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await br.newPage({ viewport: { width: 1920, height: 1080 } });
+await pg.goto(url); await pg.waitForFunction(() => window.__film || document.documentElement.classList.contains('is-still')); await pg.evaluate((r) => { document.querySelector('[data-look]').dataset.look = r; document.querySelector('[data-look]').click(); }, room); await pg.waitForSelector('.look.is-in', { timeout: 60000 }); await pg.addStyleTag({ content: '.look > :not(canvas){display:none!important}' }); await pg.waitForTimeout(3500);
+await pg.locator('.look canvas').screenshot({ path: `${out}/day.png` }); await pg.evaluate(() => document.querySelector('.look__light').click()); await pg.waitForTimeout(6000); await pg.locator('.look canvas').screenshot({ path: `${out}/evening.png` }); await br.close();

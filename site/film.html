@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">   <!-- a draft for the team -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OddaLab: step inside before it’s built</title>
+<meta name="description" content="OddaLab makes 3D models of buildings and apartment tours in the browser, for residential developers who sell before construction ends.">
+<meta name="theme-color" content="#3a2a22">
+<link rel="icon" type="image/png" href="/brand/favicon.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<!-- the first picture and the headline's typeface are on screen before anything else is asked for -->
+<link rel="preload" as="image" type="image/avif" href="/film/draft/wide/sky/first.avif" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="/film/draft/tall/sky/first.avif" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/src/styles.css">
+<link rel="stylesheet" href="/src/draft/draft.css">
+<script>document.documentElement.className = 'js';</script>
+</head>
+<body class="draft">
+<a class="skip-link" href="#product" data-i18n="skip">Skip to the content</a>
+
+<header class="bar" id="top">
+  <a class="bar__logo" href="#top" aria-label="OddaLab, back to the top" data-i18n-attr="aria-label:logo.label"><span class="logo" aria-hidden="true"></span></a>
+  <nav class="bar__nav" id="site-menu" aria-label="Main menu" data-i18n-attr="aria-label:nav.label">
+    <a href="#top" data-i18n="nav.tour">3D tour</a>
+    <a href="#product" data-i18n="nav.product">Product</a>
+    <a href="#how" data-i18n="nav.how">How it works</a>
+    <a href="#about" data-i18n="nav.about">About us</a>
+    <a href="#contact" data-i18n="nav.contact">Contact</a>
+  </nav>
+  <div class="bar__end">
+    <div class="lang" id="lang-switch" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label" data-active="en">
+      <button type="button" data-lang="en" lang="en" aria-pressed="true" aria-label="English">Eng</button>
+      <button type="button" data-lang="ka" lang="ka" aria-pressed="false" aria-label="ქართული">ქარ</button>
+    </div>
+    <a class="btn btn--bar" href="#demo" aria-label="Request a demo" data-i18n-attr="aria-label:cta.demo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg><span data-i18n="cta.demo">Request a demo</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Main menu" data-i18n-attr="aria-label:nav.label"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h16M4 15.5h16"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- Part 1: the film. It stays on the screen while the page scrolls past it, and the scroll plays it (src/draft/draft.js). -->
+  <section class="film" aria-label="3D tour" data-i18n-attr="aria-label:nav.tour">
+    <div class="film__stage">
+      <div class="film__picture" aria-hidden="true">
+        <picture class="film__poster"><source type="image/avif" media="(max-aspect-ratio: 4/5)" srcset="/film/draft/tall/sky/first.avif"><source type="image/avif" srcset="/film/draft/wide/sky/first.avif"><source media="(max-aspect-ratio: 4/5)" srcset="/film/draft/still/clouds-m.jpg"><img src="/film/draft/still/clouds.jpg" alt="" width="1920" height="1080"></picture>
+        <div class="film__shade"></div>
+        <div class="film__tag"><b>3</b><span><span data-i18n="unit.name">Apartment 301</span>, <span data-i18n="unit.tag">Available</span></span></div>
+        <div class="film__dip"></div>
+        <ol class="film__ticks"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+      </div>
+
+      <div class="cap cap--title" data-still="clouds">
+        <h1><span class="line" data-i18n="hero.h1a">Step inside</span> <span class="line" data-i18n="hero.h1b">before it’s built.</span></h1>
+        <div class="cap__foot">
+          <p data-i18n="hero.p">Explore the apartment in your browser. OddaLab turns an apartment plan into a tour your buyers can walk through on your own website.</p>
+          <p class="cap__act"><button class="btn btn--light" type="button" data-look="living"><span data-i18n="look.self">Walk by yourself</span></button> <span class="cap__go"><span data-i18n="film.go">Scroll to begin</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></p>
+        </div>
+      </div>
+      <div class="cap" data-still="land">
+        <h2 data-i18n="film.2h">Every home starts as a plan.</h2>
+        <p data-i18n="film.2p">We turn the drawings into a 3D model, with its hillside, its garden and its light.</p>
+      </div>
+      <div class="cap" data-still="pond">
+        <h2 data-i18n="film.3h">Buyers choose while you build.</h2>
+        <p data-i18n="film.3p">The model opens in the browser, on your own website.</p>
+      </div>
+      <div class="cap" data-still="floors">
+        <h2 data-i18n="floors.h2">Pick a floor. Find the apartment.</h2>
+      </div>
+      <div class="cap" data-still="balcony">
+        <h2 data-i18n="film.5h">See what is available.</h2>
+        <p class="cap__unit"><b data-i18n="unit.name">Apartment 301</b> <span data-i18n="unit.meta">Floor 3, 3 bedrooms, 120 m²</span> <i data-i18n="unit.tag">Available</i></p>
+      </div>
+      <div class="cap" data-still="raw">
+        <h2 data-i18n="film.6h">Stand in a room that does not exist yet.</h2>
+      </div>
+      <div class="cap" data-still="bare">
+        <h2 data-i18n="film.7h">The plan becomes a home.</h2>
+        <p data-i18n="film.7p">Walls, floors and light follow your architect’s drawings.</p>
+      </div>
+      <div class="cap" data-still="living">
+        <h2 data-i18n="film.8h">Now walk by yourself.</h2>
+        <p data-i18n="film.8p">Go from room to room and look around, by day and in the evening.</p>
+        <p class="cap__act"><button class="btn btn--light" type="button" data-look="living"><span data-i18n="look.self">Walk by yourself</span></button> <a class="btn btn--line" href="#product"><span data-i18n="film.on">Continue</span></a></p>
+      </div>
+
+      <p class="film__note" data-i18n="tour.note">Sample building, modelled for illustration.</p>
+      <a class="film__skip" href="#product"><span data-i18n="film.skip">Skip the film</span></a>
+    </div>
+  </section>
+
+  <!-- Part 2: the website. A calm page that slides up over the last picture of the film. -->
+  <div class="site">
+    <section class="product" id="product" aria-labelledby="product-h">
+      <div class="open-with">
+        <h2 id="product-h" data-i18n="product.h2">From floor plan to reservation request, in one visit.</h2>
+        <p class="lead" data-i18n="around.p">For residential developers selling off plan, OddaLab connects the floor selector, walkthrough and reservation request in one visit.</p>
+      </div>
+
+      <article class="pick" aria-labelledby="pick-h">
+        <div class="pick__house">
+          <picture><source media="(max-aspect-ratio: 4/5)" srcset="/film/still/floors-m.jpg"><img src="/film/still/floors.jpg" alt="The sample building: five floors of pale stone with curved terraces." data-i18n-attr="alt:alt.house" loading="lazy" width="1792" height="1008"></picture>
+          <svg class="pick__marks" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"></svg>
+        </div>
+        <div class="pick__list">
+          <h3 id="pick-h" data-i18n="f1.t">Floor selector</h3>
+          <p data-i18n="f1.p">Buyers pick a floor and an apartment on the building. When a home is unavailable, the tour says so in words.</p>
+          <ul class="floors" aria-label="Floors of the sample building" data-i18n-attr="aria-label:fl.list">
+            <li><button type="button" data-floor="5" aria-pressed="false"><b>5</b><span data-i18n="fl.5">Top home</span><em data-i18n="fl.sold">Sold</em></button></li>
+            <li><button type="button" data-floor="4" aria-pressed="false"><b>4</b><span data-i18n="fl.4">Apartment 401</span><em data-i18n="fl.asked">Requested</em></button></li>
+            <li><button type="button" data-floor="3" aria-pressed="true"><b>3</b><span data-i18n="unit.name">Apartment 301</span><em data-i18n="unit.tag">Available</em></button></li>
+            <li><button type="button" data-floor="2" aria-pressed="false"><b>2</b><span data-i18n="fl.2">Apartment 201</span><em data-i18n="fl.sold">Sold</em></button></li>
+            <li><button type="button" data-floor="1" aria-pressed="false"><b>1</b><span data-i18n="fl.1">Lobby and garden</span><em></em></button></li>
+          </ul>
+          <p class="small" data-i18n="product.caption">Illustrative interface. Price and availability are examples.</p>
+        </div>
+      </article>
+
+      <div class="pair">
+        <article class="pair__walk" aria-labelledby="walk-h">
+          <button class="pair__open" type="button" data-look="living"><img src="/film/still/kitchen.jpg" alt="" loading="lazy" width="1792" height="1008"><span class="btn btn--light"><span data-i18n="look.open">Walk through it yourself</span></span></button>
+          <h3 id="walk-h" data-i18n="f2.t">Walkthrough</h3>
+          <p data-i18n="f2.p">A browser tour that starts at the entrance and shows how the rooms connect. The camera waits for the visitor’s choice before it moves.</p>
+        </article>
+        <article class="pair__ask" aria-labelledby="ask-h">
+          <h3 id="ask-h" data-i18n="f4.t">Reservation request</h3>
+          <p data-i18n="f4.p">When a buyer is ready, they request a reservation and learn who will reply. Your sales team confirms it.</p>
+          <!-- an example of the card a buyer sees; its button works, and changes nothing but the card -->
+          <div class="unit" data-state="free">
+            <p class="unit__name"><b data-i18n="unit.name">Apartment 301</b> <span class="unit__tag"><span class="unit__free" data-i18n="unit.tag">Available</span><span class="unit__held" data-i18n="fl.asked">Requested</span></span></p>
+            <p class="unit__meta" data-i18n="unit.meta">Floor 3, 3 bedrooms, 120 m²</p>
+            <p class="unit__price"><span data-i18n="unit.price">Apartment price</span> <b>$132,000</b></p>
+            <button class="btn unit__btn" type="button"><span class="unit__free" data-i18n="unit.btn">Reserve apartment</span><span class="unit__held" data-i18n="unit.undo">Take the request back</span></button>
+            <p class="unit__say" role="status"><span class="unit__held" data-i18n="unit.sent">Requested, not yet reserved. A salesperson will confirm it.</span></p>
+          </div>
+        </article>
+      </div>
+
+      <article class="light" aria-labelledby="light-h">
+        <div class="light__pair" style="--at: 58%">
+          <img src="/film/draft/still/day.jpg" alt="" loading="lazy" width="1920" height="1080">
+          <img class="light__late" src="/film/draft/still/evening.jpg" alt="" loading="lazy" width="1920" height="1080">
+          <span class="light__name" data-i18n="day.day" aria-hidden="true">Day</span><span class="light__name light__name--late" data-i18n="day.evening" aria-hidden="true">Evening</span>
+          <span class="light__line" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span>
+          <input type="range" min="0" max="100" value="58" aria-label="From day to evening" data-i18n-attr="aria-label:day.label">
+        </div>
+        <div class="light__text">
+          <h3 id="light-h" data-i18n="f3.t">Day and night</h3>
+          <p data-i18n="day.how">Drag the line, and the room turns from day to evening.</p>
+          <p class="small" data-i18n="f3.p">Change the light and keep the view. Simulated light and surroundings are labelled.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-h">
+      <div class="how__head">
+        <h2 id="how-h" data-i18n="how.h2">Bring one plan to the meeting.</h2>
+        <p class="lead" data-i18n="how.lead">We start with one pilot apartment, so you can judge the tour on a layout you know well.</p>
+      </div>
+      <!-- numbered because it is a sequence: each step depends on the one before -->
+      <ol class="steps">
+        <li><h3 data-i18n="s1.t">Choose the hardest layout</h3><p data-i18n="s1.p">Tell us which layout takes your sales team longest to explain.</p></li>
+        <li><h3 data-i18n="s2.t">Trace the route on paper</h3><p data-i18n="s2.p">Together we draw the path a buyer would walk: entrance, living room, balcony.</p></li>
+        <li><h3 data-i18n="s3.t">Repeat it in the tour</h3><p data-i18n="s3.p">We build the apartment in 3D and walk the same route. Your architect approves it before it is published.</p></li>
+        <li><h3 data-i18n="s4.t">Put it on your site</h3><p data-i18n="s4.p">The tour runs on your own website, next to the floor selector and the reservation request.</p></li>
+      </ol>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-h">
+      <figure class="about__scene"><picture><source media="(max-aspect-ratio: 4/5)" srcset="/film/still/end-m.jpg"><img src="/film/still/end.jpg" alt="The sample building at dusk, its rooms lit, mirrored in the pond." data-i18n-attr="alt:alt.end" loading="lazy" width="1792" height="1008"></picture></figure>
+      <div class="about__text">
+        <h2 id="about-h" data-i18n="about.h2">Make a future home easier to imagine.</h2>
+        <p class="lead" data-i18n="about.p">Our goal is a visit before construction ends. We respect the buyer by separating confirmed dimensions from illustrative furniture.</p>
+      </div>
+      <dl class="values">
+        <div><dt data-i18n="p1.t">Clarity</dt><dd data-i18n="p1.p">Confirmed dimensions, illustrative furniture and simulated light are each labelled for what they are.</dd></div>
+        <div><dt data-i18n="p2.t">A patient guide</dt><dd data-i18n="p2.p">People can pause at the window. Controls stay visible, and the camera waits for a choice.</dd></div>
+        <div><dt data-i18n="p3.t">A named next action</dt><dd data-i18n="p3.p">A reservation is a request until a salesperson confirms it. We say so, and we don’t promise a hold.</dd></div>
+      </dl>
+    </section>
+
+    <section class="talk is-night" id="contact" aria-labelledby="contact-h">
+      <div class="talk__say">
+        <h2 id="contact-h" data-i18n="contact.h2">Talk to us.</h2>
+        <p class="lead" data-i18n="contact.p">The quickest way to see OddaLab on one of your own layouts is a demo.</p>
+        <ul class="contact" id="contact-list" hidden></ul>
+      </div>
+      <div class="talk__form" id="demo">
+        <h3 data-i18n="demo.h2">Start with one apartment.</h3>
+        <p data-i18n="demo.p">Tell us about your project. If you can, bring one plan: the layout that takes longest to explain.</p>
+        <form class="form" id="demo-form" novalidate>
+          <div class="field"><label for="f-name" data-i18n="form.name">Name</label><input id="f-name" name="name" type="text" autocomplete="name" required><p class="field__error" id="f-name-err" hidden></p></div>
+          <div class="field"><label for="f-company" data-i18n="form.company">Company</label><input id="f-company" name="company" type="text" autocomplete="organization" required><p class="field__error" id="f-company-err" hidden></p></div>
+          <div class="field"><label for="f-email" data-i18n="form.email">Work email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required><p class="field__error" id="f-email-err" hidden></p></div>
+          <div class="field"><label for="f-phone" data-i18n="form.phone">Phone (optional)</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+          <div class="field field--wide"><label for="f-message" data-i18n="form.message">What would you like to see? (optional)</label><textarea id="f-message" name="message" rows="2"></textarea></div>
+          <div class="form__foot"><button class="btn btn--light" type="submit" id="demo-send" data-i18n="cta.demo">Request a demo</button><p class="small" data-i18n="form.note">A member of the OddaLab team will reply by email.</p></div>
+          <div class="form__status" id="form-status" role="status" aria-live="polite" hidden><h3 id="form-status-title"></h3><p id="form-status-text"></p></div>
+        </form>
+      </div>
+      <footer class="foot">
+        <nav class="foot__links" aria-label="Footer" data-i18n-attr="aria-label:footer.label"><a href="#top" data-i18n="foot.top">Back to the start</a></nav>
+        <p><span data-i18n="tour.note">Sample building, modelled for illustration.</span> © <span id="year">2026</span> OddaLab</p>
+      </footer>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="/src/draft/draft.js"></script>
+</body>
+</html>

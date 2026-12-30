@@ -21,10 +21,11 @@ def panes(G, f, h, w):
         m_ = R.T @ n; d = (P[0] - c) @ n; X, Y = np.meshgrid((np.arange(a[0], b[0]) + .5 - w / 2) / k, (h / 2 - np.arange(a[1], b[1]) - .5) / k); q = (m_[0] * X + m_[1] * Y - m_[2]) / d   # 1/z is even across a plane
         v = Q[a[1]:b[1], a[0]:b[0]]; np.copyto(v, np.maximum(v, q), where=m > 0)
     return Q
-def depth(z, mir, dw, step=0, thin=0, pane=None, glue=0, fill=0, part=.75):
-    """Planar depth of what is seen; in the water, of what is mirrored. Stored as 1/z, which is even across flat walls."""
+def depth(z, mir, dw, step=0, thin=0, pane=None, glue=0, fill=0, part=.75, far=1):
+    """Planar depth of what is seen; in the water, of what is mirrored. Stored as 1/z, which is even across flat walls.
+    From the air everything is measured in units of `far` metres, so that the city keeps its depth and only what lies beyond it counts as sky."""
     if mir is not None: h, w = z.shape; z = np.where(mir > 0, z + mir * z / np.maximum(z, 1) * 1.0, z)
-    z = np.clip(z, .05, 900); k = z.shape[1] // dw; h, w = z.shape[0] // k, z.shape[1] // k
+    z = np.clip(z / far, .05, 900); k = z.shape[1] // dw; h, w = z.shape[0] // k, z.shape[1] // k
     q = (1 / z[:h * k, :w * k]).astype('f4')
     if pane is not None: p = pane[:h * k, :w * k]; a = (p > q) if mir is None else (p > q) & (mir[:h * k, :w * k] <= 0); q = np.where(a, np.minimum(p, q + glue * np.clip((1 / np.maximum(p, 1e-4) - 9) / 9, 0, 1)), q)   # from afar a room moves along with its window, which keeps the frames in front of it straight
     if fill:   # the gaps between the leaves of a tree move along with the tree
@@ -44,8 +45,8 @@ def main():
     def go(f):
         p = f'{src}/{f["name"]}.exr'
         if f['name'] not in far: return None                                           # not rendered yet
-        n = f['name'][1:]; pic = f'{out}/{n}.{fmt}'; rgb, z, mist, m = read(p); move = max(far[f['name']], .1) * f['w'] / 2 / math.tan(math.radians(f['fov']) / 2)   # pixels that a thing 1 m away moves at most until the next keyframe
-        d, mx = depth(z, m, dw, PX / move, float(o.get('thin', 24)) / move, panes(G, f, *z.shape) if G else None, float(o.get('glue', 60)) / move, float(o.get('fill', 90)) / move, float(o.get('part', .75)))
+        n = f['name'][1:]; pic = f'{out}/{n}.{fmt}'; rgb, z, mist, m = read(p); s = min(14, max(1, f['pos'][2] / 30)) if f.get('air') else 1; move = max(far[f['name']] / s, .1) * f['w'] / 2 / math.tan(math.radians(f['fov']) / 2)   # pixels that a thing 1 m away moves at most until the next keyframe
+        d, mx = depth(z, m, dw, PX / move, float(o.get('thin', 24)) / move, panes(G, f, *z.shape) * s if G else None, float(o.get('glue', 60)) / move, float(o.get('fill', 90)) / move, float(o.get('part', .75)), s); mx /= s
         if not ('keep' in o and os.path.exists(pic) and os.path.getmtime(pic) > os.path.getmtime(p)):
             i = finish(f, rgb, z, mist, cpu, mir=m); i = i if W in (0, i.shape[1]) else cv2.resize(i, (W, round(i.shape[0] * W / i.shape[1])), interpolation=cv2.INTER_AREA)
             Image.fromarray(i).save(pic, quality=q, **(dict(speed=4) if fmt == 'avif' else dict(method=6)))

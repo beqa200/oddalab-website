@@ -66,6 +66,21 @@ gets slower.
   one picture for each part, from `site/public/film/still`.
 - `?debug` in the address puts `window.__story` in the console.
 
+## The draft with the film
+
+`site/film.html` is a draft for the team, beside the two pages above: first a film that the scroll plays, from the clouds over
+the city to the house and into the living room, then the website as a calm page. The menu leads to every part from the start.
+
+- `site/src/draft/draft.js` reads how far the page is scrolled. `AT` says where each scene stands, in screens; `CAPS` when each
+  caption comes and goes.
+- The film is played by the same `player.js`. `film.json` in `site/public/film/draft/{wide,tall}` lists the flight (`air`), the walk that
+  is there already, and the living room in raw concrete and finished but empty (`room`). `turns` are the places where a front runs
+  through the room and changes one state into the next.
+- `site/src/draft/overlay.js` uses three.js for what lies in front of the film: the flight through the clouds and the light round the floor.
+- `blender/draft.sh` makes all of its pictures. `stage.py` holds the raw room, the hillside and the city; `site/tools/clouds.mjs` draws the clouds.
+- `?debug` puts `window.__film` in the console. `node tools/film_checks.mjs` checks the built page: every scene, the menu, the form, phones,
+  every width, walking by oneself, and the page without motion, WebGL or scripts.
+
 ## Change the words
 
 English is in `index.html` and `about.html`. Each element has a `data-i18n` key; the Georgian line with the same key is in

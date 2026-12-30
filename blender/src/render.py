@@ -6,6 +6,7 @@ import bpy
 from mathutils import Vector, Matrix
 A = os.environ.get('ASSETS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/assets') + '/hdri/'; blend, frames, out = sys.argv[1:4]; opt = dict(a.split('=') for a in sys.argv[4:]); t0 = time.time()
 bpy.ops.wm.open_mainfile(filepath=blend); sc = bpy.context.scene; os.makedirs(out, exist_ok=True)
+if opt.get('stage'): import stage; getattr(stage, opt['stage'])(); print(f'stage {time.time() - t0:.0f}s', flush=True)
 # ---------- sky: the same hills at sunset and at dusk ----------
 w = bpy.data.worlds.new('sky'); sc.world = w; w.use_nodes = True; t = w.node_tree; t.nodes.clear(); nn = lambda k, **kw: (lambda x: [setattr(x, a, b) for a, b in kw.items()] and x or x)(t.nodes.new('ShaderNode' + k)); L = t.links.new
 def env(name, res):
@@ -47,12 +48,13 @@ sc.render.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.use_adaptive_sam
 c.max_bounces = 10; c.diffuse_bounces = 4; c.glossy_bounces = 4; c.transmission_bounces = 6; c.transparent_max_bounces = 24; c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 6; c.sample_clamp_direct = 0; c.use_light_tree = True; c.light_sampling_threshold = .01; c.debug_use_spatial_splits = False
 sc.render.use_persistent_data = True; sc.render.threads_mode = 'FIXED'; sc.render.threads = int(opt.get('threads', 4)); sc.render.film_transparent = False; c.film_exposure = 1; c.pixel_filter_type = 'BLACKMAN_HARRIS'; c.filter_width = 1.4
 vl = bpy.context.view_layer; vl.use_pass_z = True; vl.use_pass_mist = True; ms_ = w.mist_settings; ms_.start = 8; ms_.depth = 392; ms_.falloff = 'LINEAR'; [vl.aovs.add() for _ in range(1)]; vl.aovs[-1].name = 'mirror'; vl.aovs[-1].type = 'VALUE'; [vl.update_render_passes() if hasattr(vl, 'update_render_passes') else None]; st = sc.render.image_settings; st.media_type = 'MULTI_LAYER_IMAGE'; st.file_format = 'OPEN_EXR_MULTILAYER'; st.color_depth = '16'; st.exr_codec = 'DWAA' if opt.get('dwa', '1') == '1' else 'ZIP'
-cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co; cam.sensor_fit = 'HORIZONTAL'; cam.clip_start = .03; cam.clip_end = 2000
+cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co; cam.sensor_fit = 'HORIZONTAL'; cam.clip_start = .03; cam.clip_end = 40000
 bpy.context.preferences.edit.use_global_undo = False
 for i, f in enumerate(json.load(open(frames))):
     p = f'{out}/{f["name"]}.exr'
     if os.path.exists(p) and opt.get('force') != '1': continue
     t1 = time.time(); co.location = f['pos']
+    if opt.get('stage'): stage.apply(f)
     if 'rot' in f: co.matrix_world = Matrix(f['rot'])
     else: co.rotation_euler = (Vector(f['look']) - Vector(f['pos'])).to_track_quat('-Z', 'Y').to_euler()
     if f.get('pano'):                                                              # everything round one point, for looking around in a room

@@ -26,7 +26,7 @@ const FULL = `#version 300 es
 in vec2 a;out vec2 q;void main(){q=a*.5+.5;gl_Position=vec4(a,0,1);}`;
 const JOIN = `#version 300 es
 precision highp float;precision highp sampler2D;
-in vec2 q;out vec4 o;uniform sampler2D c0,c1,e0,e1,s0,s1,d0,d1;uniform float k;uniform int one;uniform mat3 rt,r0,r1;uniform vec2 tt,t0,t1,l;uniform vec3 pt,p0,p1;uniform float m0,m1;
+in vec2 q;out vec4 o;uniform sampler2D c0,c1,e0,e1,s0,s1,d0,d1;uniform float k;uniform int one;uniform mat3 rt,r0,r1;uniform vec2 tt,t0,t1,l;uniform vec3 pt,p0,p1;uniform float m0,m1;uniform vec4 fr;uniform vec2 fk;
 // how much a relief is stretched is measured in blocks of four pixels: this takes the blocks out again
 float even(sampler2D e,float z){ivec2 i=ivec2(gl_FragCoord.xy);return(z+texelFetch(e,i+ivec2(1,0),0).z+texelFetch(e,i-ivec2(1,0),0).z+texelFetch(e,i+ivec2(0,1),0).z+texelFetch(e,i-ivec2(0,1),0).z)*.2;}
 float nr(vec4 e){float v=(e.x*255.+e.y)/255.;return v*v*8.;}
@@ -42,6 +42,10 @@ vec4 find(sampler2D s,sampler2D d,mat3 r,vec2 t,vec3 p,float m,vec3 ray,float w)
 void main(){
   vec4 a=texture(c0,q);vec3 col=a.rgb;
   if(one==2)col=mix(col,texture(c1,q).rgb,smoothstep(.3,.7,k));
+  // The same place in two states, say bare and furnished: a front (fr: its direction and where it stands, in metres; fk: how
+  // soft it is, how much it glows) runs through the room, and what it has passed is seen in the new state.
+  if(one==3){vec4 b=texture(c1,q);float w=max(max(nr(texture(e0,q))*a.a,nr(texture(e1,q))*b.a),1e-4);vec3 P=pt+rt*vec3((q*2.-1.-l)*tt,-1.)/w;
+    float g=fr.w-dot(fr.xyz,P)+.05*sin(P.x*5.+P.z*3.)*sin(P.y*4.-P.z*7.),h=smoothstep(-fk.x,fk.x,g);col=mix(a.rgb,b.rgb,h*b.a)+vec3(1.,.72,.42)*fk.y*exp(-g*g/(fk.x*fk.x*.35));}
   if(one==0){
     vec4 b=texture(c1,q),x=texture(e0,q),y=texture(e1,q);x.z=even(e0,x.z);y.z=even(e1,y.z);float h=smoothstep(.1,.9,k),na=nr(x),nb=nr(y);
     float ca=smoothstep(.35,.8,x.z)*a.a,cb=smoothstep(.35,.8,y.z)*b.a,n=max(max(na*step(.4,ca),nb*step(.4,cb)),1e-5); // stretched parts stand in only where nothing better is seen
@@ -56,7 +60,7 @@ const lerp = (a, b, t) => a + (b - a) * t, AHEAD = 36;
 
 export class Film {
   constructor(canvas, base, film, { keep = 8 } = {}) {
-    Object.assign(this, { canvas, base, keys: film.keys, fmt: film.fmt, keep, n: film.keys.length });
+    Object.assign(this, { canvas, base, keys: film.keys, fmt: film.fmt, keep, n: film.keys.length, turns: film.turns || [] });
     const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('no webgl2');
     this.blobs = new Array(this.n); this.slots = new Map(); this.free = []; this.loading = new Map(); this.path = spline(film.path || film.keys); this.marks = film.keys.map((k) => k.u); this.setup();
@@ -69,17 +73,16 @@ export class Film {
       gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('shader: ' + gl.getProgramInfoLog(p));
       const u = { p }; for (const n of names.split(' ')) u[n] = gl.getUniformLocation(p, n); return u;
     };
-    this.relief = make(RELIEF, PAINT, 'd g pt ps rt rs tt ts l m c px'); this.join = make(FULL, JOIN, 'a c0 c1 e0 e1 s0 s1 d0 d1 k one rt r0 r1 tt t0 t1 l pt p0 p1 m0 m1');
+    this.relief = make(RELIEF, PAINT, 'd g pt ps rt rs tt ts l m c px'); this.join = make(FULL, JOIN, 'a c0 c1 e0 e1 s0 s1 d0 d1 k one rt r0 r1 tt t0 t1 l pt p0 p1 m0 m1 fr fk');
     this.vaoFull = gl.createVertexArray(); gl.bindVertexArray(this.vaoFull); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const l = gl.getAttribLocation(this.join.p, 'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
-    this.vaoGrid = null; this.targets = null; gl.useProgram(this.join.p); ['c0', 'c1', 'e0', 'e1', 's0', 's1', 'd0', 'd1'].forEach((n, i) => gl.uniform1i(this.join[n], i)); gl.useProgram(this.relief.p); gl.uniform1i(this.relief.c, 0); gl.uniform1i(this.relief.d, 1); gl.depthFunc(gl.LEQUAL);
+    this.grids = new Map(); this.targets = null; gl.useProgram(this.join.p); ['c0', 'c1', 'e0', 'e1', 's0', 's1', 'd0', 'd1'].forEach((n, i) => gl.uniform1i(this.join[n], i)); gl.useProgram(this.relief.p); gl.uniform1i(this.relief.c, 0); gl.uniform1i(this.relief.d, 1); gl.depthFunc(gl.LEQUAL);
   }
   // The relief's triangles, the same for every keyframe. They run down the picture in narrow lanes, so that the chip
   // meets every point again while it still remembers it. On a slow machine every second point is left out (coarse).
   grid(w, h) {
     const gl = this.gl, e = this.coarse ? 2 : 1, n = Math.ceil((w - 1) / e) * Math.ceil((h - 1) / e) * 6, I = new Uint32Array(n), lane = 14 * e; let k = 0;
     for (let l = 0; l < w - 1; l += lane) for (let y = 0; y < h - 1; y += e) for (let x = l; x < Math.min(l + lane, w - 1); x += e) { const r = Math.min(x + e, w - 1), b = Math.min(y + e, h - 1), p = y * w + x, q = y * w + r, s = b * w + x, t = b * w + r; I[k++] = p; I[k++] = s; I[k++] = q; I[k++] = q; I[k++] = s; I[k++] = t; }
-    if (this.vaoGrid) { gl.deleteVertexArray(this.vaoGrid); gl.deleteBuffer(this.ebo); }
-    this.vaoGrid = gl.createVertexArray(); gl.bindVertexArray(this.vaoGrid); this.ebo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); this.tris = k; this.gw = w; this.gh = h; this.ge = e;
+    const g = { vao: gl.createVertexArray(), n: k }; gl.bindVertexArray(g.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); this.grids.set(`${w} ${h} ${e}`, g); return g;
   }
   sizeTargets(w, h) {
     const gl = this.gl; if (this.targets) for (const t of this.targets) { t.tex.forEach((x) => gl.deleteTexture(x)); gl.deleteRenderbuffer(t.z); gl.deleteFramebuffer(t.f); }
@@ -145,15 +148,15 @@ export class Film {
     if (!ready.length) return false; let a = -1, b = -1; for (const i of ready) { if (i <= c.i) a = i; else if (b < 0) b = i; } if (a < 0) { a = b; b = -1; } const one = b < 0 || a === b, K = this.keys;
     const f = one ? 0 : Math.min(1, Math.max(0, (u - K[a].u) / (K[b].u - K[a].u))), W = this.canvas.width, H = this.canvas.height, A = W / H, F = K[a].t[0] / K[a].t[1];
     // While the pictures between are still loading, the two that are there may be rooms apart: then each is shown from where it was taken, and one dissolves into the other.
-    const apart = (one ? Math.abs(c.i + c.f - a) : b - a) > 5, fit = (t) => { const x = A >= F ? t : t * A / F; return [x * zoom, x / A * zoom]; }, eye = (o) => ({ p: [0, 1, 2].map((d) => o.p[d] + o.r[d] * shift[0] + o.r[3 + d] * shift[1]), r: o.r, t: fit(typeof o.t === 'number' ? o.t : o.t[0]) }), E = [a, b].map((i) => eye(apart && i >= 0 ? K[i] : c));
+    const turn = one ? null : this.turns.find((t) => K[a].u <= t.u0 + 1e-6 && K[b].u >= t.u1 - 1e-6), apart = !turn && (one ? Math.abs(c.i + c.f - a) : b - a) > 5, fit = (t) => { const x = A >= F ? t : t * A / F; return [x * zoom, x / A * zoom]; }, eye = (o) => ({ p: [0, 1, 2].map((d) => o.p[d] + o.r[d] * shift[0] + o.r[3 + d] * shift[1]), r: o.r, t: fit(typeof o.t === 'number' ? o.t : o.t[0]) }), E = [a, b].map((i) => eye(apart && i >= 0 ? K[i] : c));
     if (this.tw !== W || this.th !== H) this.sizeTargets(W, H);
     const R = this.relief, J = this.join; gl.viewport(0, 0, W, H); gl.useProgram(R.p); gl.enable(gl.DEPTH_TEST); gl.uniform2fv(R.l, lens);
     [a, b].slice(0, one ? 1 : 2).forEach((i, j) => {
-      const k = K[i], s = this.slots.get(i), T = this.targets[j], v = E[j]; if (this.gw !== s.dw || this.gh !== s.dh || this.ge !== (this.coarse ? 2 : 1) || !this.vaoGrid) this.grid(s.dw, s.dh);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.f); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(this.vaoGrid); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex[0]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.tex[1]);
-      gl.uniform3fv(R.pt, v.p); gl.uniformMatrix3fv(R.rt, false, v.r); gl.uniform2fv(R.tt, v.t); gl.uniform2i(R.g, s.dw, s.dh); gl.uniform3fv(R.ps, k.p); gl.uniformMatrix3fv(R.rs, false, k.r); gl.uniform2fv(R.ts, k.t); gl.uniform1f(R.m, k.m); gl.uniform2f(R.px, W * v.t[0] / k.t[0], H * v.t[1] / k.t[1]); gl.drawElements(gl.TRIANGLES, this.tris, gl.UNSIGNED_INT, 0);
+      const k = K[i], s = this.slots.get(i), T = this.targets[j], v = E[j], G = this.grids.get(`${s.dw} ${s.dh} ${this.coarse ? 2 : 1}`) || this.grid(s.dw, s.dh);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.f); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(G.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex[0]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.tex[1]);
+      gl.uniform3fv(R.pt, v.p); gl.uniformMatrix3fv(R.rt, false, v.r); gl.uniform2fv(R.tt, v.t); gl.uniform2i(R.g, s.dw, s.dh); gl.uniform3fv(R.ps, k.p); gl.uniformMatrix3fv(R.rs, false, k.r); gl.uniform2fv(R.ts, k.t); gl.uniform1f(R.m, k.m); gl.uniform2f(R.px, W * v.t[0] / k.t[0], H * v.t[1] / k.t[1]); gl.drawElements(gl.TRIANGLES, G.n, gl.UNSIGNED_INT, 0);
     });
-    const v = E[f > .5 ? 1 : 0]; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.useProgram(J.p); gl.uniform1f(J.k, f); gl.uniform1i(J.one, one ? 1 : apart ? 2 : 0); gl.bindVertexArray(this.vaoFull); gl.uniform2fv(J.l, lens);
+    const v = E[f > .5 ? 1 : 0]; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.useProgram(J.p); gl.uniform1f(J.k, f); gl.uniform1i(J.one, one ? 1 : turn ? 3 : apart ? 2 : 0); if (turn) { const h = Math.min(1, Math.max(0, (u - turn.u0) / (turn.u1 - turn.u0))); gl.uniform4f(J.fr, ...turn.n, turn.from + (turn.to - turn.from) * h); gl.uniform2f(J.fk, turn.soft, turn.glow * Math.min(1, h * 6, (1 - h) * 6)); } gl.bindVertexArray(this.vaoFull); gl.uniform2fv(J.l, lens);
     gl.uniformMatrix3fv(J.rt, false, v.r); gl.uniform2fv(J.tt, v.t); gl.uniform3fv(J.pt, v.p); [a, one ? a : b].forEach((i, j) => { gl.uniformMatrix3fv(J['r' + j], false, K[i].r); gl.uniform2fv(J['t' + j], K[i].t); gl.uniform3fv(J['p' + j], K[i].p); gl.uniform1f(J['m' + j], K[i].m); });
     const S0 = this.slots.get(a).tex, S1 = this.slots.get(one ? a : b).tex; [this.targets[0].tex[0], this.targets[1].tex[0], this.targets[0].tex[1], this.targets[1].tex[1], S0[0], S1[0], S0[1], S1[1]].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.drawArrays(gl.TRIANGLES, 0, 3); this.view = { ...v, lens, apart }; return true;
   }
