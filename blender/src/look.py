@@ -19,9 +19,13 @@ def rays(f, W, H):
         lon, lat = [np.linspace(q[0] + (q[1] - q[0]) / n / 2, q[1] - (q[1] - q[0]) / n / 2, n) for q, n in ((f['lon'], W), (f['lat'][::-1], H))]; return np.stack([np.sin(lon)[None] * np.cos(lat)[:, None], np.cos(lon)[None] * np.cos(lat)[:, None], np.sin(lat)[:, None] + 0 * lon[None]], -1)
     F = np.subtract(f['look'], f['pos']) if 'rot' not in f else -np.array(f['rot'])[:3, 2]; F = F / np.linalg.norm(F); r = np.cross(F, (0, 0, 1)); r /= np.linalg.norm(r); u = np.cross(r, F); t = math.tan(math.radians(f['fov'] / 2)); x = (np.arange(W) + .5) / W * 2 - 1; y = (1 - (np.arange(H) + .5) / H * 2) * H / W + 2 * f.get('shift', 0)
     return F + (x[None, :, None] * r + y[:, None, None] * u) * t
-def follow(p, g, r, eps=2e-3):
-    """Guided filter: p, smoothed, but with the edges of g."""
-    b = lambda a: cv2.boxFilter(a.astype('f4'), -1, (2 * r + 1,) * 2); mg, mp = b(g), b(p); k = (b(g * p) - mg * mp) / (b(g * g) - mg * mg + eps); return np.clip(b(k) * g + b(mp - k * mg), 0, 1)
+def follow(p, g, r=2, s=.15):
+    """Out of focus the depth is grainy. Where the picture g itself shows an edge, p is averaged over what looks alike, so that it has the same clean
+    edge; where it shows none (dark leaves before a dark hill), p is right as it is and stays."""
+    p, g = p.astype('f4'), g.astype('f4'); k = np.ones((5, 5), 'u1'); w = np.clip((cv2.dilate(g, k) - cv2.erode(g, k) - .15) / .25, 0, 1); w = w * w * (3 - 2 * w); H, W = p.shape; P, G = (cv2.copyMakeBorder(a, r, r, r, r, cv2.BORDER_REPLICATE) for a in (p, g)); n = d = 0
+    for y in range(2 * r + 1):
+        for x in range(2 * r + 1): q = ((G[y:y + H, x:x + W] - g) / s) ** 2; q = 1 / (1 + q * q); n = n + q * P[y:y + H, x:x + W]; d = d + q
+    return p * (1 - w) + n / d * w
 def develop(rgb, z, mist=None, frame=None, beam=None, **o):
     o = {**D, **o}; H, W = rgb.shape[:2]; rgb = np.nan_to_num(rgb, nan=0, posinf=60) * np.array(o['wb'], 'f4')
     if o['haze'] and mist is not None:                   # air: a layer of haze over the town, seen through more of it the farther and the lower one looks
@@ -31,7 +35,7 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
         if frame: el = np.maximum(D_[..., 2] / np.linalg.norm(D_, axis=-1), .012); d = np.minimum(d, o['top'] / el); az = np.degrees(np.arctan2(D_[..., 1], D_[..., 0])); air = horizon(frame)[((az + 180) * 2).astype(int) % 720] * o['airk']
         else: air = np.array(o['air'], 'f4') * .55
         f = ((1 - np.exp(-np.maximum(d - 25, 0) / o['hz'] * o['haze'])) * o['maxhaze']).astype('f4')
-        if frame and frame.get('fstop'): f = follow(f, np.log1p(4 * (rgb @ np.array([.2126, .7152, .0722], 'f4'))), max(2, round(W / 320)))      # out of focus, the depth is grainy: let the haze follow the edges of the picture instead
+        if frame and frame.get('fstop'): f = follow(f, np.log1p(4 * (rgb @ np.array([.2126, .7152, .0722], 'f4'))))      # the haze follows the edges of the picture
         f = f[..., None]; rgb = rgb * (1 - f) + air * f
     if beam is not None and o['dust']: b = cv2.GaussianBlur(cv2.medianBlur(beam.astype('f4'), 3), (0, 0), 1.3); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC).clip(0)[..., None]; rgb = rgb + o['dust'] * b * np.array([1.0, .60, .30], 'f4')      # sunbeams in the dust of the room
     if o['glow']:
