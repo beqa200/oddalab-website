@@ -67,21 +67,30 @@ def moves(src, key, out):
         M = np.load(p).astype('f4'); s = float(np.clip(np.percentile(np.abs(M[:, :2]), 99.9), .15, .6)); q = np.round(1024 + np.clip(M[:, :2] / s, -1, 1) * 1023).astype('u2'); x, y, v = q[:, 0], q[:, 1], np.round(M[:, 2] * 2).astype('u2')
         Image.fromarray(np.stack([x & 255, y & 255, x >> 8 | y >> 8 << 3 | v << 6], -1).astype('u1').reshape(-1, M.shape[3], 3)).save(f'{out}/f{int(os.path.basename(p)[1:-4]):03d}.webp', lossless=True, quality=70, method=4); return round(s, 5)
     with ThreadPoolExecutor(4) as p: return {'from': I[0], 'most': list(p.map(one, N))}
-def encode(src, out, plan, mot=''):
-    import flight; S = json.load(open(plan))['sets']; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}      # one kind can be packed without the other
-    for kind, key in (('wide', 'w'), ('tall', 't')):
-        s = next((q for q in S if q['kind'] == kind), None); N = sorted(glob.glob(f'{src}/{key}[0-9]*.png'))
-        if not s or not N: continue
-        assert len(N) == s['n'], (kind, len(N), s['n']); marks = {k: round(v, 5) for k, v in flight.curve(kind == 'tall')[3].items()}; w, h = (int(v) for v in s['size'].split('x')); sets = [('w', (w, h), 82), ('s', (1600, 900), 80)] if kind == 'wide' else [('p', (min(w, 1080), min(w, 1080) * h // w), 80)]
-        for d, _, _ in sets: os.makedirs(f'{out}/{d}', exist_ok=True); [os.remove(x) for x in glob.glob(f'{out}/{d}/f*.webp')]
-        def one(i):
-            im = Image.open(N[i]).convert('RGB')
-            q_ = f'{src}/sky/{os.path.basename(N[i])}'; sky = Image.open(q_) if os.path.exists(q_) else None
+def shrink(src, out, plan):
+    """The single pictures in the sizes of the page. Can run while others are still being developed: what is there and newer than its source is kept."""
+    done = {}
+    for s in json.load(open(plan))['sets']:
+        if s['kind'] not in ('wide', 'tall'): continue
+        w, h = (int(v) for v in s['size'].split('x')); sets = [('w', (w, h), 82), ('s', (1600, 900), 80)] if s['kind'] == 'wide' else [('p', (min(w, 1080), min(w, 1080) * h // w), 80)]; N = sorted(glob.glob(f'{src}/{s["kind"][0]}[0-9]*.png')); done[s['kind']] = N, sets
+        for d, _, _ in sets: os.makedirs(f'{out}/{d}', exist_ok=True); [os.remove(x) for x in glob.glob(f'{out}/{d}/f*.webp') if not os.path.exists(f'{src}/{s["kind"][0]}{os.path.basename(x)[1:-5]}.png')]
+        def one(n):
+            todo = [(z, q, p) for d, z, q in sets for p in [f'{out}/{d}/f{os.path.basename(n)[1:-4]}.webp'] if not os.path.exists(p) or os.path.getmtime(p) < os.path.getmtime(n)]
+            if not todo: return
+            im = Image.open(n).convert('RGB'); q_ = f'{src}/sky/{os.path.basename(n)}'; sky = Image.open(q_) if os.path.exists(q_) else None
             if sky: im.putalpha(sky.point(lambda v: 128 + v // 2))              # never below one half, so that no browser loses the colour under it
-            for d, z, q in sets:
-                x, p = im if im.size == z else im.resize(z, Image.LANCZOS), f'{out}/{d}/f{i:03d}.webp'; x.save(p, quality=q, method=4, exact=True, alpha_quality=90)
-                if os.path.getsize(p) > z[0] * z[1] * .125: x.save(p, quality=q - 8, method=4, exact=True, alpha_quality=90)      # leaves everywhere: nobody sees the difference, and the line does
-        with ThreadPoolExecutor(4) as p: list(p.map(one, range(len(N))))
+            for z, q, p in todo:
+                x = im if im.size == z else im.resize(z, Image.LANCZOS); x.save(p + '.tmp', 'WEBP', quality=q, method=4, exact=True, alpha_quality=90)
+                if os.path.getsize(p + '.tmp') > z[0] * z[1] * .125: x.save(p + '.tmp', 'WEBP', quality=q - 8, method=4, exact=True, alpha_quality=90)      # leaves everywhere: nobody sees the difference, and the line does
+                os.rename(p + '.tmp', p)
+        with ThreadPoolExecutor(4) as p: list(p.map(one, N))
+    return done
+def encode(src, out, plan, mot=''):
+    import flight; S = json.load(open(plan))['sets']; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}; done = shrink(src, out, plan)
+    for kind, key in (('wide', 'w'), ('tall', 't')):
+        s = next((q for q in S if q['kind'] == kind), None); N, sets = done.get(kind, ([], []))
+        if not N: continue                                                     # one kind can be packed without the other
+        assert len(N) == s['n'], (kind, len(N), s['n']); marks = {k: round(v, 5) for k, v in flight.curve(kind == 'tall')[3].items()}; w, h = (int(v) for v in s['size'].split('x'))
         im = Image.open(N[0]).convert('RGB'); im.resize((1920, 1080) if kind == 'wide' else (900, 1600), Image.LANCZOS).save(f'{out}/first-{kind}.jpg', quality=84, optimize=True, progressive=True)
         os.makedirs(f'{out}/still', exist_ok=True); z0 = (1920, 1080) if kind == 'wide' else (900, 1600)
         a = Image.open(f'{src}/sky/{os.path.basename(N[0])}').resize(z0, Image.LANCZOS).point(lambda v: 255 - v); k = Image.new('RGBA', z0, (0, 0, 0, 0)); k.putalpha(a); k.save(f'{out}/front-{kind}.webp', quality=50, method=6, alpha_quality=85)
@@ -98,4 +107,4 @@ def stills(src, out):
         if not os.path.exists(p): print('missing', f['name']); continue
         f = dict(json.load(open(p[:-4] + '.json')), look_=f['look_']); rgb, z, mist, _ = look.post.read(p); q = f'{out}/still/{f["name"]}.jpg'; x = look.develop(rgb, z, mist, f, None, **f['look_'])
         x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; Image.fromarray((x.clip(0, 1) * 255 + .5).astype('u1')).save(q, quality=82, optimize=True, progressive=True); print(f['name'], x.shape[1::-1], os.path.getsize(q) // 1000, 'kB')
-if __name__ == '__main__': dict(develop=develop, depth=depth, encode=encode, stills=stills)[sys.argv[1]](*sys.argv[2:])
+if __name__ == '__main__': dict(develop=develop, depth=depth, shrink=shrink, encode=encode, stills=stills)[sys.argv[1]](*sys.argv[2:])
