@@ -29,7 +29,7 @@ export class Reel {
     this.speed = 0; this.lag = 30; this.cost = 60; this.last = [0, 0]; this.got = 0; this.all = 1;                                 // pictures a second; how long a small and a sharp one take to unpack, in ms; bytes that are there, and all that the page waits for
   }
   // the sharp ones only where they can be seen, and not on slow lines
-  choose(px, slow) { const two = !slow && px > this.data.small.size[0] * 1.02; if (!two && this.two) this.sharp(false); this.two = two; this.ready ??= this.load(); }
+  choose(px, slow) { const two = !slow && this.data.sharp !== false && px > this.data.small.size[0] * 1.02; if (!two && this.two) this.sharp(false); this.two = two; this.ready ??= this.load(); }
   sharp(on) { if (!on) { for (const b of this.fine.values()) b?.close(); this.fine = new Map(); } }
   get done() { return Math.min(1, this.got / this.all); }
   // everything the movement needs, then the maps, then the sharp pictures. Resolves when the page can open

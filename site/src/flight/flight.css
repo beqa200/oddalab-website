@@ -1,0 +1,12 @@
+/* The draft of the new flight (flight.html): what differs from the page (../home/home.css). */
+.film__front img { -webkit-mask-image: url(/flight/front-wide.webp); mask-image: url(/flight/front-wide.webp); }
+:is(.cap--title h1, .load__title) { --roof: 0.168; }
+.home .bar__end { margin-left: auto; }
+.film__note b { font-weight: 600; }
+.next { display: grid; gap: 28px; justify-items: start; align-content: center; min-height: 100vh; min-height: 100lvh; padding-block: clamp(84px, 15vh, 180px); }
+.next .lead { max-width: 36rem; }
+@media (max-aspect-ratio: 4/5) {
+  .film__front img { -webkit-mask-image: url(/flight/front-tall.webp); mask-image: url(/flight/front-tall.webp); }
+  .cap { bottom: calc(100lvh - 100svh + 98px); }
+  .cap--title { bottom: auto; padding-bottom: 96px; }
+}
