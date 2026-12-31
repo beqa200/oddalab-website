@@ -14,7 +14,12 @@
 <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-latin.woff2" crossorigin>
 <link rel="stylesheet" href="/src/styles.css">
 <link rel="stylesheet" href="/src/home/home.css">
-<script>document.documentElement.className = 'js';</script>
+<script>
+  // The loading screen is there from the first moment, but only for someone who starts at the top of the tour and sees it move.
+  (function (d, w) { var r = d.documentElement, n = (w.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0] || {}).type, y = 0; try { y = n && n !== 'navigate' ? +sessionStorage.getItem('oddalab-y') || 0 : 0; } catch (e) {}
+    r.className = 'js'; if (location.hash.length > 1 || y > 200 || matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData)) return;
+    r.className = 'js is-loading'; d.querySelector('meta[name=theme-color]').content = '#e4dace'; w.__wait = setTimeout(function () { r.classList.remove('is-loading'); }, 12000); })(document, window);
+</script>
 </head>
 <body class="home">
 <a class="skip-link" href="#product" data-i18n="skip">Skip to the content</a>
@@ -41,11 +46,21 @@
 <main>
   <!-- Part 1: the film. It stays on the screen while the page scrolls past it, and the scroll plays it (src/home/home.js). -->
   <section class="film" aria-label="3D tour" data-i18n-attr="aria-label:nav.tour">
+    <!-- While the film is fetched: a stone wall, and the lines of the logo drawn one by one. The last of them is a window onto the first picture; when all is there, it opens (src/home/loader.js) -->
+    <div class="load">
+      <p class="load__title" aria-hidden="true"><span class="line"><span data-i18n="hero.h1a">Step inside</span></span> <span class="line"><span data-i18n="hero.h1b">before it’s built.</span></span></p>
+      <svg class="load__lines" viewBox="0 0 463 524" aria-hidden="true"><g id="logo-lines"><rect x="0" y="0" width="358" height="460" rx="158" pathLength="1" style="--k:0"/><rect x="17.5" y="17.5" width="358" height="453.1" rx="158" pathLength="1" style="--k:1"/><rect x="35" y="35" width="358" height="446.3" rx="158" pathLength="1" style="--k:2"/><rect x="52.5" y="52.5" width="358" height="439.4" rx="158" pathLength="1" style="--k:3"/><rect x="70" y="70" width="358" height="432.6" rx="158" pathLength="1" style="--k:4"/><rect x="87.5" y="87.5" width="358" height="425.8" rx="158" pathLength="1" style="--k:5"/><rect x="105" y="105" width="358" height="418.9" rx="158" pathLength="1" style="--k:6"/></g><use class="load__track" href="#logo-lines"/></svg>
+      <div class="load__foot">
+        <div class="load__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Loading the tour" data-i18n-attr="aria-label:load.label"><b><span class="load__n">0</span>%</b> <span data-i18n="load.label">Loading the tour</span></div>
+        <button class="load__now" type="button" hidden><span data-i18n="load.now">Start now</span></button>
+      </div>
+    </div>
     <div class="film__stage">
       <div class="film__picture" aria-hidden="true">
         <picture class="film__poster"><source media="(max-aspect-ratio: 4/5)" srcset="/film/first-tall.jpg"><img src="/film/first-wide.jpg" alt="" width="1920" height="1080"></picture>
         <div class="film__shade"></div>
         <ol class="film__ticks"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+        <svg class="load__lines" viewBox="0 0 463 524"><use href="#logo-lines"/></svg>
         <div class="film__dip"></div>
       </div>
 

@@ -38,10 +38,14 @@ workflow puts the branch `claude/scroll-experience` under `/next/`.
 ## How the film works
 
 There is no 3D scene in the browser. The film was rendered beforehand with a path tracer (Blender Cycles), which is what gives it
-real light, soft shadows and reflections: 540 pictures for wide screens (3,200 pixels wide, and a set of 1,600 for small windows)
-and 320 for upright ones. A frame costs the same whatever the scene holds.
+real light, soft shadows and reflections: 540 pictures for wide screens and 320 for upright ones, each in two sizes: a small one for
+the movement and a sharp one (3,200 or 1,080 pixels wide) for the eye that stops. A frame costs the same whatever the scene holds.
 
-- `site/src/home/reel.js` fetches the pictures, keeps the ones near the screen unpacked, and draws any moment in between: both
+- **First everything is loaded, then the page opens.** The small pictures lie together in a few files (`s/`, `q/`: 66 and 21 MB), which
+  `site/src/home/loader.js` waits for behind a wall with a window: about 8 seconds on a line of 75 Mbit/s. They stay in the browser
+  (Cache Storage), so a second visit opens at once. "Start now" appears after 5 seconds, and nobody waits longer than 25. Who comes to a
+  part of the page (`#about`) or uses the menu does not wait at all. The sharp pictures follow in the background, the nearest first.
+- `site/src/home/reel.js` keeps the pictures near the screen unpacked, takes the sharp ones where one goes slowly or stops, and draws any moment in between: both
   neighbours are bent along the way every point goes (`flow-*.webp`) until they lie on each other, so there is no double image. While the room is made every board goes its own way: there
   `blender/src/motion.py` works out from the camera, the depth and the pieces themselves where everything comes from (`m/`, `n/`).
 - `site/src/home/home.js` reads how far the page is scrolled and smooths that one number. `AT` says at how many screens of scroll
@@ -56,8 +60,8 @@ and 320 for upright ones. A frame costs the same whatever the scene holds.
   (`site/public/film/places`). On the way from one place to the next the view is worked out from both pictures.
 - **Less motion.** With `prefers-reduced-motion`, data saving, or without WebGL 2, the film stands still: one picture for each
   caption, from `site/public/film/still`. Without scripts everything can still be read.
-- **Versions.** Files keep their names and every address carries the mark of the version (`vite.config.js`), so that right after
-  publishing no browser mixes old files with new ones.
+- **Versions.** Files keep their names and every address carries the mark of its version (`vite.config.js`), so that right after
+  publishing no browser mixes old files with new ones. The film has a mark of its own: new words do not send anyone for the film again.
 - `?debug` puts `window.__film` and `window.__visit` in the console.
 
 ## The design

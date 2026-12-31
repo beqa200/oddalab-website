@@ -2,6 +2,7 @@
 // that one number, and takes everything from it in the same frame: the place on the flight (reel.js), the title and the
 // words. When nothing moves, nothing runs. Part 2 is a page like any other; the menu jumps to it over the film.
 import { Reel, able } from './reel.js';
+import { load, loading, drop } from './loader.js';
 import { initLang, onLangChange } from '../i18n.js';
 import { initMenu, initJumps, initContact } from '../chrome.js';
 import { initUnit, initForm } from '../form.js';
@@ -19,6 +20,7 @@ const CAPS = [[-1, -0.5, 0.3, 0.7], [1.75, 2.1, 2.7, 3.05], [3.5, 3.85, 4.45, 4.
 const TITLE = [0.42, 0.95];                                          // the title fades on the way to the towers that rise in front of it
 const span = ([a, b, c, d], t) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)));
 
+addEventListener('pagehide', () => { try { sessionStorage.setItem('oddalab-y', Math.round(scrollY)); } catch { /* private window */ } });      // whoever comes back in the middle does not get the loading screen (index.html)
 initLang(); $('#year').textContent = new Date().getFullYear(); initMenu(); initContact(); initUnit(); initForm(); part2();
 let film = null; initJumps((id) => jump(id)); begin();
 
@@ -31,7 +33,7 @@ async function play() {
   const section = $('.film'), stage = $('.film__stage'), picture = $('.film__picture'), shade = $('.film__shade'), skip = $('.film__skip'), note = $('.film__note'), caps = $$('.cap'), h1 = $('h1'), foot = $('.cap__foot'), ticks = $$('.film__ticks li'), site = $('.site');
   const S = { y: scrollY, v: 0, vw: 1, vh: 1, gx: 0, gy: 0, px: 0, py: 0, t: 0, rest: 0, scale: 1, over: 0 }; let reel = null, map = null, raf = 0, last = 0, shown = false, live = true, opening = null, bar = null, top = 0;
   root.classList.add('is-film'); measure(); if (location.hash.length > 1) $(location.hash)?.scrollIntoView({ behavior: 'instant' }); S.y = scrollY; S.t = S.y / S.vh;
-  const res = await fetch(`${base}film.json${__VERSION__}`); if (!res.ok) throw new Error(`film ${res.status}`); const data = await res.json(); start(upright.matches ? 'tall' : 'wide');
+  const res = await fetch(`${base}film.json${__FILM__}`); if (!res.ok) throw new Error(`film ${res.status}`); const data = await res.json(); start(upright.matches ? 'tall' : 'wide');
 
   function start(kind) {
     const c = document.createElement('canvas'), old = reel; c.className = 'film__reel'; picture.insertBefore(c, shade); shown = false; root.classList.remove('is-rolling');
@@ -69,7 +71,7 @@ async function play() {
       // where one stops, the film comes to rest on a whole picture, not between two
       const speed = Math.abs(S.v) / S.vh; S.rest += ((speed < 0.02 ? 1 : 0) - S.rest) * (1 - Math.exp(-(speed < 0.02 ? 5 : 14) * dt)); if (S.rest > 0.999) S.rest = 1; more = S.rest > 0 && S.rest < 1;
       let p = map(t) * (reel.n - 1); p += (Math.round(p) - p) * smooth(S.rest);
-      const ok = reel.draw(p, S.v, [S.px, S.py], title); if (ok && !shown && (t > 0.01 || now > 1700)) { shown = true; reel.canvas.classList.add('is-on'); h1.style.opacity = ''; root.classList.add('is-rolling'); } if (fresh && !still) watch(now);
+      const ok = reel.draw(p, S.v, [S.px, S.py], title); if (ok && !shown && (t > 0.01 || now > 1700 || loading())) { shown = true; reel.canvas.classList.add('is-on'); h1.style.opacity = ''; root.classList.add('is-rolling'); } if (fresh && !still) watch(now);
     }
     if (!still || !calm || more || (reel && !shown)) wake();
   }
@@ -87,13 +89,14 @@ async function play() {
   if (fine.matches) { addEventListener('pointermove', (e) => { if (S.t > LAST + 1) return; S.gx = e.clientX / S.vw * 2 - 1; S.gy = e.clientY / S.vh * 2 - 1; wake(); }, { passive: true }); document.addEventListener('pointerleave', () => { S.gx = S.gy = 0; wake(); }); }
   let was = [innerWidth, innerHeight];
   addEventListener('resize', () => { const [w, h] = was; if (!fine.matches && w === innerWidth && Math.abs(h - innerHeight) < 170) return; was = [innerWidth, innerHeight]; const t = S.t; measure(); if (t < LAST) { scrollTo({ top: t * S.vh, behavior: 'instant' }); } S.y = scrollY; const kind = upright.matches ? 'tall' : 'wide'; if (reel && reel.kind !== kind) start(kind); });
+  load(() => reel);
   document.fonts?.ready.then(measure); onLangChange(() => requestAnimationFrame(measure));
   return { S, AT, LAST, reel: () => reel, settle() { S.y = scrollY; S.v = 0; S.rest = 1; wake(); }, pause(v) { live = !v; if (reel) reel.paused = v; if (!v) { last = performance.now(); wake(); } } };
 }
 
 // ---- the menu: near places are scrolled to; for far ones the picture dips, so that the film is not run through ----
 function jump(id) {
-  const el = id && id !== 'top' ? document.getElementById(id) : null, y = el ? el.getBoundingClientRect().top + scrollY - (id === 'demo' ? 90 : 0) : 0; if (!film || Math.abs(y - scrollY) < innerHeight * 1.6) return false;
+  const el = id && id !== 'top' ? document.getElementById(id) : null, y = el ? el.getBoundingClientRect().top + scrollY - (id === 'demo' ? 90 : 0) : 0; if (el && drop()) { scrollTo({ top: y, behavior: 'instant' }); film?.settle(); return true; } if (!film || Math.abs(y - scrollY) < innerHeight * 1.6) return false;
   root.classList.add('is-dipping'); setTimeout(() => { scrollTo({ top: y, behavior: 'instant' }); film.settle(); setTimeout(() => root.classList.remove('is-dipping'), 280); }, 260); return true;
 }
 
@@ -119,8 +122,8 @@ function part2() {
 
 // ---- the film standing still: less motion asked for, data saving, or no WebGL 2. Each caption has its own picture ----
 function standStill() {
-  root.classList.add('is-still'); root.classList.remove('is-film', 'is-rolling'); $('.film').style.height = ''; const m = upright.matches ? '-m' : '';
-  $$('.cap').forEach((c, i) => { const img = new Image(); img.alt = ''; img.loading = i ? 'lazy' : 'eager'; img.src = `${base}still/${c.dataset.still}${m}.jpg${__VERSION__}`; img.className = 'cap__still'; c.prepend(img); });
+  drop();   root.classList.add('is-still'); root.classList.remove('is-film', 'is-rolling'); $('.film').style.height = ''; const m = upright.matches ? '-m' : '';
+  $$('.cap').forEach((c, i) => { const img = new Image(); img.alt = ''; img.loading = i ? 'lazy' : 'eager'; img.src = `${base}still/${c.dataset.still}${m}.jpg${__FILM__}`; img.className = 'cap__still'; c.prepend(img); });
   const site = $('.site'), turn = () => root.classList.toggle('on-site', site.getBoundingClientRect().top < 76); addEventListener('scroll', turn, { passive: true }); turn();
 }
 

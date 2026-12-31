@@ -50,7 +50,7 @@ void main(){
   float gr=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;o=vec4(col+gr*.01,1);}`;
 
 export async function createVisit(base, { onopen, onclose } = {}) {
-  const dir = `${base}places/`, info = await (await fetch(`${dir}places.json${__VERSION__}`)).json(), has = (n, e) => !!info.light[e ? 'evening' : 'day']?.includes(n);
+  const dir = `${base}places/`, info = await (await fetch(`${dir}places.json${__FILM__}`)).json(), has = (n, e) => !!info.light[e ? 'evening' : 'day']?.includes(n);
   const names = Object.keys(info.at).filter((n) => has(n, false)), ways = Object.fromEntries(names.map((n) => [n, []])), pos = (n) => [...info.at[n], info.eye], gap = (a, b) => Math.hypot(info.at[a][0] - info.at[b][0], info.at[a][1] - info.at[b][1]);
   for (const [a, b] of info.ways) if (ways[a] && ways[b]) { ways[a].push(b); ways[b].push(a); }
   const evenings = Object.values(ROOMS).every((r) => has(r.at, true)), small = !matchMedia('(pointer: fine)').matches || Math.min(screen.width, screen.height) < 700, [TW, TH] = small ? [1024, 1536] : [1280, 1920], KEEP = small ? 5 : 6, fine = small ? '-s' : '';
@@ -76,7 +76,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const texture = (w, h, f, wrap = gl.REPEAT) => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); for (const [a, v] of [[gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f]]) gl.texParameteri(gl.TEXTURE_2D, a, v); return x; };
 
   // ---- the pictures: files are kept as they came; unpacked ones, which are large, only for the places nearby ----
-  const files = new Map(), get = (p, priority = 'auto') => { if (!files.has(p)) files.set(p, fetch(dir + p + __VERSION__, { priority }).then((r) => { if (!r.ok) throw new Error(p); return r.blob(); }).catch((e) => { files.delete(p); throw e; })); return files.get(p); };
+  const files = new Map(), get = (p, priority = 'auto') => { if (!files.has(p)) files.set(p, fetch(dir + p + __FILM__, { priority }).then((r) => { if (!r.ok) throw new Error(p); return r.blob(); }).catch((e) => { files.delete(p); throw e; })); return files.get(p); };
   const parts = (n, e) => [0, 1, 2, 3].map((i) => `${n}-${e ? 'evening' : 'day'}/${small ? 's' : 'b'}${i}.avif`), pics = new Map(), maps = new Map(), queue = [];
   const key = (n, e = V.evening) => `${n}/${e ? 1 : 0}`, pic = (n, e = V.evening) => pics.get(key(n, e)), ready = (n, e = V.evening) => pic(n, e)?.done === 4 && maps.get(n)?.tex;
   function map(n) {
