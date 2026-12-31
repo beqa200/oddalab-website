@@ -29,7 +29,7 @@ async function begin() {
 
 async function play() {
   const section = $('.film'), stage = $('.film__stage'), picture = $('.film__picture'), shade = $('.film__shade'), skip = $('.film__skip'), note = $('.film__note'), caps = $$('.cap'), h1 = $('h1'), foot = $('.cap__foot'), ticks = $$('.film__ticks li'), site = $('.site');
-  const S = { y: scrollY, v: 0, vw: 1, vh: 1, gx: 0, gy: 0, px: 0, py: 0, t: 0, rest: 0, scale: 1 }; let reel = null, map = null, raf = 0, last = 0, shown = false, live = true, opening = null, bar = null, top = 0;
+  const S = { y: scrollY, v: 0, vw: 1, vh: 1, gx: 0, gy: 0, px: 0, py: 0, t: 0, rest: 0, scale: 1, over: 0 }; let reel = null, map = null, raf = 0, last = 0, shown = false, live = true, opening = null, bar = null, top = 0;
   root.classList.add('is-film'); measure(); if (location.hash.length > 1) $(location.hash)?.scrollIntoView({ behavior: 'instant' }); S.y = scrollY; S.t = S.y / S.vh;
   const res = await fetch(`${base}film.json`); if (!res.ok) throw new Error(`film ${res.status}`); const data = await res.json(); start(upright.matches ? 'tall' : 'wide');
 
@@ -63,6 +63,7 @@ async function play() {
     let dark = 0, here = 0; caps.forEach((c, i) => { const s = span(CAPS[i], t), out = t > CAPS[i][2]; if (t >= CAPS[i][0] - 0.2) here = i; if (i) dark = Math.max(dark, s); if (c.s === s) return; c.s = s; (i ? c : foot).style.opacity = s; (i ? c : foot).style.transform = `translate3d(0,${((out ? -1 : 1) * (1 - s) * 34).toFixed(1)}px,0)`; const on = s > 0.02; if (on !== c.on) { c.on = on; c.classList.toggle('is-on', on); } });
     const title = 1 - smooth((t - TITLE[0]) / (TITLE[1] - TITLE[0])); if (!shown) h1.style.opacity = title;
     shade.style.opacity = dark; note.style.opacity = skip.style.opacity = 1 - smooth((t - LAST - 0.1) / 0.3); ticks.forEach((x, i) => { const on = i === here; if (on !== x.on) { x.on = on; x.classList.toggle('is-on', on); } });
+    const over = clamp(t - LAST); if (over !== S.over) { S.over = over; picture.style.transform = over ? `translate3d(0,${(-11 * over).toFixed(2)}%,0) scale(${(1 + 0.07 * over).toFixed(4)})` : ''; }      // the room moves away behind the page that slides over it
     let more = false;
     if (reel) {
       // where one stops, the film comes to rest on a whole picture, not between two
@@ -110,7 +111,10 @@ function part2() {
   const choose = (n) => { floor = n; buttons.forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.floor === n))); $$('g', svg).forEach((g) => g.classList.toggle('is-on', +g.dataset.floor === n)); };
   const draw = () => { const { box, floors: F } = floors[upright.matches ? 'tall' : 'wide']; svg.setAttribute('viewBox', box); svg.replaceChildren(...F.map(({ floor: n, line, area }) => { const g = document.createElementNS(NS, 'g'); g.dataset.floor = n; for (const [c, d] of [['area', area], ['line', line]]) { const p = document.createElementNS(NS, 'path'); p.setAttribute('class', c); p.setAttribute('d', d); g.append(p); } g.addEventListener('click', () => choose(n)); return g; })); choose(floor); };
   buttons.forEach((b) => b.addEventListener('click', () => choose(+b.dataset.floor))); upright.addEventListener('change', draw); draw();
-  const light = $('.light__pair'), range = $('input', light); range.addEventListener('input', () => light.style.setProperty('--at', `${range.value}%`));
+  const light = $('.light__pair'), range = $('input', light), show = (v) => light.style.setProperty('--at', `${v}%`); let own = less.matches; range.addEventListener('input', () => { own = true; show(range.value); }); for (const e of ['pointerdown', 'keydown']) range.addEventListener(e, () => { own = true; });
+  // the first time it is seen, night comes over the room by itself, up to the middle
+  if (own || !('IntersectionObserver' in window)) return; const from = 88, to = +range.value; show(from);
+  new IntersectionObserver((E, o) => { if (!E.some((e) => e.isIntersecting)) return; o.disconnect(); let t0 = 0; const step = (now) => { if (own) return show(range.value); t0 ||= now; const x = clamp((now - t0 - 250) / 2200); show(from + (to - from) * smooth(x)); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }, { threshold: 0.6 }).observe(light);
 }
 
 // ---- the film standing still: less motion asked for, data saving, or no WebGL 2. Each caption has its own picture ----

@@ -118,6 +118,14 @@ html[lang="ka"] .site h3 { font-family: var(--font-head-ka); font-size: clamp(1.
 .light__text { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 6px clamp(32px, 7vw, 130px); }
 .light__text .small { grid-column: 2; }
 
+/* pictures open while they come up the screen, and stand a little behind their frames */
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  .pick__house, .pair__open, .light__pair, .about__scene { view-timeline: --frame; animation: open linear backwards; animation-timeline: view(); animation-range: entry 0% cover 42%; }
+  .pair__open img, .about__scene img { animation: behind linear both; animation-timeline: --frame; }
+} }
+@keyframes open { from { clip-path: inset(16% 11% 0% 11% round 90px); } to { clip-path: inset(0% 0% 0% 0% round 0px); } }
+@keyframes behind { from { scale: 1.12; translate: 0 -5.5%; } to { scale: 1.12; translate: 0 5.5%; } }
+
 .how { padding-block: clamp(84px, 14vh, 170px); background: var(--stone-lit); }
 .how .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px clamp(20px, 3vw, 52px); margin-top: clamp(56px, 10vh, 120px); }
 .how .steps li { display: grid; align-content: start; gap: 12px; padding: 22px 0 0; border-top: 1px solid var(--ink); }
