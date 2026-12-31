@@ -61,7 +61,9 @@ def encode(src, out, plan):
             im = Image.open(N[i]).convert('RGB')
             q_ = f'{src}/sky/{os.path.basename(N[i])}'; sky = Image.open(q_) if os.path.exists(q_) else None
             if sky: im.putalpha(sky.point(lambda v: 128 + v // 2))              # never below one half, so that no browser loses the colour under it
-            for d, z, q in sets: (im if im.size == z else im.resize(z, Image.LANCZOS)).save(f'{out}/{d}/f{i:03d}.webp', quality=q, method=4, exact=True, alpha_quality=90)
+            for d, z, q in sets:
+                x, p = im if im.size == z else im.resize(z, Image.LANCZOS), f'{out}/{d}/f{i:03d}.webp'; x.save(p, quality=q, method=4, exact=True, alpha_quality=90)
+                if os.path.getsize(p) > z[0] * z[1] * .125: x.save(p, quality=q - 8, method=4, exact=True, alpha_quality=90)      # leaves everywhere: nobody sees the difference, and the line does
         with ThreadPoolExecutor(4) as p: list(p.map(one, range(len(N))))
         im = Image.open(N[0]).convert('RGB'); im.resize((1920, 1080) if kind == 'wide' else (900, 1600), Image.LANCZOS).save(f'{out}/first-{kind}.jpg', quality=84, optimize=True, progressive=True)
         os.makedirs(f'{out}/still', exist_ok=True); z0 = (1920, 1080) if kind == 'wide' else (900, 1600)

@@ -1,7 +1,7 @@
-// The film: single pictures (public/film, made by blender/src/film_pack.py) that the scroll plays. All of them are fetched,
-// first a few along the whole way, then those ahead of the visitor; only the ones near the screen are kept unpacked.
+// The film: single pictures (public/film, made by blender/src/film_pack.py) that the scroll plays. They are fetched, first a
+// few along the whole way, then those ahead of the visitor; only the ones near the screen are kept unpacked.
 // On large screens every picture comes twice: small first, so that no line is too slow for the movement, then large, which
-// takes its place as soon as it is there. A machine that cannot unpack the large ones in time gets the small ones while it moves.
+// takes its place as soon as it is there; the large ones are fetched only some way ahead, not for a visitor who never gets there. A machine that cannot unpack the large ones in time gets the small ones while it moves.
 // Between two pictures both are bent along the way every point goes (flow-*.webp) until they lie on each other, so there is
 // no double image however slowly one scrolls. The big title stands in the sky behind the towers: the first pictures carry in
 // their alpha channel where the sky is (see SKY).
@@ -22,10 +22,10 @@ export class Reel {
     // the nearest picture not yet asked for, looking further ahead of the visitor than back
     const near = (k, reach) => { for (let d = 0; d < reach; d++) for (const i of [this.at + d * this.way, this.at - (d >> 2) * this.way]) if (i >= 0 && i < n && !asked[k].has(i) && !(k === 0 && full[i])) return [i, k]; return null; };
     const list = (l, k) => { while (l.length) { const i = l.shift(); if (!asked[k].has(i)) return [i, k]; } return null; }, rest = (k) => { for (let i = 0; i < n; i++) if (!asked[k].has(i) && !(k === 0 && full[i])) return [i, k]; return null; };
-    const next = two ? () => list(first, 1) || list(few, 0) || near(0, 80) || near(1, 36) || near(0, n) || near(1, n) || rest(1) : () => list(first, 1) || list(few, 1) || near(1, n) || rest(1);
+    const next = two ? () => list(first, 1) || list(few, 0) || near(0, 80) || near(1, 36) || near(0, n) || near(1, 130) : () => list(first, 1) || list(few, 1) || near(1, n) || rest(1);
     const work = async () => {
       while (this.set === set && !this.stopped) {
-        if (this.paused) { await new Promise((r) => setTimeout(r, 300)); continue; } const job = next(); if (!job) return; const [i, k] = job, into = k ? full : small, file = `${this.base}${k ? set : 's'}/f${String(i).padStart(3, '0')}.webp`; asked[k].add(i);
+        const job = this.paused ? null : next(); if (!job) { if (asked[1].size === n) return; await new Promise((r) => setTimeout(r, 300)); continue; } const [i, k] = job, into = k ? full : small, file = `${this.base}${k ? set : 's'}/f${String(i).padStart(3, '0')}.webp`; asked[k].add(i);
         for (let t = 0; t < 4 && !into[i]; t++) { try { const r = await fetch(file); if (r.ok) into[i] = await r.blob(); else throw 0; } catch { await new Promise((r) => setTimeout(r, 400 * (t + 1))); } if (this.set !== set) return; }
         if (Math.abs(i - this.at) < 10 || i < 4) this.wake();
       }
