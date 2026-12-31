@@ -4,8 +4,8 @@
 // one by one, the nearest first, and take the place of a small one where the film rests or goes slowly, never in the middle of a quick movement.
 // Unpacking is done by helpers beside the page (workers), and only what lies round the visitor is kept unpacked.
 // Between two pictures both are bent along the way every point goes (flow-*.webp) until they lie on each other, so there is
-// no double image however slowly one scrolls. While the room is made every board goes its own way; there a map worked out from the
-// scene itself (m/, n/: blender/src/motion.py) says where what is seen comes from, and in which of the two pictures. The big title stands in the sky behind the towers: the first pictures carry in
+// no double image however slowly one scrolls. That way is guessed from the pictures; where there is one, a map worked out from the
+// scene itself (m/, n/: blender/tbilisi/between.py) takes its place: it says exactly where what is seen comes from, and in which of the two pictures, so that near walls and railings stay straight. The big title stands in the sky behind the towers: the first pictures carry in
 // their alpha channel where the sky is (see SKY).
 const DONE = { width: 0, close() {} };                                             // stands for a sharp picture that is on the graphics card
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), pause = (ms) => new Promise((r) => setTimeout(r, ms)), HOW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
@@ -96,7 +96,7 @@ export class Reel {
   // p: the place among the pictures; title: how much of it is seen. Says whether there was anything to draw
   draw(p, v, lean, title) {
     this.around(p, v); const i = Math.min(Math.floor(p), this.n - 2), f = clamp(p - i), A = this.pic(i), B = this.pic(i + 1), cut = this.cut(lean), way = this.way; let ok = false;
-    if (A && B) { const m = this.near.get(i); this.glass.draw(i, A, i + 1, B, f, cut, title, m, m ? this.go.most[i - this.go.from] : 0); this.seen = new Map([[i, +(A === this.fine.get(i))], [i + 1, +(B === this.fine.get(i + 1))]]); ok = true; } else { const near = f < 0.5 ? this.best(i, -1) : this.best(i + 1, 1), j = near >= 0 ? near : Math.max(this.best(i, -1), this.best(i + 1, 1)); if (j >= 0) { const b = this.pic(j); this.glass.draw(j, b, j, b, 0, cut, title); this.seen = new Map([[j, +(b === this.fine.get(j))]]); ok = true; } }
+    if (A && B) { const m = this.near.get(i); this.glass.draw(i, A, i + 1, B, f, cut, title, m, m ? this.go.most[i - this.go.from] : 0, this.go?.cuts); this.seen = new Map([[i, +(A === this.fine.get(i))], [i + 1, +(B === this.fine.get(i + 1))]]); ok = true; } else { const near = f < 0.5 ? this.best(i, -1) : this.best(i + 1, 1), j = near >= 0 ? near : Math.max(this.best(i, -1), this.best(i + 1, 1)); if (j >= 0) { const b = this.pic(j); this.glass.draw(j, b, j, b, 0, cut, title); this.seen = new Map([[j, +(b === this.fine.get(j))]]); ok = true; } }
     const first = way > 0 ? i + 2 : i - 1; if (ok) this.glass.ahead([first, first + way].map((j) => [j, this.pic(j)]), [i + way, i + 2 * way].map((j) => [j, this.near.get(j)]));
     const rests = this.speed < 1; if (this.next >= 0 && (rests || !this.glass.fresh)) this.feed(this.next, Math.ceil(this.size[1] / (rests ? 4 : 7))); this.feeding = this.next >= 0; return ok;
   }
@@ -108,15 +108,18 @@ export function glass(c) {
   const VS = `#version 300 es
   out vec2 q; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); q=vec2(p.x,1.-p.y); gl_Position=vec4(p*2.-1.,0.,1.); }`;
   const FS = `#version 300 es
-  precision highp float; in vec2 q; out vec4 o; uniform sampler2D a,b,m,w; uniform vec4 cut,box; uniform vec2 tile,cells,size; uniform float f,most,title,far; uniform highp sampler2D go;
+  precision highp float; in vec2 q; out vec4 o; uniform sampler2D a,b,m,w; uniform vec4 cut,box; uniform vec2 tile,cells,size; uniform float f,most,title,far,cuts; uniform highp sampler2D go;
   float part(vec2 p,vec2 k){ vec2 c=clamp(p*size,vec2(.5),size-.5); float v=(texture(m,(tile+k*size+c)/cells).r*255.-128.)/127.; return v*abs(v)*most; }
   // a cell of the map: how far across and down, and where it is seen (0: only in a, .5: in both, 1: only in b)
   vec3 cell(ivec2 c){ uvec3 k=uvec3(texelFetch(go,c,0).rgb*255.+.5); vec2 v=(vec2(k.rg+256u*uvec2(k.b&7u,(k.b>>3)&7u))-1024.)/1023.; return vec3(v*far,float(k.b>>6)*.5); }
   // of the four cells round a point only those count that move like most of it: so the edges of things stay edges
   vec3 pick(vec2 p,int n,ivec2 z){ vec2 q=clamp(p*vec2(z)-.5,vec2(0.),vec2(z)-1.001); ivec2 i=ivec2(q); vec2 r=q-vec2(i); i.y+=n*z.y; vec3 c[4]; c[0]=cell(i); c[1]=cell(i+ivec2(1,0)); c[2]=cell(i+ivec2(0,1)); c[3]=cell(i+ivec2(1,1)); vec4 w=vec4((1.-r.x)*(1.-r.y),r.x*(1.-r.y),(1.-r.x)*r.y,r.x*r.y);
     float best=-1.; vec3 o=c[0]; for(int k=0;k<4;k++){ float g=0.; vec3 s=vec3(0.); for(int j=0;j<4;j++) if(abs(c[j].x-c[k].x)+abs(c[j].y-c[k].y)<.008){ g+=w[j]; s+=w[j]*c[j]; } if(g>best+1e-5){ best=g; o=s/max(g,1e-5); } } return o; }
-  vec4 moved(vec2 p){ ivec2 z=textureSize(go,0); z.y/=3; int n=min(2,int(f*3.)); float t=(float(n)*2.+1.)/6.; vec2 q=p; vec3 d; for(int k=0;k<2;k++){ d=pick(q,n,z); q=p-(f-t)*d.xy; } d=pick(q,n,z);
-    float w=d.z<.5?f*2.*d.z:f+(1.-f)*(2.*d.z-1.); w*=smoothstep(0.,.1,f); w=1.-(1.-w)*(1.-smoothstep(.9,1.,f)); return mix(texture(a,p-f*d.xy),texture(b,p+(1.-f)*d.xy),w); }
+  // a picture counts less towards its rim, where it is a little darker: no seam where the other one goes on alone
+  float rim(vec2 q){ q=min(q,1.-q); return clamp(min(q.x,q.y)*14.,.001,1.); }
+  vec4 moved(vec2 p){ ivec2 z=textureSize(go,0); int parts=int(cuts); z.y/=parts; int n=min(parts-1,int(f*cuts)); float t=(float(n)*2.+1.)/(cuts*2.); vec2 q=p; vec3 d; for(int k=0;k<2;k++){ d=pick(q,n,z); q=p-(f-t)*d.xy; } d=pick(q,n,z);
+    float w=d.z<.5?f*2.*d.z:f+(1.-f)*(2.*d.z-1.); w*=smoothstep(0.,.1,f); w=1.-(1.-w)*(1.-smoothstep(.9,1.,f)); vec2 x=p-f*d.xy,y=p+(1.-f)*d.xy;
+    w=w*rim(y)/((1.-w)*rim(x)+w*rim(y)); return mix(texture(a,x),texture(b,y),w); }
   float grain(vec2 p){ vec3 h=fract(vec3(p.xyx)*.1031); h+=dot(h,h.yzx+33.33); return fract((h.x+h.y)*h.z); }
   void main(){ vec2 p=cut.xy+q*cut.zw; vec4 c; if(far>0.&&f>0.) c=moved(p); else if(f<=0.||most<=0.) c=mix(texture(a,p),texture(b,p),step(.5,f)); else {
       vec2 u=vec2(part(p,vec2(0.,0.)),part(p,vec2(1.,0.))), v=vec2(part(p,vec2(0.,1.)),part(p,vec2(1.,1.)));
@@ -125,7 +128,7 @@ export function glass(c) {
       if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){ float sky=smoothstep(.55,.97,c.a); c.rgb=mix(c.rgb,vec3(.992,.965,.918),texture(w,t).r*sky*title); } }
     float n=grain(gl_FragCoord.xy)+grain(gl_FragCoord.xy+91.7)-1.; o=vec4(c.rgb+n*.018*(1.-.6*dot(c.rgb,vec3(.3,.6,.1))),1.); }`;         // a little grain, as on film
   const make = (t, s) => { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(h)); return h; };
-  const P = g.createProgram(); g.attachShader(P, make(g.VERTEX_SHADER, VS)); g.attachShader(P, make(g.FRAGMENT_SHADER, FS)); g.linkProgram(P); g.useProgram(P); g.bindVertexArray(g.createVertexArray()); const u = Object.fromEntries(['a', 'b', 'm', 'w', 'cut', 'box', 'tile', 'cells', 'size', 'f', 'most', 'title', 'go', 'far'].map((n) => [n, g.getUniformLocation(P, n)]));
+  const P = g.createProgram(); g.attachShader(P, make(g.VERTEX_SHADER, VS)); g.attachShader(P, make(g.FRAGMENT_SHADER, FS)); g.linkProgram(P); g.useProgram(P); g.bindVertexArray(g.createVertexArray()); const u = Object.fromEntries(['a', 'b', 'm', 'w', 'cut', 'box', 'tile', 'cells', 'size', 'f', 'most', 'title', 'go', 'far', 'cuts'].map((n) => [n, g.getUniformLocation(P, n)]));
   ['a', 'b', 'm', 'w', 'go'].forEach((n, k) => g.uniform1i(u[n], k));
   const sheet = () => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
   g.activeTexture(g.TEXTURE0); const pools = [], map = sheet(), words = sheet(); let way = null, clock = 0, fresh = false, box = null;
@@ -153,8 +156,8 @@ export function glass(c) {
     ahead(P, M) { for (const [L, unit, put] of [[P, 0, tex], [M, 4, path]]) for (const [i, b] of L) if (!fresh && b && b !== DONE && !has(i, b, unit)) put(i, b); },
     // everything once before the page opens: all places made and filled, both ways of drawing used
     prime(S, map) { S.slice(0, 7).forEach((b, k) => tex(-2 - k, b)); for (const p of pools) for (const s of p.L) { s.i = -1; s.used = 0; } if (S[1]) { const c = [0, 0, 1, 1]; this.draw(0, S[0], 1, S[1], 0.5, c, 1); if (map) { const L = held(...map, 4, 4); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, L[0].t); this.draw(0, S[0], 1, S[1], 0.5, c, 1, null, 0.01); } } for (const p of pools) for (const s of p.L) { s.i = -1; s.used = 0; } },
-    draw(i, A, j, B, f, cut, title, move, far = 0) {
-      fresh = false; if (far && f > 0 && move) path(i, move); g.uniform1f(u.far, far); const a = tex(i, A), b = tex(j, B); g.viewport(0, 0, c.width, c.height); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, b); g.uniform4fv(u.cut, cut); g.uniform1f(u.f, f); g.uniform1f(u.title, box ? title : 0);
+    draw(i, A, j, B, f, cut, title, move, far = 0, cuts = 3) {
+      fresh = false; if (far && f > 0 && move) path(i, move); g.uniform1f(u.far, far); g.uniform1f(u.cuts, cuts); const a = tex(i, A), b = tex(j, B); g.viewport(0, 0, c.width, c.height); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, b); g.uniform4fv(u.cut, cut); g.uniform1f(u.f, f); g.uniform1f(u.title, box ? title : 0);
       if (way && i !== j) { const [w, h] = way.tile; g.uniform2f(u.size, w, h); g.uniform2f(u.cells, way.w, way.h); g.uniform2f(u.tile, i % way.columns * w * 2, Math.floor(i / way.columns) * h * 2); g.uniform1f(u.most, way.most[i]); } else g.uniform1f(u.most, 0);
       g.drawArrays(g.TRIANGLES, 0, 3);
     },
