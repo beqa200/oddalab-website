@@ -156,10 +156,10 @@ def bedroom(m, M, S, col):
     for s in (-1, 1): x = bx + s * 1.28; m.box((x - .24, by + .62, F + .42), (x + .24, by + 1.04, F + .46), M['walnutx'], .008); m.box((x - .22, by + .64, F + .12), (x + .22, by + 1.02, F + .42), M['walnut'], .006); it.lamp_table(m, M, x, by + .83, F + .46)
     frame(m, M, (bx, BY1, F + 1.85), .95, .62, 'y-', 'photo1', 'walnut', .06, .02); light('POINT', (bx, 2.2, C - .5), 30, '#ffd6a6', .3, name='bed_room')
 def drift(M, col, n=34):
-    """Seeds of the dandelion that the wind has carried in through the balcony door."""
+    """Seeds of the dandelion that the wind has carried in through the balcony door. For the film; the still has none."""
     import meadow as md
     r = np.random.default_rng(12); S = [md.seed(M, f'drift{i}', 40 + i, 60) for i in range(3)]; P = np.array([(-21.3, -.2, F + 1.75), (-20.3, 1.6, F + 1.95), (-18.4, 3.1, F + 1.66), (-16.4, 4.2, F + 1.50), (-15.3, 4.9, F + 1.46)]); t = r.random(n) ** .72 * 4; i = np.minimum(t.astype(int), 3); q = P[i] + (P[i + 1] - P[i]) * (t - i)[:, None] + r.normal(0, 1, (n, 3)) * np.array((.40, .40, .17)) * (1.15 - .16 * t)[:, None]; scatter('drift', S, q, np.c_[r.normal(.5, .5, n), r.normal(0, .5, n), r.uniform(0, 6.28, n)], r.uniform(1.3, 1.8, n), r.integers(0, 3, n), col)
 def build(M):
     if 'wine' not in M: yd.things(M)
     materials(M); [M.__setitem__(f'bk{i}', cloth(f'book{i}', c, 'linen', .2, .3, sheen=0)) for i, c in enumerate(('#5b2a22', '#2f3a34', '#c7b592', '#28304a', '#8a5a2c', '#6d6353'))]; M['runner'] = cloth('runner', '#d6c8ae', 'linen', .25, .8); M['ear'] = yd.fl.leafmat('dry_ear', '#b99a62', '#dcc593', .4)
-    col = coll('home'); m = M3(); S, W_ = shell(m, M); boards(col, 'parquet', X0 - .02, Y0 - .06, X1, 8.62); boards(col, 'parquet_bed', BX0, Y0 - .06, BX1, BY1, seed=8); living(m, M, S, W_, col); drift(M, col); bedroom(m, M, S, col); m.make('home', col)
+    col = coll('home'); m = M3(); S, W_ = shell(m, M); boards(col, 'parquet', X0 - .02, Y0 - .06, X1, 8.62); boards(col, 'parquet_bed', BX0, Y0 - .06, BX1, BY1, seed=8); living(m, M, S, W_, col); bedroom(m, M, S, col); m.make('home', col)
