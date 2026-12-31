@@ -6,9 +6,10 @@ DEP = 1.75                                                # how far a balcony st
 
 class Side:
     """One side of a house: s runs along it, d stands out of it, z is up."""
-    def __init__(s, m, k, X, Y): s.m = m; s.k = k; s.o, s.t = np.array((((-X, -Y), (1, 0)), ((X, -Y), (0, 1)), ((X, Y), (-1, 0)), ((-X, Y), (0, -1)))[k], 'f8'); s.n = np.array((s.t[1], -s.t[0]))
+    def __init__(s, m, k, X, Y): s.m = m; s.k = k; s.o, s.t = np.array((((-X, -Y), (1, 0)), ((X, -Y), (0, 1)), ((X, Y), (-1, 0)), ((-X, Y), (0, -1)))[k], 'f8'); s.n = np.array((s.t[1], -s.t[0])); s.L = 2 * (Y if k % 2 else X)
     def p(s, a, d, z): q = s.o + s.t * a + s.n * d; return (q[0], q[1], z)
-    def b(s, a, b, d0, d1, z0, z1, mat): s.m.bx(s.p(a, d0, z0), s.p(b, d1, z1), mat)
+    def cut(s, a, b): return (np.maximum(a, .004), np.minimum(b, s.L - .004)) if s.L else (a, b)   # the ends of two walls must not lie in one plane
+    def b(s, a, b, d0, d1, z0, z1, mat): a, b = s.cut(a, b); s.m.bx(s.p(a, d0, z0), s.p(b, d1, z1), mat)
     def many(s, A, mat):
         """rows of a b d0 d1 z0 z1"""
         A = np.asarray(A, 'f8').reshape(-1, 6); lo = s.o + s.t * A[:, :1] + s.n * A[:, 2:3]; hi = s.o + s.t * A[:, 1:2] + s.n * A[:, 3:4]; s.m.bxs(np.c_[lo, A[:, 4], hi, A[:, 5]], mat)

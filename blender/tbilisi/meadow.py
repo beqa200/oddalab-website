@@ -5,11 +5,11 @@ def clock_mats(M):
     if 'pappus' in M: return
     s = N('pappus'); M['pappus'] = s.done(s.n('AddShader', {0: s.n('MixShader', {0: .62, 1: s.n('BsdfDiffuse', {0: lin('#f1ece2')}).outputs[0], 2: s.n('BsdfTranslucent', {0: lin('#fbf6ec')}).outputs[0]}).outputs[0], 1: s.n('BsdfGlossy', {'Color': (.05, .05, .05, 1), 'Roughness': .35}).outputs[0]}).outputs[0])
     M['achene'] = plain('achene', '#7a5b38', .7); M['beak'] = plain('beak', '#c9bd9c', .6); M['dstem'] = fl.leafmat('dandelion_stem', '#8d9a5c', '#a98f6d', .3, .4, .2); M['bract'] = fl.leafmat('dandelion_bract', '#5f7a34', '#8a9a55', .3)
-def seed(M, name, k=0, hairs=46):
+def seed(M, name, k=0, hairs=64):
     """One seed: the grain at the origin, its stalk along +z, and the parachute of fine hairs. Lengths in metres."""
     clock_mats(M); r = np.random.default_rng(k); c = bpy.data.collections.new(name); m = M3(); m.lathe((0, 0, 0), [(.00005, 0), (.0004, .0008), (.0005, .0022), (.0003, .0034), (.00008, .0040)], M['achene'], 7); top = .0128; m.tube([(0, 0, .0038), (.0001, 0, .008), (0, .0001, top)], .00006, M['beak'], 4)
     for i in range(hairs):
-        a = i * 2.39996 + r.normal(0, .1); e = r.uniform(.10, .42); l = r.uniform(.0062, .0078); d = np.array((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))); Q = [np.array((0, 0, top)) + d * l * u + np.array((0, 0, .0012 * u * u)) for u in (0, .35, .7, 1)]; m.tube(Q, [.000034, .000030, .000025, .000014], M['pappus'], 3)
+        a = i * 2.39996 + r.normal(0, .1); e = r.uniform(.10, .42); l = r.uniform(.0062, .0078); d = np.array((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))); Q = [np.array((0, 0, top)) + d * l * u + np.array((0, 0, .0012 * u * u)) for u in (0, .35, .7, 1)]; m.tube(Q, [.000024, .000021, .000018, .000010], M['pappus'], 3)
     m.cyl((0, 0, top - .0002), .0003, .0003, M['pappus'], n=6, bev=0); m.make(name, c); return c
 def sphere(n, r=None, gap=()):
     """Even directions over a ball."""
@@ -22,7 +22,7 @@ def clock(M, name, at, foot, scale=1., n=135, col=None, seeds=None, lost=0., k=0
     clock_mats(M); r = np.random.default_rng(k); col = col or coll('meadow'); seeds = seeds or [seed(M, f'seed{i}', i) for i in range(3)]; D = sphere(n) + r.normal(0, .035, (n, 3)); D /= np.linalg.norm(D, axis=1, keepdims=True); keep = (D[:, 2] > -.93)
     if lost: keep &= (D @ np.array((.7, .3, .65))) < 1 - 2 * lost
     D = D[keep]; at = np.array(at, 'f8'); scatter(name + '_seeds', seeds, at + D * .0036 * scale, euler_to(D, r.uniform(0, 6.28, len(D))), np.full(len(D), 1.12 * scale) * r.uniform(.96, 1.04, len(D)), r.integers(0, len(seeds), len(D)), col)
-    m = M3(); m.lathe(tuple(at - (0, 0, .0045 * scale)), [(.0001, 0), (.0024 * scale, .0004), (.0042 * scale, .0022 * scale), (.0044 * scale, .0045 * scale), (.0030 * scale, .0072 * scale), (.0001, .0080 * scale)], M['beak'], 20); f = np.array(foot, 'f8'); t = np.linspace(0, 1, 26)[:, None]; mid = (f + at) / 2 + np.array((r.normal(0, .02), r.normal(0, .02), .05)) * scale + np.array((.045, .02, 0)); Q = (1 - t) ** 2 * f + 2 * t * (1 - t) * mid + t ** 2 * (at - (0, 0, .004 * scale)); m.tube(Q, np.linspace(.0021, .0013, 26) * scale, M['dstem'], 14)
+    m = M3(); m.lathe(tuple(at - (0, 0, .0045 * scale)), [(.0001, 0), (.0024 * scale, .0004), (.0042 * scale, .0022 * scale), (.0044 * scale, .0045 * scale), (.0030 * scale, .0072 * scale), (.0001, .0080 * scale)], M['beak'], 20); f = np.array(foot, 'f8'); t = np.linspace(0, 1, 26)[:, None]; mid = (f + at) / 2 + np.array((r.normal(0, .02), r.normal(0, .02), .05)) * scale + np.array((.045, .02, 0)); Q = (1 - t) ** 2 * f + 2 * t * (1 - t) * mid + t ** 2 * (at - (0, 0, .004 * scale)); m.tube(Q, np.linspace(.0017, .0012, 26) * scale, M['dstem'], 14)
     a = np.linspace(0, 6.28, 15)[:-1]; P = np.repeat((at - (0, 0, .0042 * scale))[None], 14, 0) + np.stack([np.cos(a), np.sin(a), 0 * a], 1) * .0022 * scale; fl.leaves(m, P, np.stack([np.cos(a) * .5, np.sin(a) * .5, -1 + .3 * np.sin(a * 5)], 1), .013 * scale, 'lance', M['bract'], r, .2, .3, .4); return fl.finish(m, name + '_stem', col)
 def poppy(M, name, k, h=.42):
     r = np.random.default_rng(k); m = M3(); q = np.array((r.normal(0, .04), r.normal(0, .04), h)); m.tube([(0, 0, 0), q * .5 + (.015, 0, 0), q], [.0016, .0013, .0012], M['pstem'], 6)

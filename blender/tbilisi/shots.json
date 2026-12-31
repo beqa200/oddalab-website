@@ -1,4 +1,115 @@
-[{"name":"1-hillside","sky":"minedump_flats","pos":[66,-302,37.112],"look":[-14,0,33.4],"fov":46,"w":2560,"h":1440,"spp":28,"az":205,"elev":15,"sun":9,"warm":0.3,"skygain":0.7,"skyrot":-172,"lamps":0.6,"rooms":0.6},
-{"name":"3-living-room","sky":"minedump_flats","pos":[-14.6,5.45,30.36],"look":[-23.4,2.0,30.36],"shift":-0.045,"fov":73,"w":2560,"h":1440,"spp":44,"az":200,"elev":8,"sun":8,"warm":0.25,"skygain":0.9,"skyrot":-236,"lamps":0.7,"rooms":0.8},
-{"name":"2-yard","sky":"minedump_flats","pos":[0.5,-52.0,1.68],"look":[-9.0,-10,1.68],"shift":0.13,"fov":70,"w":2560,"h":1440,"spp":28,"az":236,"elev":27,"sun":8,"warm":0.2,"skygain":0.8,"skyrot":-186,"lamps":0.5,"rooms":0.6},
-{"name":"4-night","sky":"minedump_flats","pos":[3.0,-54.5,2.6],"look":[-7.2,-5,2.6],"shift":0.13,"fov":70,"w":2560,"h":1440,"spp":40,"az":205,"elev":15,"sun":0,"skygain":0.15,"skysat":1.25,"skytint":[0.56,0.72,1.08],"burn":0.45,"skyrot":-157,"lamps":2.0,"rooms":1.25}]
+[
+ {
+  "name": "1-hillside",
+  "sky": "minedump_flats",
+  "pos": [
+   66,
+   -302,
+   37.112
+  ],
+  "look": [
+   -14,
+   0,
+   33.4
+  ],
+  "fov": 46,
+  "w": 2560,
+  "h": 1440,
+  "spp": 20,
+  "az": 205,
+  "elev": 15,
+  "sun": 9,
+  "warm": 0.3,
+  "skygain": 0.7,
+  "skyrot": -153,
+  "lamps": 0.6,
+  "rooms": 0.6
+ },
+ {
+  "name": "3-living-room",
+  "sky": "minedump_flats",
+  "pos": [
+   -14.6,
+   5.45,
+   30.36
+  ],
+  "look": [
+   -23.4,
+   2.0,
+   30.36
+  ],
+  "shift": -0.045,
+  "fov": 73,
+  "w": 2560,
+  "h": 1440,
+  "spp": 34,
+  "az": 200,
+  "elev": 8,
+  "sun": 8,
+  "warm": 0.25,
+  "skygain": 0.9,
+  "skyrot": -236,
+  "lamps": 0.7,
+  "rooms": 0.8
+ },
+ {
+  "name": "2-yard",
+  "sky": "minedump_flats",
+  "pos": [
+   0.5,
+   -52.0,
+   1.68
+  ],
+  "look": [
+   -9.0,
+   -10,
+   1.68
+  ],
+  "shift": 0.13,
+  "fov": 70,
+  "w": 2560,
+  "h": 1440,
+  "spp": 22,
+  "az": 236,
+  "elev": 27,
+  "sun": 8,
+  "warm": 0.2,
+  "skygain": 0.8,
+  "skyrot": -186,
+  "lamps": 0.5,
+  "rooms": 0.6
+ },
+ {
+  "name": "4-night",
+  "sky": "minedump_flats",
+  "pos": [
+   3.0,
+   -54.5,
+   2.6
+  ],
+  "look": [
+   -7.2,
+   -5,
+   2.6
+  ],
+  "shift": 0.13,
+  "fov": 70,
+  "w": 2560,
+  "h": 1440,
+  "spp": 32,
+  "az": 205,
+  "elev": 15,
+  "sun": 0,
+  "skygain": 0.15,
+  "skysat": 1.25,
+  "skytint": [
+   0.56,
+   0.72,
+   1.08
+  ],
+  "burn": 0.45,
+  "skyrot": -157,
+  "lamps": 2.0,
+  "rooms": 1.25
+ }
+]
