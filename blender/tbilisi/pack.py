@@ -1,6 +1,6 @@
 """The rendered flight over Tbilisi into the pictures that the scroll plays (site/src/flight/). Uses the tools of ../src/film_pack.py.
-Usage: pack.py develop <dir of exr> <dir of png>      grades every picture, and says where in the first ones the letters of the title can be seen
-       pack.py encode <dir of png> <out dir>          writes s/ (wide) and q/ (upright) in large files, flow-*.webp, first-*.jpg, front-*.webp and film.json"""
+Usage: pack.py develop <dir of exr> <dir of jpg>      grades every picture, and says where in the first ones the letters of the title can be seen
+       pack.py encode <dir of jpg> <out dir> [wide=4,tall=2]   writes w/ and p/ (large, wide and upright), s/ and q/ (small, in large files), flow-*.webp, first-*.jpg, front-*.webp and film.json"""
 import sys, os, glob, json, re, cv2, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../src']
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from PIL import Image
@@ -20,24 +20,30 @@ def _one(a):
 def develop(src, out):
     os.makedirs(f'{out}/sky', exist_ok=True); L = looks(); J = [(p, out, L.get(n)) for p in sorted(glob.glob(src + '/[wtxy][0-9]*.exr')) for n in [os.path.basename(p)[:-4]] if not os.path.exists(f'{out}/{n}.jpg') or os.path.getmtime(f'{out}/{n}.jpg') < os.path.getmtime(p)]
     with ProcessPoolExecutor(4) as ex: print(len(list(ex.map(_one, J, chunksize=2))), 'pictures')
-def encode(src, out):
-    import flight; import film_pack as fp; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}
+SMALL = dict(wide=('s', (1280, 720), 70), tall=('q', (612, 1088), 70)); LARGE = dict(wide=('w', (2560, 1440), 80), tall=('p', (1080, 1920), 78))      # folder, size, quality. The small ones are all there before the page opens; the large ones come where one is
+def encode(src, out, every='wide=1,tall=1'):
+    """every: wide=4 takes every fourth picture, for a first look while the others are still being rendered."""
+    import flight; import film_pack as fp; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}; E = {k: int(v) for k, v in (q.split('=') for q in every.split(','))}
     for q in SETS:
-        kind, k = q['kind'], q['kind'][0]; N = sorted(glob.glob(f'{src}/{k}[0-9]*.png')); w, h = (int(v) for v in q['size'].split('x')); d, c = ('s', 'q')[kind == 'tall'], f'{src}/small/{k}'; os.makedirs(c, exist_ok=True)
-        if len(N) != q['n']: print('not packed:', kind, len(N), 'of', q['n']); continue      # one kind can be packed without the other
-        def one(n):
-            i = int(os.path.basename(n)[1:-4]); p = f'{c}/f{i:03d}.webp'
-            if os.path.exists(p) and os.path.getmtime(p) > os.path.getmtime(n): return
-            im = Image.open(n).convert('RGB'); s = f'{src}/sky/{os.path.basename(n)}'
+        kind, k = q['kind'], q['kind'][0]; e = E.get(kind, 0); I = list(range(0, q['n'], e)) if e else []; N = [f'{src}/{k}{i:04d}.jpg' for i in I]; lost = [n for n in N if not os.path.exists(n)]
+        if not N or lost: print('not packed:', kind, len(lost), 'of', len(N), 'are missing', lost[:3]); continue      # one kind can be packed without the other
+        (d, small, qs), (D, large, ql) = SMALL[kind], LARGE[kind]; c = f'{src}/small{e}/{k}'; os.makedirs(c, exist_ok=True); os.makedirs(f'{out}/{D}', exist_ok=True); [os.remove(p) for p in glob.glob(f'{out}/{D}/f*.webp') if int(os.path.basename(p)[1:-5]) >= len(N)]
+        def one(a):
+            i, n = a; todo = [(z, v, p, cap) for z, v, p, cap in ((small, qs, f'{c}/f{i:03d}.webp', .10), (large, ql, f'{out}/{D}/f{i:03d}.webp', .125)) if not os.path.exists(p) or os.path.getmtime(p) < os.path.getmtime(n)]
+            if not todo: return
+            im = Image.open(n).convert('RGB'); s = f'{src}/sky/{os.path.basename(n)[:-4]}.png'
             if os.path.exists(s): im.putalpha(Image.open(s).point(lambda v: 128 + v // 2))              # never below one half, so that no browser loses the colour under it
-            im.save(p + '.tmp', 'WEBP', quality=72, method=4, exact=True, alpha_quality=90)
-            if os.path.getsize(p + '.tmp') > w * h * .10: im.save(p + '.tmp', 'WEBP', quality=62, method=4, exact=True, alpha_quality=90)
-            os.rename(p + '.tmp', p)
-        with ThreadPoolExecutor(4) as ex: list(ex.map(one, N))
+            for z, v, p, cap in todo:
+                x = im if im.size == z else im.resize(z, Image.LANCZOS)
+                for v in (v, v - 10, v - 20):
+                    x.save(p + '.tmp', 'WEBP', quality=v, method=4, exact=True, alpha_quality=90)
+                    if os.path.getsize(p + '.tmp') <= z[0] * z[1] * cap: break              # leaves everywhere: nobody sees the difference, and the line does
+                os.rename(p + '.tmp', p)
+        with ThreadPoolExecutor(4) as ex: list(ex.map(one, enumerate(N)))
         z = (1920, 1080) if kind == 'wide' else (900, 1600); Image.open(N[0]).convert('RGB').resize(z, Image.LANCZOS).save(f'{out}/first-{kind}.jpg', quality=84, optimize=True, progressive=True)
-        a = Image.open(f'{src}/sky/{os.path.basename(N[0])}').resize(z, Image.LANCZOS).point(lambda v: 255 - v); m = Image.new('RGBA', z, (0, 0, 0, 0)); m.putalpha(a); m.save(f'{out}/front-{kind}.webp', quality=50, method=6, alpha_quality=85)
-        fl = fp.flow(N, f'{out}/flow-{kind}.webp', *((160, 90, 24) if kind == 'wide' else (90, 160, 24))); fl['bytes'] = os.path.getsize(f'{out}/flow-{kind}.webp')
-        info[kind] = dict(frames=len(N), small=dict(dir=d, size=[w, h], packs=fp.bundle(sorted(glob.glob(f'{c}/f*.webp')), f'{out}/{d}')), moves=None, size=[w, h], marks={}, steps=[round(float(s), 3) for s in flight.steps(q['n'], kind == 'tall')], flow=fl)
-        print(kind, len(N), 'pictures', round(sum(os.path.getsize(p) for p in glob.glob(f'{c}/f*.webp')) / 1e6, 1), 'MB, largest step', max(fl['most']), 'flow', fl['bytes'] // 1000, 'kB')
+        a = Image.open(f'{src}/sky/{os.path.basename(N[0])[:-4]}.png').resize(z, Image.LANCZOS).point(lambda v: 255 - v); m = Image.new('RGBA', z, (0, 0, 0, 0)); m.putalpha(a); m.save(f'{out}/front-{kind}.webp', quality=50, method=6, alpha_quality=85)
+        fl = fp.flow(N, f'{out}/flow-{kind}.webp', *((160, 90, 24) if kind == 'wide' else (90, 160, 24))); fl['bytes'] = os.path.getsize(f'{out}/flow-{kind}.webp'); steps = flight.steps(q['n'], kind == 'tall'); mb = lambda g: round(sum(os.path.getsize(p) for p in glob.glob(g)) / 1e6, 1)
+        info[kind] = dict(frames=len(N), small=dict(dir=d, size=list(small), packs=fp.bundle(sorted(glob.glob(f'{c}/f*.webp')), f'{out}/{d}')), moves=None, size=list(large), marks={}, steps=[round(float(steps[i]), 3) for i in I], flow=fl)
+        print(kind, len(N), 'pictures, small', mb(f'{c}/f*.webp'), 'MB, large', mb(f'{out}/{D}/f*.webp'), 'MB, largest step', max(fl['most']), 'flow', fl['bytes'] // 1000, 'kB')
     info['end'] = flight.END; info['caps'] = {k: list(v) for k, v in flight.CAPS.items()}; json.dump(info, open(f'{out}/film.json', 'w'), separators=(',', ':'))
 if __name__ == '__main__': dict(develop=develop, encode=encode)[sys.argv[1]](*sys.argv[2:])
