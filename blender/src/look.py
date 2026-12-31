@@ -26,7 +26,7 @@ def follow(p, g, r=2, s=.15):
     for y in range(2 * r + 1):
         for x in range(2 * r + 1): q = ((G[y:y + H, x:x + W] - g) / s) ** 2; q = 1 / (1 + q * q); n = n + q * P[y:y + H, x:x + W]; d = d + q
     return p * (1 - w) + n / d * w
-def develop(rgb, z, mist=None, frame=None, beam=None, **o):
+def develop(rgb, z, mist=None, frame=None, beam=None, over=None, **o):
     o = {**D, **o}; H, W = rgb.shape[:2]; rgb = np.nan_to_num(rgb, nan=0, posinf=60) * np.array(o['wb'], 'f4')
     if o['haze'] and mist is not None:                   # air: a layer of haze over the town, seen through more of it the farther and the lower one looks
         q = np.minimum(z, 3005).astype('f4')                 # behind glass the averaged distance is noisy, the plain one has holes: the farther of its neighbours caps the first
@@ -43,6 +43,8 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
         k = frame['cloud'].get('disc', 1.); rgb = rgb + (k * (free * 60 * np.clip((.62 - w) / .12, 0, 1) + (.25 + .75 * free) * (2.6 * np.exp(-w / 1.3) + .85 * np.exp(-w / 5) + .28 * np.exp(-w / 14))))[..., None] * np.array((1, .56, .24), 'f4')
         c, k = clouds.march(frame, z); rgb = rgb * (1 - k) + c; frame['_cover'] = k[..., 0]
     if beam is not None and o['dust']: b = cv2.GaussianBlur(cv2.medianBlur(beam.astype('f4'), 3), (0, 0), 1.3); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC).clip(0)[..., None]; rgb = rgb + o['dust'] * b * np.array([1.0, .60, .30], 'f4')      # sunbeams in the dust of the room
+    if over is not None:                                 # what flies before the camera has a pass of its own, with its cover
+        x0, y0, x1, y1 = frame['flybox']; q = rgb[y0:y1, x0:x1]; rgb[y0:y1, x0:x1] = q * (1 - np.clip(over[..., 3:], 0, 1)) + np.minimum(over[..., :3], 12) * np.array(o['wb'], 'f4')
     if o['glow']:
         s = cv2.resize(np.minimum(rgb, 14), (max(1, W // 4), max(1, H // 4)), interpolation=cv2.INTER_AREA); hi = np.maximum(s - 1.1, 0); g = sum(cv2.GaussianBlur(hi, (0, 0), W / 4 * k * o['spread']) * a * np.array(c, 'f4') for k, a, c in ((.004, .5, (1, .9, .8)), (.018, .32, (1, .82, .62)), (.07, .22, (1, .72, .48)))); rgb = rgb + o['glow'] * 3 * cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
     x = np.ascontiguousarray((rgb * 2 ** o['ev']).astype('f4')); k = o['look']; CPU.setdefault(k, post.view(k)).applyRGB(x); x = x.clip(0, 1)
@@ -55,8 +57,14 @@ def develop(rgb, z, mist=None, frame=None, beam=None, **o):
         l = (x @ np.array([.2126, .7152, .0722], 'f4')).astype('f4'); d = l - cv2.GaussianBlur(l, (0, 0), max(.7, W / 3600)); x = x + (o['sharp'] * np.clip(d, -.09, .09))[..., None]
     if o['vig']: yy, xx = np.mgrid[0:H, 0:W]; m = max(W, H); r = (((xx - W / 2) / m) ** 2 + ((yy - H / 2) / m) ** 2) * 4; x = x * (1 - o['vig'] * r[..., None])
     return x.clip(0, 1).astype('f4')
+def flown(p, fr):
+    """The pass of what flies, for the picture p, if it has one."""
+    n = p[:-4] + '.fly'
+    if not (fr and fr.get('flybox') and os.path.exists(n)): return None
+    import OpenEXR
+    with OpenEXR.File(n) as f: return next(np.asarray(c.pixels, 'f4') for part in f.parts for k, c in part.channels.items() if k.endswith('Combined') or k in ('RGB', 'RGBA'))
 def picture(p, out=None, q=93, **o):
-    rgb, z, mist, _ = post.read(p); j = p[:-4] + '.json'; n = p[:-4] + '.npy'; fr = json.load(open(j)) if os.path.exists(j) else None; x = develop(rgb, z, mist, fr, np.load(n) if os.path.exists(n) and fr and fr.get('beams') else None, **{**((fr or {}).get('look_') or {}), **o}); i = (x * 255 + .5).astype('uint8')
+    rgb, z, mist, _ = post.read(p); j = p[:-4] + '.json'; n = p[:-4] + '.npy'; fr = json.load(open(j)) if os.path.exists(j) else None; x = develop(rgb, z, mist, fr, np.load(n) if os.path.exists(n) and fr and fr.get('beams') else None, flown(p, fr), **{**((fr or {}).get('look_') or {}), **o}); i = (x * 255 + .5).astype('uint8')
     if out: cv2.imwrite(out, i[..., ::-1], [1, q])
     return i
 if __name__ == '__main__':

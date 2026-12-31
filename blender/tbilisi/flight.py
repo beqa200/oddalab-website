@@ -60,7 +60,7 @@ END = K[-1][0]; N_ = 100
 # the light: step, then az elev sun warm skygain skyrot sat tint r g b, burn, lamps outside, lamps inside, windows, and the development: ev con sat haze-length air dusk white balance r b
 LK = ('az', 'elev', 'sun', 'warm', 'skygain', 'skyrot', 'skysat', 'tr', 'tg', 'tb', 'burn', 'lamps', 'inner', 'rooms', 'ev', 'con', 'sat', 'hz', 'airk', 'dusk', 'wr', 'wb')
 HILL = (212, 17, 9, .24, .74, -153, 1.0, 1, 1, 1, .45, .6, .7, .6, .56, 1.30, 1.08, 10500, .55, 0., .965, 1.08); YARD = (216, 19, 9, .22, .84, -168, 1.0, 1, 1, 1, .45, .5, .7, .6, .50, 1.24, 1.06, 9500, .58, .3, .965, 1.08); VINE = (216, 19, 9, .22, .98, -168, 1.0, 1, 1, 1, .45, .6, .7, .6, 1.12, 1.18, 1.06, 9500, .58, .3, .965, 1.08); DOOR = (203, 10, 8.4, .20, .95, -225, 1.0, 1, 1, 1, .45, .6, .7, .75, .72, 1.16, 1.02, 9500, .52, .6, .955, 1.09); ROOM = (200, 8, 8, .20, .95, -236, 1.0, 1, 1, 1, .45, .7, .7, .8, .85, 1.15, 1.0, 10000, .50, .75, .945, 1.12)
-DUSK = (199, 2.5, 0, .5, .40, -236, 1.1, .80, .82, 1.0, .55, .9, 1.0, 1.0, .82, 1.15, 1.0, 10000, .45, .75, .945, 1.11); LATE = (199, 1, 0, .5, .24, -157, 1.25, .56, .72, 1.10, .35, 1.2, 1.0, 1.1, .92, 1.15, 1.00, 10000, .42, .75, .93, 1.13); NIGHT = (199, 1, 0, .5, .34, -157, 1.25, .54, .72, 1.12, .35, 2.0, 1.6, 1.2, 1.15, 1.17, 1.06, 10000, .42, .75, .98, 1.05)
+DUSK = (199, 2.5, 0, .5, .40, -236, 1.1, .80, .82, 1.0, .55, .9, 1.0, 1.0, .82, 1.15, 1.0, 10000, .45, .75, .945, 1.11); LATE = (199, 1, 0, .5, .24, -157, 1.25, .56, .72, 1.10, .35, 1.2, 1.0, 1.1, .92, 1.15, 1.00, 10000, .42, .75, .93, 1.13); NIGHT = (199, 1, 0, .5, .34, -157, 1.25, .54, .72, 1.12, .35, 2.0, 1.6, 1.2, 1.30, 1.20, 1.08, 10000, .42, .30, .93, 1.11)
 L = [(0, HILL), (3.6, HILL), (4.8, YARD), (5.35, VINE), (6.1, VINE), (6.8, YARD), (7.2, YARD), (9.6, DOOR), (10.8, ROOM), (13.4, ROOM), (14.7, DUSK), (16.0, LATE), (19.4, LATE), (20.6, NIGHT), (END, NIGHT)]
 ON = dict(living=(13.35, .3), kitchen=(13.6, .25), hall=(14.95, .25), child=(15.75, .25), bed=(17.3, .25))      # when the lamps of a room come on, and how long that takes
 GUST, LIFT, BURST = .62, .86, 11.62                        # the gust comes over the hill; the head leaves its stem; the head opens
@@ -101,14 +101,13 @@ def frame(s, tall=False, w=1280, h=720, spp=16):
     if tall: q[3] += math.radians(6.0) * (1 - float(smooth(.9, 1.6, s)))        # on a phone the picture is narrow: at first it looks more at the dandelion
     f, r, u = dirs(q); l = light(s); R3 = lambda v: [round(float(a), 5) for a in v]; fov = q[5]
     if tall: fov = math.degrees(2 * math.atan(math.tan(math.radians(q[5] / 2)) * .66))
-    k = float(smooth(11.35, 11.75, s) * (1 - smooth(13.3, 13.9, s))); lens = (0 if k < .02 else round((9.5 if not tall else 15) / k ** 1.5, 2),)       # while the seeds fly close to the lens those nearest are a little out of focus, as in a photograph; the room stays sharp
-    return dict(s=round(float(s), 5), sky='minedump_flats', pos=R3(q[:3]), look=R3(q[:3] + f), fov=round(float(fov), 3), w=w, h=h, spp=spp, fstop=lens[0], focus=2.1, az=l['az'], elev=l['elev'], sun=max(0, round(l['sun'], 3)), warm=l['warm'], skygain=l['skygain'], skyrot=l['skyrot'], skysat=l['skysat'], skytint=[l['tr'], l['tg'], l['tb']], burn=l['burn'], lamps=l['lamps'], rooms=l['rooms'],
+    return dict(s=round(float(s), 5), sky='minedump_clear', pos=R3(q[:3]), look=R3(q[:3] + f), fov=round(float(fov), 3), w=w, h=h, spp=spp, fstop=0, az=l['az'], elev=l['elev'], sun=max(0, round(l['sun'], 3)), warm=l['warm'], skygain=l['skygain'], skyrot=l['skyrot'], skysat=l['skysat'], skytint=[l['tr'], l['tg'], l['tb']], burn=l['burn'], lamps=l['lamps'], rooms=l['rooms'],
                 on={k: round(float(smooth(a, a + b, s)), 4) for k, (a, b) in ON.items()}, inner=l['inner'] / l['lamps'], look_=dict(ev=l['ev'], con=l['con'], sat=l['sat'], hz=l['hz'], airk=l['airk'], dusk=l['dusk'], wb=[l['wr'], 1, l['wb']]))
-def steps(n):
-    """The place of each of n pictures on the way: closer together where the seeds fly."""
-    d = 1 + .9 * smooth(11.3, 11.7, S) * (1 - smooth(13.0, 13.8, S)); c = np.r_[0, np.cumsum((d[1:] + d[:-1]) / 2)]; return np.interp(np.linspace(0, c[-1], n), c, S)
+def steps(n, tall=False):
+    """The place of each of n pictures on the way: closer together where the seeds fly, and where the camera turns fast, more so on the narrow picture of a phone."""
+    turn = np.abs(np.degrees(np.gradient(np.unwrap(PATH[:, 3]), S))); d = 1 + .9 * smooth(11.3, 11.7, S) * (1 - smooth(13.0, 13.8, S)) + (1. if tall else .55) * soft(smooth(55, 125, turn), .12); c = np.r_[0, np.cumsum((d[1:] + d[:-1]) / 2)]; return np.interp(np.linspace(0, c[-1], n), c, S)
 def frames(n, tall=False, w=1280, h=720, spp=16):
-    return [dict(name=f'{"t" if tall else "w"}{i:04d}', **frame(s, tall, w, h, spp)) for i, s in enumerate(steps(n))]
+    return [dict(name=f'{"t" if tall else "w"}{i:04d}', **frame(s, tall, w, h, spp)) for i, s in enumerate(steps(n, tall))]
 if __name__ == '__main__':
     v = np.linalg.norm(np.diff(PATH[:, :3], axis=0), axis=1) * N_; y = np.degrees(np.abs(np.diff(PATH[:, 3]))) * N_; f, r, u = dirs(PATH); d = HEAD - PATH[:, :3]
     for s in np.arange(0, END, .5): i = int(s * N_); a = d[i]; print(f'{s:5.1f}  pos {np.round(PATH[i, :3], 2)}  yaw {math.degrees(PATH[i, 3]):7.1f} pitch {math.degrees(PATH[i, 4]):5.1f}  {v[i]:6.1f} m/step {y[i]:5.0f} deg/step   head: ahead {a @ f[i]:.2f} across {a @ r[i] / (a @ f[i]) / math.tan(math.radians(PATH[i, 5] / 2)):+.2f} up {a @ u[i] / (a @ f[i]) / math.tan(math.radians(PATH[i, 5] / 2)) * 16 / 9:+.2f}')

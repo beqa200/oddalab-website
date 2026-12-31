@@ -7,14 +7,14 @@ def clock_mats(M):
     s = N('pappus'); th = s.n('MixShader', {0: .60, 1: s.n('BsdfDiffuse', {0: lin('#f4f0e8')}).outputs[0], 2: s.n('BsdfTranslucent', {0: lin('#fffaf0')}).outputs[0]}).outputs[0]; th = s.n('AddShader', {0: th, 1: s.n('BsdfGlossy', {'Color': (.10, .10, .10, 1), 'Roughness': .25}).outputs[0]}).outputs[0]
     M['pappus'] = s.done(th)
     s = N('achene'); q = s.n('TexCoord').outputs['Object']; w = s.n('TexNoise', {'Vector': s.n('Mapping', {'Vector': q, 'Scale': (2600, 2600, 700)}).outputs[0], 'Scale': 1., 'Detail': 3}).outputs[0]
-    M['achene'] = s.done(s.n('BsdfPrincipled', {'Base Color': ramp(s, w, ['#4a3420', '#7d5f3c', '#a88a5e']), 'Roughness': .62, 'Specular IOR Level': .35, 'Normal': s.n('Bump', {'Height': w, 'Strength': .5, 'Distance': .00006}).outputs[0]}).outputs[0])
+    M['achene'] = s.done(s.n('BsdfPrincipled', {'Base Color': ramp(s, w, ['#5c4329', '#947248', '#c0a070']), 'Roughness': .62, 'Specular IOR Level': .35, 'Normal': s.n('Bump', {'Height': w, 'Strength': .5, 'Distance': .00006}).outputs[0]}).outputs[0])
     M['beak'] = fl.leafmat('beak', '#c8b98f', '#e6dcc0', .35, .45, .1); M['dstem'] = fl.leafmat('dandelion_stem', '#8d9a5c', '#a98f6d', .3, .4, .2); M['bract'] = fl.leafmat('dandelion_bract', '#5f7a34', '#8a9a55', .3)
-def seed(M, name, k=0, hairs=118, open_=0., blown=0.):
+def seed(M, name, k=0, hairs=104, open_=0., blown=0.):
     """One seed: a ribbed grain with small teeth at the origin, its thread along +z, and the parachute: fine hairs with barbs on them.
     open_: how far the hairs are folded up; blown: how far the wind has pushed them to one side. Lengths in metres."""
     clock_mats(M); r = np.random.default_rng(40 + k); c = bpy.data.collections.new(name); m = M3()
     # the grain: a spindle with ten ribs, teeth round its upper third
-    z = np.linspace(0, 1, 15); R = .00052 * np.sin(np.pi * np.clip(z * .90 + .04, 0, 1)) ** .75 * (1 - .25 * z) + .00004; a = np.linspace(0, 2 * np.pi, 40, endpoint=False); G = np.array([[(q * (1 + .16 * math.cos(10 * b)) * math.cos(b), q * (1 + .16 * math.cos(10 * b)) * math.sin(b) * .72, .0041 * u) for q, u in zip(R, z)] for b in a]); m.grid(G, np.zeros((41, 15, 2)), M['achene'], True, closed_u=True)
+    z = np.linspace(0, 1, 15); R = .00045 * np.sin(np.pi * np.clip(z * .90 + .04, 0, 1)) ** .75 * (1 - .25 * z) + .00004; a = np.linspace(0, 2 * np.pi, 40, endpoint=False); G = np.array([[(q * (1 + .16 * math.cos(10 * b)) * math.cos(b), q * (1 + .16 * math.cos(10 * b)) * math.sin(b) * .72, .0041 * u) for q, u in zip(R, z)] for b in a]); m.grid(G, np.zeros((41, 15, 2)), M['achene'], True, closed_u=True)
     T, F_ = [], []
     for i in range(26): b = 2 * np.pi * (i % 10) / 10 + (.31 if i // 10 % 2 else 0); u = .60 + .30 * (i // 10) / 2.4 + r.normal(0, .02); q = np.interp(u, z, R) * 1.05; o = np.array((math.cos(b), math.sin(b) * .72, 0)); p = o * q + (0, 0, .0041 * u); e = np.array((-math.sin(b), math.cos(b), 0)) * .00005; n = len(T); T += [p - e, p + e, p + o * .00016 + (0, 0, .00026)]; F_.append((n, n + 1, n + 2))
     m.add(T, F_, [[(0, 0)] * 3] * len(F_), M['achene'])
@@ -23,7 +23,7 @@ def seed(M, name, k=0, hairs=118, open_=0., blown=0.):
     side = r.uniform(0, 6.28); sd = np.array((math.cos(side), math.sin(side), .25)); u = np.linspace(0, 1, 7); BV, BF = [], []
     for i in range(hairs):
         a = i * 2.39996 + r.normal(0, .16); e = np.clip(r.beta(1.5, 2.6) * .85 - .10 + r.normal(0, .03), -.16, .8) + open_ * r.uniform(.8, 1.1); l = r.uniform(.0066, .0081) * (1 if r.random() > .05 else r.uniform(.4, .8)); d = np.array((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))); lift = r.normal(.0007, .0005) + .0006 * open_; w = np.cross(d, r.normal(0, 1, 3)); w /= np.linalg.norm(w)
-        Q = np.array((0, 0, top + .00005)) + d * .00016 + d * l * u[:, None] + np.array((0, 0, 1.)) * lift * u[:, None] ** 2 + w * (.00030 * r.normal() * u[:, None] ** 2) + sd * (blown * l * .55 * u[:, None] ** 1.7 * (1 - .5 * float(d @ sd))); m.tube(Q, .0000140 * (1 - .62 * u), M['pappus'], 3)
+        Q = np.array((0, 0, top + .00005)) + d * .00016 + d * l * u[:, None] + np.array((0, 0, 1.)) * lift * u[:, None] ** 2 + w * (.00030 * r.normal() * u[:, None] ** 2) + sd * (blown * l * .55 * u[:, None] ** 1.7 * (1 - .5 * float(d @ sd))); m.tube(Q, .0000180 * (1 - .62 * u), M['pappus'], 3)
         k_ = 9; x = np.sort(r.uniform(.15, .98, k_)) * 6; j = np.minimum(x.astype(int), 5); p = Q[j] + (Q[j + 1] - Q[j]) * (x - j)[:, None]; dd = Q[j + 1] - Q[j]; dd /= np.linalg.norm(dd, axis=1, keepdims=True); o = np.cross(dd, r.normal(0, 1, (k_, 3))); o /= np.linalg.norm(o, axis=1, keepdims=True); tip = p + dd * .00020 + o * r.uniform(.00012, .00024, k_)[:, None]; ww = dd * .0000085; n = len(BV) ; BV += [*np.stack([p - ww, p + ww, tip], 1).reshape(-1, 3)]; BF += [(n + 3 * q, n + 3 * q + 1, n + 3 * q + 2) for q in range(k_)]
     m.add(BV, BF, [[(0, 0)] * 3] * len(BF), M['pappus']); m.make(name, c); c.use_fake_user = True; return c      # act.py takes them all, also the kinds that no plant here has
 SEEDS = ((0, 0), (.05, .05), (0, .10), (.12, 0), (.02, .40), (.35, .15), (.10, .65), (.60, .30))      # how open and how blown each kind is; a whole head uses the first four

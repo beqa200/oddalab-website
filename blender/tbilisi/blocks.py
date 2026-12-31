@@ -109,6 +109,10 @@ def arcade(M, name, sides, w, h, wall, seed=0, names=()):
             else: f.b(x0, x1, T, 0, 0, h, wall)
         f.b(0, len(st) * w, -.1, .05, h - .24, h, M['slab']); u0 += len(st) * w + 5
     m.bx((-X + .5, -Y + .5, -.2), (X - .5, Y - .5, .02), M['conc']); m.make(name, c); return c, signs
+def bulbs(m, M, a, b, sag, n=None):
+    """A string of small lamps from a to b."""
+    a, b = np.array(a, 'f8'), np.array(b, 'f8'); n = n or max(3, int(np.linalg.norm(b - a) / .85)); t = np.linspace(0, 1, 4 * n + 1)[:, None]; q = a + (b - a) * t; q[:, 2] -= sag * (4 * t * (1 - t))[:, 0]; m.tube(q, .006, M['rail'], 4)
+    for p in q[2::4]: m.lathe(tuple(p - (0, 0, .09)), [(.001, 0), (.028, .02), (.034, .05), (.016, .082), (.001, .086)], M['bulb'], 10)
 def roof(M, name, nx, ny, w, wall, seed=0, top=True, H_=1.05):
     """Parapet, a home set back under a timber pergola, plant rooms, planters."""
     c = bpy.data.collections.new(name); m = M3(); X, Y = nx * w / 2, ny * w / 2; r = np.random.default_rng(seed); P = .38
@@ -121,6 +125,7 @@ def roof(M, name, nx, ny, w, wall, seed=0, top=True, H_=1.05):
         m.bx((x0, y0 + .3, 0), (x1, y1, h), M['white2']); m.bx((x0 - .2, y0 - .3, h), (x1 + .2, y1 + .2, h + .28), M['slab']); z = 2.75
         for x in np.arange(x0 + .1, x1, w_): m.bx((x - .06, y0 - 2.7, .1), (x + .06, y0 - 2.58, z), M['timber']); m.bx((x - .05, y0 - 3.0, z), (x + .05, y0, z + .16), M['timber'])
         m.bx((x0 - .2, y0 - 2.72, z - .02), (x1 + .2, y0 - 2.6, z), M['timber']); m.bxs([(x0 - .2, y, z + .16, x1 + .2, y + .045, z + .24) for y in np.arange(y0 - 2.95, y0 - .1, .24)], M['timber']); plants = [(x, -Y + 1.0, .12) for x in np.arange(-X + 2, X - 2, 1.15) if r.random() < .75]
+        bulbs(m, M, (x0, y0 - 2.5, z - .04), (x1, y0 - 2.5, z - .04), .06, 3 * n); bulbs(m, M, (x0, y0 - 1.1, z - .04), (x1, y0 - 1.1, z - .04), .06, 3 * n)
         for x in np.arange(-X + 1.4, X - 3, 3.2): m.bx((x, -Y + .65, .1), (x + 2.4, -Y + 1.25, .62), M['clay'])
     m.bx((-3, Y - 7, 0), (3, Y - 2.2, 5.6 if top else 3.2), wall); m.bx((-3.1, Y - 7.1, 5.6 if top else 3.2), (3.1, Y - 2.1, 5.85 if top else 3.4), M['slab'])
     zt = 3.48 if top else .12; g_ = M['zinc']                # what a roof is full of: vents with hats, ducts, the units that cool the homes, a hatch, a dish, a mast
@@ -140,5 +145,7 @@ def roof(M, name, nx, ny, w, wall, seed=0, top=True, H_=1.05):
             m.bx((a0 + .5, dy1 - .55, .235), (a1 - .5, dy1 - .13, .68), M['timberd'])
             for x in (a0 + .3, (a0 + a1) / 2, a1 - .3): m.bx((x - .05, dy0 + .3, .2), (x + .05, dy0 + .4, 2.7), M['timberd']); m.bx((x - .05, dy1 - 1.0, .2), (x + .05, dy1 - .9, 2.7), M['timberd']); m.bx((x - .04, dy0 + .05, 2.7), (x + .04, dy1 - .6, 2.86), M['timberd'])
             m.bxs([(a0 + .1, y, 2.86, a1 - .1, y + .05, 2.93) for y in np.arange(dy0 + .15, dy1 - .7, .30)], M['timberd'])
+            for x in (a0 + .3, (a0 + a1) / 2, a1 - .3): bulbs(m, M, (x, dy0 + .3, 2.62), (x, dy1 - .95, 2.62), .22)
+            for y in (dy0 + .2, dy1 - .75): bulbs(m, M, (a0 + .3, y, 2.66), (a1 - .3, y, 2.66), .10)
         m.bxs([(x, dy0 + .2 + .62 * k, .12, x + .58, dy0 + .2 + .62 * k + .58, .165) for x in (-1.2, -.58, .04, .66) for k in range(int((dy1 - dy0 + 1) / .62))], M['slab'])
     m.make(name, c); return c, plants

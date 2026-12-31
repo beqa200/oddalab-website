@@ -73,15 +73,12 @@ jobs:
       - name: Blender
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
-          pip install -q bpy==5.3.1 scipy
+          pip install -q bpy==5.3.1 scipy pillow opencv-python-headless OpenEXR opencolorio
       - name: Build the scene
         run: python3 blender/tbilisi/build.py work/scene.blend | grep -E "^\[|rror"
-      - name: Render
+      - name: Render, develop and keep the pictures, stage by stage
         run: |
-          python3 blender/tbilisi/parts.py "${{ matrix.part }}" work/frames.json
-          python3 blender/tbilisi/shoot.py work/scene.blend work/frames.json work/out | grep --line-buffered -E "^[a-z][^ ]* [0-9]+s|rror|open|film:"
-      - name: Keep the frames
-        if: always()
-        run: |
-          cd work/out && rm -f ./*.part* && tar cf "../${{ matrix.part }}.tar" . && ls -la "../${{ matrix.part }}.tar"
-          for n in 1 2 3 4 5; do gh release upload "${{ needs.prepare.outputs.tag }}" "../${{ matrix.part }}.tar" -R "$GITHUB_REPOSITORY" --clobber && exit 0; sleep $((n * 10)); done; exit 1
+          export OCIO="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/bpy/5.3/datafiles/colormanagement/config.ocio"; ls "$OCIO"
+          bash blender/tbilisi/film.sh "${{ matrix.part }}" 332
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}

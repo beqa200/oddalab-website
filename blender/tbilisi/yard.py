@@ -39,7 +39,6 @@ def vine(M, name, x0, x1, y0, y1, z, seed=2, n=42000, hang=.5):
         x, y = r.uniform(x0, x1), r.uniform(y0, y1); l = r.uniform(.25, .8) * (1.5 if min(x - x0, x1 - x) < .6 else .7); q = np.array([(x + .06 * math.sin(t * 6 + i), y + .05 * math.cos(t * 5 + i), z + .05 - l * t) for t in np.linspace(0, 1, 6)]); m.tube(q, .003, M['vstem'], 4); j = int(l / .06); t = r.random(j); LP.append(np.stack([np.interp(t, np.linspace(0, 1, 6), q[:, a]) for a in range(3)], 1)); LD.append(np.c_[r.normal(0, 1, (j, 2)), -.4 + 0 * t]); LS.append(r.uniform(.07, .14, j))
     kinds = fl.vineleaves('vineleaf', M['vleaf']); fl.leafcloud(name + '_leaves', np.concatenate(LP), np.concatenate(LD), np.concatenate(LS), kinds, r, coll('yard'), .62, .2)
     # some have fallen and lie dry on the stones and the table
-    k = 260; e = r.choice((-1, 1), k); q = np.c_[(x0 + x1) / 2 + e * (x1 - x0) * r.normal(.52, .13, k), r.uniform(y0 - 6, y1 + 9, k)]; dry = fl.vineleaves('vineleaf_dry', M['vdry'], 4, 2.2, 30); a = r.uniform(0, 6.28, k); fl.leafcloud(name + '_fallen', np.c_[q, np.full(k, .022)], np.stack([np.cos(a), np.sin(a), 0 * a], 1), r.uniform(.05, .10, k), dry, r, coll('yard'), .90, .0)
     g = M3()
     for i in range(int((y1 - y0) * (x1 - x0) * .42)):
         x, y = r.uniform(x0 + .2, x1 - .2), r.uniform(y0 + .2, y1 - .2); l = r.uniform(.14, .22)

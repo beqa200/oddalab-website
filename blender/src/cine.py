@@ -86,7 +86,7 @@ def shoot(f):
     if f['fstop'] > 0: cam.dof.focus_distance = f['focus']; cam.dof.aperture_fstop = f['fstop']; cam.dof.aperture_blades = 0
     if stage.S.get('room'): stage.apply(f)
     sc.render.resolution_x, sc.render.resolution_y = f['w'], f['h']; sc.render.resolution_percentage = int(opt.get('pct', 100)); c.samples = int(opt.get('spp', f['spp'])); sky(f['sky'], f['skyrot'], f['skygain'], f['skytint'], f['skysat']); burn.default_value = f['burn']; sun(f['sun'], f['elev'], f['az'], f['warm']); dim(f['lamps'], f['rooms'])
-    tmp = p[:-4] + '.part'; sc.render.filepath = tmp; json.dump(f, open(p[:-4] + '.json', 'w')); c.seed = 7; bpy.ops.render.render(write_still=True); q = tmp if os.path.exists(tmp) else tmp + '.exr'; os.replace(q, p); f.get('beams') and beams(f, p[:-4] + '.npy'); print(f'{f["name"]} {time.time() - t1:.0f}s total {time.time() - t0:.0f}s', flush=True)
+    tmp = p[:-4] + '.part'; sc.render.filepath = tmp; json.dump(f, open(p[:-4] + '.json', 'w')); c.seed = 7; stage.S.get('shoot', lambda f, p: bpy.ops.render.render(write_still=True))(f, p); q = tmp if os.path.exists(tmp) else tmp + '.exr'; os.replace(q, p); f.get('beams') and beams(f, p[:-4] + '.npy'); print(f'{f["name"]} {time.time() - t1:.0f}s total {time.time() - t0:.0f}s', flush=True)
 if os.path.isdir(frames):                               # wait for work
     while not os.path.exists(frames + '/stop'):
         J = sorted(glob.glob(frames + '/*.json'), key=os.path.getmtime)

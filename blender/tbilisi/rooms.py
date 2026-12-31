@@ -108,7 +108,7 @@ def kitchen(m, M, W_, col):
     ix0, ix1, iy0, iy1 = -16.95, -14.55, 8.98, 9.66; m.bx((ix0 + .05, iy0 + .26, F), (ix1 - .05, iy1 - .03, F + .87), M['walnutx']); [m.bx((x - .02, iy0 + .03, F), (x + .02, iy1 - .03, F + .87), M['walnut']) for x in (ix0 + .04, ix1 - .04)]; m.box((ix0, iy0, F + .87), (ix1, iy1, F + .915), M['marble'], .005)
     for i, x in enumerate((-16.35, -15.70, -15.05)): it.stool(m, M, x, iy0 - .08 + (.0, .03, -.05)[i], M['linend'])
     z = F + .916; q = (-15.35, 9.36); pr.bowl(m, M, *q, z, .20, 'clayg'); pr.fruit(col, *q, z, r, .14, .078, ('food_pomegranate_01', 'food_apple_01', 'food_pomegranate_01', 'food_pears_asian_01', 'lemon'), 10)
-    put(pr.thing('wooden_cutting_board'), (-16.36, 9.34, z), .06, 1.12, col); yd.bread(m, M, -16.42, 9.31, z + .048, .1); yd.bread(m, M, -16.28, 9.38, z + .055, -.25); yd.jug(m, M, -15.86, 9.42, z, 1.02); [yd.tumbler(m, M, x, y, z - .001) for x, y in ((-15.95, 9.16), (-15.78, 9.21))]; pr.lay(M, 'pillow_b', 'towel2', (-16.72, 9.20, z + .012), (0, 0, .3), (.46, .34, .10), col)
+    put(pr.thing('wooden_cutting_board'), (-16.36, 9.34, z), .06, 1.12, col); yd.bread(m, M, -16.42, 9.31, z + .048, .1); yd.bread(m, M, -16.28, 9.38, z + .055, -.25); yd.jug(m, M, -15.86, 9.42, z, 1.02); [yd.tumbler(m, M, x, y, z - .001) for x, y in ((-15.95, 9.16), (-15.78, 9.21))]
     fl_ = yd.flat_plants(M); pot = yd.clay_pot(M); pr.pot_plant(M, col, 'broad2', -14.84, 9.38, z, .58, 2.)
     for i, x in enumerate((-16.3, -15.2)): globe(m, M, x, 9.32, F + 1.80, .14); lit('kitchen', 'POINT', (x, 9.32, F + 1.80), 24, '#ffe2c2', .13, name='kitchen_globe')
     # the small table by the balcony door

@@ -1,3 +1,4 @@
-{"tag": "tbilisi-still", "sets": [
-  {"kind": "still", "steps": [0, 1.6, 2.6, 3.7, 4.6, 5.2, 5.8, 6.6, 7.4, 8.9, 10.9, 11.9, 12.35, 14.7, 15.3, 17.4, 18.6, 20.4, 21.6, 23.4], "size": "2560x1440", "spp": 28, "jobs": 20}
+{"tag": "tbilisi-film", "jobs": 20, "order": ["wide 0/4", "tall 0/2", "wide 2/4", "wide 1/4", "wide 3/4", "tall 1/2"], "sets": [
+  {"kind": "wide", "n": 960, "size": "2560x1440", "spp": 20},
+  {"kind": "tall", "n": 520, "size": "1080x1920", "spp": 20}
 ]}
