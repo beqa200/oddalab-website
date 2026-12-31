@@ -19,16 +19,17 @@ def develop(src, out):
     os.makedirs(f'{out}/sky', exist_ok=True); L = looks(); J = [(p, out, L[n]) for p in sorted(glob.glob(src + '/[wt][0-9]*.exr')) for n in [os.path.basename(p)[:-4]] if not os.path.exists(f'{out}/{n}.png') or os.path.getmtime(f'{out}/{n}.png') < os.path.getmtime(p)]
     with ProcessPoolExecutor(4) as ex: print(len(list(ex.map(_one, J, chunksize=2))), 'pictures')
 def encode(src, out):
-    import flight; import film_pack as fp; os.makedirs(out, exist_ok=True); info = {}
+    import flight; import film_pack as fp; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}
     for q in SETS:
-        kind, k = q['kind'], q['kind'][0]; N = sorted(glob.glob(f'{src}/{k}[0-9]*.png')); w, h = (int(v) for v in q['size'].split('x')); d, c = ('s', 'q')[kind == 'tall'], f'{src}/small/{k}'; os.makedirs(c, exist_ok=True); assert len(N) == q['n'], (kind, len(N), q['n'])
+        kind, k = q['kind'], q['kind'][0]; N = sorted(glob.glob(f'{src}/{k}[0-9]*.png')); w, h = (int(v) for v in q['size'].split('x')); d, c = ('s', 'q')[kind == 'tall'], f'{src}/small/{k}'; os.makedirs(c, exist_ok=True)
+        if len(N) != q['n']: print('not packed:', kind, len(N), 'of', q['n']); continue      # one kind can be packed without the other
         def one(n):
             i = int(os.path.basename(n)[1:-4]); p = f'{c}/f{i:03d}.webp'
             if os.path.exists(p) and os.path.getmtime(p) > os.path.getmtime(n): return
             im = Image.open(n).convert('RGB'); s = f'{src}/sky/{os.path.basename(n)}'
             if os.path.exists(s): im.putalpha(Image.open(s).point(lambda v: 128 + v // 2))              # never below one half, so that no browser loses the colour under it
-            im.save(p + '.tmp', 'WEBP', quality=80, method=4, exact=True, alpha_quality=90)
-            if os.path.getsize(p + '.tmp') > w * h * .11: im.save(p + '.tmp', 'WEBP', quality=70, method=4, exact=True, alpha_quality=90)
+            im.save(p + '.tmp', 'WEBP', quality=72, method=4, exact=True, alpha_quality=90)
+            if os.path.getsize(p + '.tmp') > w * h * .10: im.save(p + '.tmp', 'WEBP', quality=62, method=4, exact=True, alpha_quality=90)
             os.rename(p + '.tmp', p)
         with ThreadPoolExecutor(4) as ex: list(ex.map(one, N))
         z = (1920, 1080) if kind == 'wide' else (900, 1600); Image.open(N[0]).convert('RGB').resize(z, Image.LANCZOS).save(f'{out}/first-{kind}.jpg', quality=84, optimize=True, progressive=True)
