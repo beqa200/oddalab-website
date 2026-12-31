@@ -123,5 +123,22 @@ def roof(M, name, nx, ny, w, wall, seed=0, top=True, H_=1.05):
         m.bx((x0 - .2, y0 - 2.72, z - .02), (x1 + .2, y0 - 2.6, z), M['timber']); m.bxs([(x0 - .2, y, z + .16, x1 + .2, y + .045, z + .24) for y in np.arange(y0 - 2.95, y0 - .1, .24)], M['timber']); plants = [(x, -Y + 1.0, .12) for x in np.arange(-X + 2, X - 2, 1.15) if r.random() < .75]
         for x in np.arange(-X + 1.4, X - 3, 3.2): m.bx((x, -Y + .65, .1), (x + 2.4, -Y + 1.25, .62), M['clay'])
     m.bx((-3, Y - 7, 0), (3, Y - 2.2, 5.6 if top else 3.2), wall); m.bx((-3.1, Y - 7.1, 5.6 if top else 3.2), (3.1, Y - 2.1, 5.85 if top else 3.4), M['slab'])
-    for _ in range(7): x, y = r.uniform(-X + 2, X - 4), r.uniform(Y - 5.5, Y - 2); m.bx((x, y, 0), (x + r.uniform(.8, 1.8), y + .9, (3.5 if top else 0) + r.uniform(.8, 1.3)), M['zinc'])
+    zt = 3.48 if top else .12; g_ = M['zinc']                # what a roof is full of: vents with hats, ducts, the units that cool the homes, a hatch, a dish, a mast
+    unit = center(model('exterior_aircon_unit', ['exterior_aircon_unit'])); y_ = Y - 1.75 if top else Y - 1.5; xs = np.arange(-X + 1.6, X - 1.4, 1.25)
+    for x in xs:
+        if -3.8 < x < 3.8 or r.random() < .30: continue
+        e = put(unit, (x, y_, zt + .10), r.choice([0, math.pi]) + r.normal(0, .02), 1, c); m.bxs([(x - .42, y_ - .22, zt, x - .34, y_ + .22, zt + .10), (x + .34, y_ - .22, zt, x + .42, y_ + .22, zt + .10)], M['conc']); m.tube([(x + .3, y_ - .1, zt + .3), (x + .3, y_ - .42, zt + .3), (x + .3, y_ - .5, zt + .05), (x + .3, y_ - 1.1, zt + .05)], .022, g_, 6)
+    m.tube([(-X + 1.2, y_ - 1.1, zt + .06), (-3.4, y_ - 1.1, zt + .06)], .035, g_, 8); m.tube([(3.4, y_ - 1.1, zt + .06), (X - 1.2, y_ - 1.1, zt + .06)], .035, g_, 8)
+    def hat(x, y, z, q=.13, h=.62): m.cyl((x, y, z), q, h, g_, n=18, bev=0); m.lathe((x, y, z + h + .06), [(q * 1.75, 0), (q * 1.75, .02), (.01, q * .9)], g_, 20); [m.bx((x + q * .8 * math.cos(b) - .008, y + q * .8 * math.sin(b) - .008, z + h - .05), (x + q * .8 * math.cos(b) + .008, y + q * .8 * math.sin(b) + .008, z + h + .08), g_) for b in (.4, 2.5, 4.6)]; m.cyl((x, y, z), q * 1.9, .05, M['dark'], n=18, bev=0)
+    for _ in range(9): x, y = r.uniform(-X + 1.6, X - 1.6), r.uniform(Y - 5.2, Y - 3.2) if top else r.uniform(-Y + 5.5, Y - 3); (abs(x) > 3.8) and hat(x, y, zt if top else .12, r.uniform(.06, .16), r.uniform(.35, .9))
+    door_ = 1.9; m.bxs([(door_ - .5, Y - 7.03, .12, door_ + .5, Y - 6.96, 2.25)], M['dark']); m.bx((door_ - .7, Y - 7.7, 2.45), (door_ + .7, Y - 7.0, 2.52), M['zinc']); zr = 5.85 if top else 3.4; m.cyl((-1.8, Y - 4, zr), .035, 4.2, g_, n=8, bev=0); [m.tube([(-1.8 - l, Y - 4, zr + h_), (-1.8 + l, Y - 4, zr + h_)], .012, g_, 5) for l, h_ in ((.7, 3.9), (.55, 3.55), (.42, 3.2))]; m.lathe((1.6, Y - 4.4, zr + .9), [(.01, -.10), (.22, -.07), (.40, 0), (.41, .005), (.22, -.06), (.01, -.09)], M['slab'], 28, 'y'); m.cyl((1.6, Y - 4.3, zr), .03, .9, g_, n=8, bev=0)
+    if not top:                                             # a garden for everybody: a deck of boards, planters, benches, a path of slabs over the gravel
+        dx0, dx1, dy0, dy1 = -X + 2.6, -3.9, -Y + 2.0, Y - 4.4; dx1 = max(dx1, dx0 + 5.5)
+        for (a0, a1) in ((dx0, dx1), (-dx1, -dx0)):
+            m.bxs([(a0, y, .12, a1, y + .135, .235) for y in np.arange(dy0, dy1, .142)], M['timber']); m.bx((a0 - .02, dy0 - .03, .1), (a1 + .02, dy0, .24), M['timberd']); q0 = np.arange(a0 + .2, a1 - 2.4, 3.1)
+            for x in q0: m.bx((x, dy0 - .75, .12), (x + 2.5, dy0 - .12, .72), M['conc']); m.bx((x + .06, dy0 - .69, .66), (x + 2.44, dy0 - .18, .73), M['soil'] if 'soil' in M else M['dark']); plants += [(x + .3 + .62 * k, dy0 - .43, .27) for k in range(4)]
+            m.bx((a0 + .5, dy1 - .55, .235), (a1 - .5, dy1 - .13, .68), M['timberd'])
+            for x in (a0 + .3, (a0 + a1) / 2, a1 - .3): m.bx((x - .05, dy0 + .3, .2), (x + .05, dy0 + .4, 2.7), M['timberd']); m.bx((x - .05, dy1 - 1.0, .2), (x + .05, dy1 - .9, 2.7), M['timberd']); m.bx((x - .04, dy0 + .05, 2.7), (x + .04, dy1 - .6, 2.86), M['timberd'])
+            m.bxs([(a0 + .1, y, 2.86, a1 - .1, y + .05, 2.93) for y in np.arange(dy0 + .15, dy1 - .7, .30)], M['timberd'])
+        m.bxs([(x, dy0 + .2 + .62 * k, .12, x + .58, dy0 + .2 + .62 * k + .58, .165) for x in (-1.2, -.58, .04, .66) for k in range(int((dy1 - dy0 + 1) / .62))], M['slab'])
     m.make(name, c); return c, plants

@@ -17,20 +17,12 @@ def bench(m, M, x, y, a, l=2.0):
     for v, z in ((-.20, .43), (-.10, .44), (0., .44), (.10, .44)): p = w(0, v); m.box((p[0] - l / 2, p[1] - .042, z), (p[0] + l / 2, p[1] + .042, z + .032), M['timber'], .006, 1, 'x', rot=a)
     for v, z in ((.215, .58), (.245, .70), (.275, .82)): p = w(0, v); m.box((p[0] - l / 2, p[1] - .014, z), (p[0] + l / 2, p[1] + .014, z + .085), M['timber'], .006, 1, 'x', rot=a)
     for u in (-l * .38, l * .38): m.tube([(*w(u, -.23), 0), (*w(u, -.21), .42), (*w(u, .13), .42), (*w(u, .30), .92)], .018, M['rail'], 8); m.tube([(*w(u, .13), .42), (*w(u, .17), 0)], .018, M['rail'], 8)
-def jug(m, M, x, y, z, s=1., mat='clay'):
-    """A clay jug for wine: round belly, narrow neck, a spout and one handle."""
-    m.lathe((x, y, z), [(.001, 0), (.055 * s, .001), (.085 * s, .05 * s), (.105 * s, .115 * s), (.095 * s, .175 * s), (.055 * s, .225 * s), (.030 * s, .262 * s), (.028 * s, .315 * s), (.044 * s, .345 * s), (.040 * s, .347 * s), (.024 * s, .312 * s), (.024 * s, .27 * s)], M[mat], 40); t = np.linspace(0, 1, 14); m.tube(np.stack([x + (.032 + .085 * np.sin(np.pi * t) ** .8 + .055 * t) * s, 0 * t + y, z + (.325 - .165 * t) * s], 1), .0095 * s, M[mat], 8)
-def plate(m, M, x, y, z, r=.13, mat='china'): m.lathe((x, y, z), [(.001, .002), (r * .6, .002), (r * .96, .014), (r, .017), (r * .97, .019), (r * .6, .007), (.001, .006)], M[mat], 40)
-def tumbler(m, M, x, y, z, wine=True): m.lathe((x, y, z), [(.001, .001), (.028, .001), (.034, .09), (.0325, .09), (.0268, .006), (.001, .006)], M['clear'], 24); wine and m.lathe((x, y, z + .006), [(.001, 0), (.0264, 0), (.0295, .045), (.001, .045)], M['wine'], 24)
+from props import jug, plate, tumbler, bread, bowl, fruit, thing, pot_plant
+import props as pr
 def things(M):
     """What stands on tables."""
-    M['lampglass'] = glass('lampglass', .05, (.95, .88, .74, 1)); M['china'] = plain('china', '#ddd5c6', .25, coat=.5); M['clear'] = glass('tumbler', .06, (.93, .93, .90, 1)); M['wine'] = plain('wine_amber', '#c9792b', .08); M['crust'] = plain('crust', '#b9783a', .75, bump=.5); M['vstem'] = plain('vine_stem', '#5a4634', .95, bump=.7); M['vleaf'] = fl.leafmat('vine_leaf', '#4a6a22', '#9ab549', .5); M['grape0'] = plain('grape_dark', '#2b1a35', .35, coat=.2); M['grape1'] = plain('grape_green', '#9aa450', .3, coat=.2); M['signtext'] = emit('sign_text', '#ffe3b8', 2.6); M['signtext']['lamp'] = 2.6; M['clothw'] = plain('table_cloth', '#dcd2bf', .9, bump=.2); M['rubber'] = plain('play_floor', '#a5714c', .95, bump=.6)
-def bread(m, M, x, y, z, a):
-    """Shoti: the long bread with pointed ends from the clay oven."""
-    t = np.linspace(-1, 1, 30); w = .072 * (1 - np.abs(t) ** 2.2) + .006; b = .06 * (np.abs(t) ** 2); P = []
-    for q, ww, bb in zip(t, w, b):
-        u, v = .21 * q, bb; c = np.array((x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a))); n = np.array((-math.sin(a), math.cos(a))); P.append([(*(c + n * ww * math.cos(f)), z + .028 * (1 - abs(q) ** 3) * (1 if math.sin(f) > 0 else .3) * abs(math.sin(f)) ** .8 * np.sign(math.sin(f)) + .009) for f in np.linspace(0, 6.283, 16, endpoint=False)])
-    P = np.array(P); m.grid(P[:, ::-1], np.stack(np.meshgrid(t * .2, np.linspace(0, .3, 17), indexing='ij'), -1), M['crust'], True, closed_v=True)
+    pr.materials(M)
+    M['lampglass'] = glass('lampglass', .05, (.95, .88, .74, 1)); M['clear'] = glass('tumbler', .06, (.93, .93, .90, 1)); M['wine'] = plain('wine_amber', '#c9792b', .08); M['vstem'] = plain('vine_stem', '#5a4634', .95, bump=.7); M['vleaf'] = fl.vinemat('vine_leaf'); M['vdry'] = fl.vinemat('vine_leaf_dry', '#d9a25c', .85, 1.0, .15, 1.); M['grape0'] = plain('grape_dark', '#2b1a35', .35, coat=.2); M['grape1'] = plain('grape_green', '#9aa450', .3, coat=.2); M['signtext'] = emit('sign_text', '#ffe3b8', 2.6); M['signtext']['lamp'] = 2.6; M['clothw'] = plain('table_cloth', '#dcd2bf', .9, bump=.2); M['rubber'] = plain('play_floor', '#a5714c', .95, bump=.6)
 def flat_plants(M):
     """Shrubs, flowers and grass for beds and pots."""
     if 'plants' in M: return M['plants']
@@ -42,17 +34,18 @@ def vine(M, name, x0, x1, y0, y1, z, seed=2, n=42000, hang=.5):
     """Vines over a roof of beams: stems along it, leaves in a thick, uneven cover, shoots and grapes that hang down."""
     r = np.random.default_rng(seed); m = M3()
     for i in range(16): x, y = r.uniform(x0, x1), r.choice([y0, y1]); q = np.array([(x + .5 * math.sin(t * 5 + i), y + (y1 + y0 - 2 * y) * t, z + .13 + .06 * math.sin(t * 9 + i)) for t in np.linspace(0, .9, 14)]); m.tube(q, np.linspace(.022, .006, 14), M['vstem'], 6)
-    p = np.stack([r.uniform(x0 - .3, x1 + .3, n * 2), r.uniform(y0 - .3, y1 + .3, n * 2)], 1); k = np.sin(p[:, 0] * 1.9 + seed) * np.sin(p[:, 1] * 1.6 + 1) + .5 * np.sin(p[:, 0] * 4.1 + p[:, 1] * 3.3) + r.normal(0, .5, n * 2) > -.32; p = p[k][:n]; zz = z + .12 + np.abs(r.normal(0, .15, len(p))) - np.where(r.random(len(p)) < .18, r.random(len(p)) * hang, 0); fl.leaves(m, np.c_[p, zz], np.c_[r.normal(0, 1, (len(p), 2)), r.uniform(-.5, .1, len(p))], r.uniform(.09, .17, len(p)), 'plane', M['vleaf'], r, .7, .2, .2)
+    p = np.stack([r.uniform(x0 - .3, x1 + .3, n * 2), r.uniform(y0 - .3, y1 + .3, n * 2)], 1); k = np.sin(p[:, 0] * 1.9 + seed) * np.sin(p[:, 1] * 1.6 + 1) + .5 * np.sin(p[:, 0] * 4.1 + p[:, 1] * 3.3) + r.normal(0, .5, n * 2) > -.32; p = p[k][:n]; zz = z + .12 + np.abs(r.normal(0, .15, len(p))) - np.where(r.random(len(p)) < .18, r.random(len(p)) * hang, 0); LP, LD, LS = [np.c_[p, zz]], [np.c_[r.normal(0, 1, (len(p), 2)), r.uniform(-.5, .1, len(p))]], [r.uniform(.09, .19, len(p))]
     for i in range(int((y1 - y0) * (x1 - x0) * .55)):       # shoots
-        x, y = r.uniform(x0, x1), r.uniform(y0, y1); l = r.uniform(.25, .8) * (1.5 if min(x - x0, x1 - x) < .6 else .7); q = np.array([(x + .06 * math.sin(t * 6 + i), y + .05 * math.cos(t * 5 + i), z + .05 - l * t) for t in np.linspace(0, 1, 6)]); m.tube(q, .003, M['vstem'], 4); j = int(l / .06); t = r.random(j); fl.leaves(m, np.stack([np.interp(t, np.linspace(0, 1, 6), q[:, a]) for a in range(3)], 1), np.c_[r.normal(0, 1, (j, 2)), -.4 + 0 * t], r.uniform(.07, .13, j), 'plane', M['vleaf'], r, .5, .2, .2)
+        x, y = r.uniform(x0, x1), r.uniform(y0, y1); l = r.uniform(.25, .8) * (1.5 if min(x - x0, x1 - x) < .6 else .7); q = np.array([(x + .06 * math.sin(t * 6 + i), y + .05 * math.cos(t * 5 + i), z + .05 - l * t) for t in np.linspace(0, 1, 6)]); m.tube(q, .003, M['vstem'], 4); j = int(l / .06); t = r.random(j); LP.append(np.stack([np.interp(t, np.linspace(0, 1, 6), q[:, a]) for a in range(3)], 1)); LD.append(np.c_[r.normal(0, 1, (j, 2)), -.4 + 0 * t]); LS.append(r.uniform(.07, .14, j))
+    kinds = fl.vineleaves('vineleaf', M['vleaf']); fl.leafcloud(name + '_leaves', np.concatenate(LP), np.concatenate(LD), np.concatenate(LS), kinds, r, coll('yard'), .62, .2)
+    # some have fallen and lie dry on the stones and the table
+    k = 260; e = r.choice((-1, 1), k); q = np.c_[(x0 + x1) / 2 + e * (x1 - x0) * r.normal(.52, .13, k), r.uniform(y0 - 6, y1 + 9, k)]; dry = fl.vineleaves('vineleaf_dry', M['vdry'], 4, 2.2, 30); a = r.uniform(0, 6.28, k); fl.leafcloud(name + '_fallen', np.c_[q, np.full(k, .022)], np.stack([np.cos(a), np.sin(a), 0 * a], 1), r.uniform(.05, .10, k), dry, r, coll('yard'), .90, .0)
     g = M3()
     for i in range(int((y1 - y0) * (x1 - x0) * .42)):
         x, y = r.uniform(x0 + .2, x1 - .2), r.uniform(y0 + .2, y1 - .2); l = r.uniform(.14, .22)
         for _ in range(34): t = r.random() ** .8; a = r.uniform(0, 6.28); q = .042 * (1 - t) ** .6 + .006; g.lathe((x + q * math.cos(a), y + q * math.sin(a), z - .06 - l * t), [(.0004, 0), (.0078, .0045), (.0088, .009), (.006, .015), (.0004, .0175)], M['grape%d' % (i % 2)], 8)
     g.make(name + '_grapes', coll('yard')); return fl.finish(m, name, coll('yard'))
-def clay_pot(M):
-    if 'pot' in bpy.data.collections: return bpy.data.collections['pot']
-    pot = bpy.data.collections.new('pot'); m = M3(); m.lathe((0, 0, 0), [(.001, 0), (.13, 0), (.185, .27), (.20, .27), (.20, .32), (.175, .32), (.165, .27), (.001, .27)], M['clay'], 28); m.make('pot', pot); return pot
+def clay_pot(M): return pr.pot(M)
 def balconies(M, spots, col):
     """Chairs, tables, pots: every family its own."""
     R = np.random.default_rng(31); set_ = [center(model('outdoor_table_chair_set_01', [f'outdoor_table_chair_set_01_{k}'])) for k in ('table', 'chair_01', 'chair_02')]; pl = flat_plants(M); pot = clay_pot(M); box = bpy.data.collections.new('trough'); m = M3(); m.bx((-.45, -.13, 0), (.45, .13, .24), M['clay']); m.make('trough', box)
@@ -98,15 +91,17 @@ def build(M, info):
     vine(M, 'vines', a - .4, b + .4, c - .4, d + .4, h + .36)
     tx, y0, y1 = (a + b) / 2, c + 2.6, d - 2.6; m.box((tx - .55, y0, .70), (tx + .55, y1, .755), M['timberd'], .012, 2, 'y'); [m.box((tx - .42, y - .05, 0), (tx + .42, y + .05, .70), M['timberd'], .01) for y in np.linspace(y0 + .6, y1 - .6, 4)]; m.bx((tx - .30, y0 - .10, .757), (tx + .30, y1 + .10, .761), M['clothw']); m.bx((tx - .30, y0 - .105, .45), (tx + .30, y0 - .10, .761), M['clothw'])
     for s in (-1, 1): x = tx + s * .98; m.box((x - .19, y0 + .1, .42), (x + .19, y1 - .1, .47), M['timberd'], .01, 2, 'y'); [m.box((x - .15, y - .04, 0), (x + .15, y + .04, .42), M['timberd'], .008) for y in np.linspace(y0 + .8, y1 - .8, 4)]
-    zt = .762; pom = center(model('food_pomegranate_01')); n = int((y1 - y0) / .78)
+    zt = .762; n = int((y1 - y0) / .78)
     for i in range(n):
         y = y0 + .5 + i * .78
         for s in (-1, 1): plate(m, M, tx + s * .40, y + R.normal(0, .02), .756, .125); tumbler(m, M, tx + s * .27, y + .17 + R.normal(0, .02), zt - .004)
-        k = i % 4
-        if k == 0: jug(m, M, tx + R.normal(0, .05), y + .3, zt, 1.0)
-        elif k == 1: bread(m, M, tx - .02, y + .32, zt + .015, 1.2); bread(m, M, tx + .09, y + .40, zt + .015, 1.35)
-        elif k == 2: m.lathe((tx, y + .32, zt), [(.001, 0), (.07, .001), (.15, .055), (.155, .06), (.145, .06), (.07, .012), (.001, .01)], M['clay'], 40); [put(pom, (tx + p, y + .32 + q, zt + o), R.uniform(0, 6), .85, col, (R.normal(0, .3), 0)) for p, q, o in ((.05, .03, .012), (-.055, .02, .012), (.0, -.06, .012), (0, .0, .08))]
-        else: jug(m, M, tx - .06, y + .34, zt, .8, 'clay'); plate(m, M, tx + .10, y + .3, zt, .10)
+        yy = y + .32; j_ = R.normal(0, .03); k = i % 6
+        if k == 0: jug(m, M, tx + j_, yy, zt, 1.0); tumbler(m, M, tx + .16, yy + .10, zt - .003)
+        elif k == 1: put(thing('wooden_cutting_board'), (tx + .02, yy, zt), 1.45 + j_, .95, col); bread(m, M, tx - .03, yy, zt + .042, 1.35); bread(m, M, tx + .06, yy + .03, zt + .046, 1.62)
+        elif k == 2: bowl(m, M, tx + .02, yy, zt, .155, 'clayg'); fruit(col, tx + .02, yy, zt, R, .115, .06, ('food_pomegranate_01', 'food_apple_01', 'food_pomegranate_01'), 7)
+        elif k == 3: jug(m, M, tx - .07, yy, zt, .82); put(thing('wine_bottles_01', ['wine_bottles_01_burgundy']), (tx + .10, yy + .05, zt), j_ * 30, .95, col); bowl(m, M, tx + .02, yy - .20, zt, .075, 'clayd')
+        elif k == 4: put(thing('wicker_basket_01'), (tx, yy, zt), 1.57 + j_, .92, col); [put(thing('hamburger_buns', [f'hamburger_buns_0{1 + q % 3}']), (tx + p_, yy + o_, zt + .045 + .03 * (q == 4)), q * 2., 1.05, col, (R.normal(0, .15), R.normal(0, .15))) for q, (p_, o_) in enumerate(((-.07, -.10), (.06, -.09), (-.06, .06), (.065, .08), (0, .0)))]
+        else: put(thing('wooden_bowl_01'), (tx, yy, zt), R.uniform(0, 6), .95, col); fruit(col, tx, yy, zt, R, .085, .055, ('food_pears_asian_01', 'lemon', 'food_pears_asian_01', 'food_apple_01'), 8)
     # strings of small lamps between the posts
     for y in np.linspace(c, d, 6)[:-1]:
         for x0, x1 in ((a + .1, b - .1),): t = np.linspace(0, 1, 40); q = np.stack([x0 + (x1 - x0) * t, y + .3 + (d - c) / 5 * t, h - .12 - .42 * (4 * t * (1 - t))], 1); m.tube(q, .004, M['rail'], 4); [m.lathe((*(p - (0, 0, .055)),), [(.001, 0), (.016, .012), (.019, .03), (.009, .05), (.001, .052)], M['bulb'], 10) for p in q[3:-2:5]]; light('POINT', (tx, y + 1.6, h - .5), 60, '#ffd29a', .4, name='string')

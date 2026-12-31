@@ -18,6 +18,27 @@ def leaves(m, P, D, S, shape, mat, r, up=.5, fold=.25, droop=.0):
     P, D = np.asarray(P, 'f8'), np.asarray(D, 'f8'); n = len(P); D = D / np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-6); D[:, 2] -= droop; D /= np.linalg.norm(D, axis=1, keepdims=True); N_ = r.normal(0, 1, (n, 3)) * (1 - up) + np.array((0, 0, 1.)) * up; X = np.cross(D, N_); X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-6); N_ = np.cross(X, D); Q = SHAPE[shape]; k = len(Q); S = np.broadcast_to(S, n)
     V = P[:, None] + S[:, None, None] * (Q[None, :, :1] * X[:, None] + Q[None, :, 1:] * D[:, None] + (np.abs(Q[:, 0]) * fold - .15 * Q[:, 1] ** 2)[None, :, None] * N_[:, None]); F = np.arange(n * k).reshape(n, k); q = r.random(n)
     s_ = m.__dict__.setdefault('leafy', []); s_.append((V.reshape(-1, 3), F, np.stack([np.repeat(q, k), np.tile(Q[:, 1], n)], 1), mat))
+ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art')
+def vinemat(name, tint='#ffffff', sat=1., val=1.15, trans=.45, dry=0.):
+    """The painted vine leaf: waxy above, light through it from behind. Every leaf has its own shade."""
+    s = N(name); M_ = s.math; uv = s.n('TexCoord').outputs['UV']; o = s.n('ObjectInfo').outputs['Random']; c = s.n('TexImage', {'Vector': uv}, image=img(ART + '/vine_d.jpg'), extension='EXTEND').outputs[0]; h = s.n('TexImage', {'Vector': uv}, image=img(ART + '/vine_h.jpg', True), extension='EXTEND').outputs[0]; q = M_('FRACT', M_('MULTIPLY', o, 13.7)); q2 = M_('FRACT', M_('MULTIPLY', o, 71.3))
+    c = s.n('HueSaturation', {'Color': s.mix(1, c, lin(tint), 'MULTIPLY'), 'Hue': M_('MULTIPLY_ADD', q, .05, .478 - dry * .06), 'Saturation': M_('MULTIPLY_ADD', q2, .35, sat * .8), 'Value': M_('MULTIPLY_ADD', q, .55, val * .72)}).outputs[0]; b = s.n('Bump', {'Height': h, 'Strength': .9, 'Distance': .0035}).outputs[0]
+    d = s.n('BsdfPrincipled', {'Base Color': c, 'Roughness': .42, 'Specular IOR Level': .45, 'Normal': b}).outputs[0]; t = s.n('HueSaturation', {'Color': c, 'Hue': .488, 'Saturation': 1.2, 'Value': 1.7}).outputs[0]; return s.done(s.n('MixShader', {0: trans, 1: d, 2: s.n('BsdfTranslucent', {0: t, 'Normal': b}).outputs[0]}).outputs[0])
+def vineleaves(name, mat, n=6, curl=1., seed=0):
+    """Kinds of a vine leaf as small meshes: five lobes with a toothed edge, folded along the veins, the rim turned down. The leaf grows along +y, its face to +z."""
+    K_ = []
+    for i in range(n):
+        r = np.random.default_rng(seed + i); A = np.linspace(-162, 162, 64); lob = sum(l * np.exp(-((A - a) / w) ** 2) for a, l, w in ((0, .50, 25), (56, .42, 23), (-56, .42, 23), (112, .30, 24), (-112, .30, 24))); base = .30 + .05 * np.cos(np.radians(A)); saw = .030 * (np.abs(((A / 11.) % 1) - .5) * 2 - .5) * (1 + .4 * r.normal(0, 1, 64)); R_ = (base + lob * r.uniform(.72, 1.0) + saw) * (1 + .05 * r.normal(0, 1, 64) * .4); R_[[0, -1]] *= .55; th = np.radians(A); c0 = np.array((0, .20)); E = np.stack([c0[0] + R_ * np.sin(th) * .92, c0[1] + R_ * np.cos(th) * .95], 1); E[:, 0] *= .60 / np.abs(E[:, 0]).max(); E[:, 1] = E[:, 1] * (1 / E[:, 1].max())
+        rings = (0., .35, .7, 1.); V = [np.r_[c0, 0]]; c_ = np.array((0, .12))
+        for q in rings[1:]: P = c_ + (E - c_) * q; V += [np.r_[p, 0] for p in P]
+        V = np.array(V); V[0, :2] = c_; a = np.arctan2(V[:, 0] - c_[0], V[:, 1] - c_[1]); d = np.hypot(V[:, 0] - c_[0], V[:, 1] - c_[1]); fold = sum(np.exp(-((np.degrees(a) - u) / 13) ** 2) for u in (0, 54, -54, 108, -108)); V[:, 2] = -.13 * d * fold - curl * (.24 + .10 * r.normal()) * d ** 2 + .035 * r.normal() * np.sin(a * 3 + i) * d + .05 * np.sin(a * 2 + 1.3 * i) * d ** 2; V[:, 2] -= V[0, 2]
+        F, k = [], 64; F += [(0, 1 + j + 1, 1 + j) for j in range(k - 1)]
+        for q in range(2): F += [(1 + q * k + j, 1 + q * k + j + 1, 1 + (q + 1) * k + j + 1, 1 + (q + 1) * k + j) for j in range(k - 1)]
+        U = np.stack([(V[:, 0] + .75) / 1.5, (V[:, 1] + .25) / 1.5], 1); c = bpy.data.collections.new(f'{name}{i}'); m = M3(); m.add(V, F, [[tuple(U[j]) for j in f] for f in F], mat, True); st = np.linspace(0, 1, 6); m.tube(np.stack([.03 * np.sin(st * 2) * r.normal(), .12 - .42 * st, -.10 * st ** 2], 1), .012, mat, 4); m.make(f'{name}{i}', c, 80); K_.append(c)
+    return K_
+def leafcloud(name, P, D, S, kinds, r, col, up=.5, droop=.2):
+    """Scatters leaves: at P, growing along D, S long, turned mostly to the sky. For leaves that are seen close by."""
+    P, D = np.asarray(P, 'f8'), np.asarray(D, 'f8'); n = len(P); D = D / np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-6); D[:, 2] -= droop; D /= np.linalg.norm(D, axis=1, keepdims=True); N_ = r.normal(0, 1, (n, 3)) * (1 - up) + np.array((0, 0, 1.)) * up; X = np.cross(D, N_); X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-6); N_ = np.cross(X, D); E = np.stack([np.arctan2(D[:, 2], N_[:, 2]), -np.arcsin(np.clip(X[:, 2], -1, 1)), np.arctan2(X[:, 1], X[:, 0])], 1); return scatter(name, kinds, P, E, np.broadcast_to(S, n), r.integers(0, len(kinds), n), col)
 def finish(m, name, col=None):
     """Writes trunk and leaves into one object."""
     L = m.__dict__.get('leafy', []); i0 = m.mats[:] ; me_parts = []

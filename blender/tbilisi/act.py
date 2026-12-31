@@ -3,7 +3,7 @@ lamps in the draught, the lamps that come on room by room. shoot.py calls setup(
 Everything follows from that place alone: scrolled back, the seeds return to where they came from."""
 import math, numpy as np, bpy
 import flight as fl
-F = fl.F; T0 = float(fl.seconds(fl.BURST)); N = 760; NH = 170; K = 1.12 * 1.30; DT = 1 / 60; ST = {}
+F = fl.F; T0 = float(fl.seconds(fl.BURST)); N = 760; NH = 170; AWAY = 14.75; K = 1.12 * 1.30; DT = 1 / 60; ST = {}
 def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def euler(d, roll):
     """Turns +z to d after a turn about itself, as Euler angles."""
@@ -29,21 +29,21 @@ def burst(floor, eye):
     m = r.choice(3, N, p=(.42, .36, .22)); W = np.where((m == 0)[:, None], door, np.where((m == 1)[:, None], unit(to * .8 + door * .45), unit(door * .2 - to * .3 + np.array((0, 0, .5))))); W = unit(W + r.normal(0, .24, (N, 3)))
     # the side the wind meets first opens first, then one after the other; those from within follow
     open_ = np.empty(N); o = d[:NH] @ -door; open_[:NH] = 1.75 * (np.argsort(np.argsort(-o + r.normal(0, .30, NH))) / NH) ** .8; open_[NH:] = .30 + 1.75 * np.sort(r.random(N - NH)) ** .85; n = int(16 / DT); P, A = np.empty((n, N, 3), 'f4'), np.empty((n, N, 3), 'f4'); roll = r.uniform(0, 6.28, N); spin = r.normal(0, .9, N); big = np.zeros((n, N), 'f4')
-    p = np.zeros((N, 3)); v = np.zeros((N, 3)); down = np.zeros(N, bool); a = d.copy(); fall = r.uniform(.05, .13, N); push = r.uniform(.35, 1.5, N); lie = unit(np.c_[r.normal(0, 1, (N, 2)), r.uniform(.12, .5, N)])
+    p = np.zeros((N, 3)); v = np.zeros((N, 3)); down = np.zeros(N, bool); a = d.copy(); fall = r.uniform(.05, .13, N); push = r.uniform(.35, 1.5, N); own = unit(np.c_[r.normal(0, 1, (N, 2)), np.zeros(N)]) * (np.abs(r.normal(0, .55, N))[:, None]); rock = r.uniform(.8, 2.6, N); wide = r.uniform(.15, .75, N); lie = unit(np.c_[r.normal(0, 1, (N, 2)), r.uniform(.12, .5, N)])
     for i in range(n):
         t = i * DT; H = fl.at(fl.HEAD, place(T0 + t)); free = t > open_; age = np.clip(t - open_, 0, None); p[~free] = H + d[~free] * .0036 * K; a[~free] = d[~free]
         gust = .40 * np.exp(-(age / 1.5) ** 2) + .055; w = W * (gust * push)[:, None] + swirl(p, t) * (.13 + .16 * np.exp(-age * .5))[:, None] + unit(p - H + 1e-6) * (.34 * np.exp(-age * 3.6))[:, None]; w[:, 2] -= fall * (1 - np.exp(-age * .55)) - .03 * np.exp(-age)
         c = p - eye(t); q = np.linalg.norm(c, axis=1); near = np.clip((.20 - q) / .12, 0, 1); side = c.copy(); side[:, 2] *= .7; w += unit(side) * (near * 1.3)[:, None]          # past the lens, not into it
         go = free & ~down; v[go] += (w[go] - v[go]) * (DT / (.10 + .05 * push[go]))[:, None]; p[go] += v[go] * DT; p[:, 0] = np.clip(p[:, 0], -24.0, -14.2); p[go, 1] = np.maximum(p[go, 1], .55); p[:, 1] = np.minimum(p[:, 1], 6.85)
         h = floor(p[:, 0], p[:, 1]); hit = go & (p[:, 2] < h + .006); p[hit, 2] = h[hit] + .006; down |= hit; v[down] = 0
-        up = unit(np.array((0, 0, 1.)) + (w - v) * .9 + v * .8 + np.stack([.40 * np.sin(2.1 * t + roll), .40 * np.cos(1.7 * t + roll * 2), 0 * roll], 1)); k = np.where(down, .06, np.where(free, .07, 0))[:, None]; a = unit(a + (np.where(down[:, None], lie, up) - a) * k)
+        up = unit(np.array((0, 0, 1.)) + own + (w - v) * 1.6 + v * 2.2 + np.stack([wide * np.sin(rock * t + roll), wide * np.cos(rock * .83 * t + roll * 2), 0 * roll], 1)); k = np.where(down, .06, np.where(free, .07, 0))[:, None]; a = unit(a + (np.where(down[:, None], lie, up) - a) * k)
         P[i], A[i] = p, a; big[i] = np.where(np.arange(N) < NH, 1, np.clip(age / .10, 0, 1))
     return dict(P=P, A=A, open=open_, roll=roll, spin=spin, D=D, big=big)
 _s = np.linspace(0, fl.END, 9000); _t = fl.seconds(_s)
 def place(t): return float(np.interp(t, _t, _s))
 def cloud(name, n):
     from lib import scatter, coll
-    seeds = [bpy.data.collections[f'seed{i}'] for i in range(4)]; o = scatter(name, seeds, np.zeros((n, 3)), np.zeros((n, 3)), np.zeros(n), np.arange(n) % 4, coll('film')); return o
+    seeds = [bpy.data.collections[f'seed{i}'] for i in range(8)]; pick = np.where(np.arange(n) < NH, np.arange(n) % 4, np.arange(n) * 5 % 8); return scatter(name, seeds, np.zeros((n, 3)), np.zeros((n, 3)), np.zeros(n), pick, coll('film'))
 def lay(o, P, E, sc):
     me = o.data; me.vertices.foreach_set('co', np.asarray(P, 'f4').ravel()); me.attributes['rot'].data.foreach_set('vector', np.asarray(E, 'f4').ravel()); me.attributes['sc'].data.foreach_set('value', np.asarray(sc, 'f4')); me.update()
 def setup():
@@ -52,7 +52,7 @@ def setup():
     O = bpy.data.objects
     if 'hero_seeds' in O: O['hero_seeds'].hide_render = O['hero_seeds'].hide_viewport = True
     if 'seed0' in bpy.data.collections:
-        ST['seeds'] = cloud('film_seeds', N); ST['last'] = cloud('film_last', 1)
+        ST['seeds'] = cloud('film_seeds', N)
         from base import M3, lin; from lib import coll
         m = M3(); mt = O['hero_stem'].data.materials; g = lambda k: next(q for q in mt if q.name.startswith(k)); s = 1.3; m.lathe((0, 0, -.0045 * s), [(.0001, 0), (.0024 * s, .0004), (.0042 * s, .0022 * s), (.0044 * s, .0045 * s), (.0030 * s, .0072 * s), (.0001, .0080 * s)], g('beak'), 20); t = np.linspace(0, 1, 14); m.tube(np.stack([.010 * t ** 2, .004 * t ** 2, -.004 * s - .062 * t], 1), np.linspace(.0014, .0011, 14) * s, g('dandelion_stem'), 10); ST['core'] = m.make('film_core', coll('film'))
         st = O['hero_stem']; v = np.empty(len(st.data.vertices) * 3, 'f4'); st.data.vertices.foreach_get('co', v); ST['stem'] = (st, v.reshape(-1, 3).copy())
@@ -89,9 +89,8 @@ def dandelion(s):
     if ct <= 0:
         a = (0 if s < fl.LIFT else 1); R = head_turn(t) if s > fl.LIFT + 1 else np.eye(3) * (1 - fl.smooth(fl.LIFT, fl.LIFT + 1, s)) + head_turn(t) * fl.smooth(fl.LIFT, fl.LIFT + 1, s); D = fly['D'][:NH] @ np.asarray(R).T; r = np.random.default_rng(5); w = r.uniform(0, 6.28, (NH, 2)); am = .02 + .07 * g; D = unit(D + am * np.stack([np.sin(4.1 * t + w[:, 0]), np.sin(3.3 * t + w[:, 1]), 0 * w[:, 0]], 1)); P = np.zeros((N, 3)); E = np.zeros((N, 3)); sc = np.zeros(N); P[:NH] = H + D * .0036 * K; P[NH:] = H; E[:NH] = euler(D, fly['roll'][:NH]); sc[:NH] = K; core = 1.
     else:
-        i = min(ct / DT, len(fly['P']) - 1.001); j = int(i); q = i - j; P = fly['P'][j] * (1 - q) + fly['P'][j + 1] * q; A = unit(fly['A'][j] * (1 - q) + fly['A'][j + 1] * q); E = euler(A, fly['roll'] + fly['spin'] * np.clip(ct - fly['open'], 0, 9)); sc = K * (fly['big'][j] * (1 - q) + fly['big'][j + 1] * q); core = 1 - float(fl.smooth(1.9, 2.5, ct))
-    lay(ST['seeds'], P, E, sc); o = ST['core']; R = head_turn(t); o.location = H; o.rotation_euler = (.30 * math.sin(.8 * t), .30 * math.sin(.66 * t + 1), .3 * t); o.scale = (core,) * 3; o.hide_render = not (fl.LIFT < s and core > .02)
-    k = float(fl.smooth(12.9, 13.2, s)); L = fl.at(fl.LAST, s); a = unit(np.array((.28 * math.sin(1.3 * t), .28 * math.cos(1.05 * t), 1.)))[None]; lay(ST['last'], L[None], euler(a, [.5 * t]), [K * 1.35 * k])
+        i = min(ct / DT, len(fly['P']) - 1.001); j = int(i); q = i - j; P = fly['P'][j] * (1 - q) + fly['P'][j + 1] * q; A = unit(fly['A'][j] * (1 - q) + fly['A'][j + 1] * q); E = euler(A, fly['roll'] + fly['spin'] * np.clip(ct - fly['open'], 0, 9)); sc = K * (fly['big'][j] * (1 - q) + fly['big'][j + 1] * q); fell = max(0., ct - 2.0); H = H - np.array((.05 * fell, -.10 * fell, 4.9 * fell * fell)); core = float(H[2] > F + .02)       # the bare head drops when the last seed has gone
+    lay(ST['seeds'], P, E, sc); o = ST['core']; R = head_turn(t); o.location = H; o.rotation_euler = (.30 * math.sin(.8 * t), .30 * math.sin(.66 * t + 1), .3 * t); o.scale = (1.,) * 3; o.hide_render = not (fl.LIFT < s and core > .5); ST['seeds'].hide_render = s > AWAY
 def apply(f):
     s = f['s']
     if 'meadow' in ST: meadow(s)
