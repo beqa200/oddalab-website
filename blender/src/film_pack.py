@@ -1,6 +1,6 @@
 """The rendered flight into the pictures that the scroll plays (site/src/home/reel.js).
 Usage: film_pack.py develop <dir of exr> <dir of png> <film.json of parts.py> [look.py options]     grades every picture; where the room changes, mixes the two states
-       film_pack.py encode <dir of png> <out dir> <film.json of parts.py>   writes w/ and s/ (large and small, wide), p/ (upright), flow-*.webp, film.json
+       film_pack.py encode <dir of png> <out dir> <film.json of parts.py> [dir of motion.py]   writes w/ and s/ (large and small, wide), p/ (upright), m/ and n/ (moves), flow-*.webp, film.json
        film_pack.py stills <dir of exr> <out dir>                           the single pictures of the second part into still/"""
 import sys, os, glob, json, re, math, cv2, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -50,7 +50,24 @@ def flow(names, out, tw, th, cols):
         s = float(np.clip(np.percentile(np.abs(np.array(T)), 99.8), 1e-4, .12)); most.append(round(s, 5)); y, x = i // cols * th * 2, i % cols * tw * 2
         for k, v in enumerate(T): v = np.clip(v, -s, s); e = np.sign(v) * np.sqrt(np.abs(v) / s); A[y + k // 2 * th:y + k // 2 * th + th, x + k % 2 * tw:x + k % 2 * tw + tw] = np.clip(np.round(128 + e * 127), 1, 255)
     Image.fromarray(A).convert('RGB').save(out, quality=94, method=4); return dict(tile=[tw, th], columns=cols, most=most)
-def encode(src, out, plan):
+def depth(src, out):
+    """The depth of every picture on its own, coarser, for motion.py."""
+    import post; os.makedirs(out, exist_ok=True)
+    def one(p):
+        f = json.load(open(p)); o = f'{out}/{f["of"]}.npy'
+        if 'night' in f['name'] or os.path.exists(o) or not os.path.exists(p[:-5] + '.exr'): return
+        z = post.read(p[:-5] + '.exr')[1]; s = 4 if z.shape[1] > 2000 else 3; np.save(o, z[s // 2::s, s // 2::s].astype('f4'))
+    with ThreadPoolExecutor(4) as p: list(p.map(one, sorted(glob.glob(f'{src}/[wt][0-9]*.json'))))
+def moves(src, key, out):
+    """The maps of motion.py as pictures: 11 bits for how far across, 11 for how far down, 2 for where it is seen. The low 8 bits stand alone: they pack best. Three moments, one under the other."""
+    N = sorted(glob.glob(f'{src}/{key}[0-9]*.npy')); os.makedirs(out, exist_ok=True); [os.remove(x) for x in glob.glob(f'{out}/f*.webp')]
+    if not N: return None
+    I = [int(os.path.basename(p)[1:-4]) for p in N]; assert I == list(range(I[0], I[-1] + 1)), 'a map is missing'
+    def one(p):
+        M = np.load(p).astype('f4'); s = float(np.clip(np.percentile(np.abs(M[:, :2]), 99.9), .15, .6)); q = np.round(1024 + np.clip(M[:, :2] / s, -1, 1) * 1023).astype('u2'); x, y, v = q[:, 0], q[:, 1], np.round(M[:, 2] * 2).astype('u2')
+        Image.fromarray(np.stack([x & 255, y & 255, x >> 8 | y >> 8 << 3 | v << 6], -1).astype('u1').reshape(-1, M.shape[3], 3)).save(f'{out}/f{int(os.path.basename(p)[1:-4]):03d}.webp', lossless=True, quality=70, method=4); return round(s, 5)
+    with ThreadPoolExecutor(4) as p: return {'from': I[0], 'most': list(p.map(one, N))}
+def encode(src, out, plan, mot=''):
     import flight; S = json.load(open(plan))['sets']; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}      # one kind can be packed without the other
     for kind, key in (('wide', 'w'), ('tall', 't')):
         s = next((q for q in S if q['kind'] == kind), None); N = sorted(glob.glob(f'{src}/{key}[0-9]*.png'))
@@ -69,7 +86,8 @@ def encode(src, out, plan):
         os.makedirs(f'{out}/still', exist_ok=True); z0 = (1920, 1080) if kind == 'wide' else (900, 1600)
         a = Image.open(f'{src}/sky/{os.path.basename(N[0])}').resize(z0, Image.LANCZOS).point(lambda v: 255 - v); k = Image.new('RGBA', z0, (0, 0, 0, 0)); k.putalpha(a); k.save(f'{out}/front-{kind}.webp', quality=50, method=6, alpha_quality=85)
         for n in STILLS: Image.open(N[round((0 if n == 'river' else marks[n]) * (len(N) - 1))]).convert('RGB').resize((2000, 1125) if kind == 'wide' else (900, 1600), Image.LANCZOS).save(f'{out}/still/{n}{"" if kind == "wide" else "-m"}.jpg', quality=80, optimize=True, progressive=True)
-        info[kind] = dict(frames=len(N), size=[w, h], marks=marks, flow=flow(N, f'{out}/flow-{kind}.webp', *((160, 90, 20) if kind == 'wide' else (90, 160, 20)))); mb = lambda d: sum(os.path.getsize(x) for x in glob.glob(f'{out}/{d}/*.webp')) / 1e6
+        go = moves(mot, key, f'{out}/{"m" if kind == "wide" else "n"}') if mot else None
+        info[kind] = dict(frames=len(N), moves=go, size=[w, h], marks=marks, flow=flow(N, f'{out}/flow-{kind}.webp', *((160, 90, 20) if kind == 'wide' else (90, 160, 20)))); mb = lambda d: sum(os.path.getsize(x) for x in glob.glob(f'{out}/{d}/*.webp')) / 1e6
         print(kind, len(N), 'pictures', {d: round(mb(d), 1) for d, _, _ in sets}, 'MB, largest step', max(info[kind]['flow']['most']), 'flow', os.path.getsize(f'{out}/flow-{kind}.webp') // 1000, 'kB')
     json.dump(info, open(f'{out}/film.json', 'w'), separators=(',', ':'))
 def stills(src, out):
@@ -80,4 +98,4 @@ def stills(src, out):
         if not os.path.exists(p): print('missing', f['name']); continue
         f = dict(json.load(open(p[:-4] + '.json')), look_=f['look_']); rgb, z, mist, _ = look.post.read(p); q = f'{out}/still/{f["name"]}.jpg'; x = look.develop(rgb, z, mist, f, None, **f['look_'])
         x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; Image.fromarray((x.clip(0, 1) * 255 + .5).astype('u1')).save(q, quality=82, optimize=True, progressive=True); print(f['name'], x.shape[1::-1], os.path.getsize(q) // 1000, 'kB')
-if __name__ == '__main__': dict(develop=develop, encode=encode, stills=stills)[sys.argv[1]](*sys.argv[2:])
+if __name__ == '__main__': dict(develop=develop, depth=depth, encode=encode, stills=stills)[sys.argv[1]](*sys.argv[2:])

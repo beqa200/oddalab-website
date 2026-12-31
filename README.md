@@ -42,7 +42,8 @@ real light, soft shadows and reflections: 540 pictures for wide screens (3,200 p
 and 320 for upright ones. A frame costs the same whatever the scene holds.
 
 - `site/src/home/reel.js` fetches the pictures, keeps the ones near the screen unpacked, and draws any moment in between: both
-  neighbours are bent along the way every point goes (`flow-*.webp`) until they lie on each other, so there is no double image.
+  neighbours are bent along the way every point goes (`flow-*.webp`) until they lie on each other, so there is no double image. While the room is made every board goes its own way: there
+  `blender/src/motion.py` works out from the camera, the depth and the pieces themselves where everything comes from (`m/`, `n/`).
 - `site/src/home/home.js` reads how far the page is scrolled and smooths that one number. `AT` says at how many screens of scroll
   the camera passes which place, `CAPS` when each caption comes and goes. When nothing moves, nothing runs.
 - **The room is built in front of the visitor.** `blender/src/assemble.py` cuts the finished apartment into its slabs, boards, rings and
@@ -77,6 +78,7 @@ renders it on twenty machines at once and keeps the results in a draft release. 
 | `flight.py`, `places.py`, `stills.py` | The camera: the film picture by picture, the places to walk to by oneself, the single pictures of part 2. |
 | `parts.py`, `cine.py` | Split the work between machines; render to linear EXR files with depth. |
 | `look.py`, `post.py` | Haze, glow, exposure and colour. The mood of the film is set here and in the `look_` of each picture, without rendering again. |
+| `motion.py` | How every point of the room moves between two pictures while it is made. |
 | `film_pack.py`, `walk_pack.py`, `panes.py`, `floor_marks.py` | Develop and pack everything for the page. |
 
 To show one of OddaLab's own buildings, open it in Blender in place of the sample, set the path in `flight.py`, and run the steps
