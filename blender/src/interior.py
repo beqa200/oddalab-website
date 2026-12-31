@@ -48,8 +48,8 @@ def stool(m, M, x, y, cloth_):
     m.tube([(x + .2 * math.cos(a), y + .2 * math.sin(a), F + .24) for a in np.linspace(0, 6.283, 32, endpoint=False)], .007, M['bronze'], 8, True)
 def lamp_floor(m, M, x, y):
     m.cyl((x, y, F), .15, .02, M['bronze'], n=40); m.cyl((x, y, F + .02), .009, 1.42, M['bronze'], n=12); m.lathe((x, y, F + 1.32), [(.20, 0), (.145, .26)], M['shade'], 48); m.lathe((x, y, F + 1.40), [(.001, 0), (.045, .03), (.05, .07), (.001, .12)], M['bulb'], 20); light('POINT', (x, y, F + 1.46), 26, '#ffdfbe', .06, name='floor_lamp')
-def lamp_table(m, M, x, y, z):
-    m.lathe((x, y, z), [(.001, 0), (.07, .003), (.085, .05), (.075, .12), (.03, .18), (.02, .22), (.001, .22)], M['ceramic'], 40); m.lathe((x, y, z + .22), [(.16, 0), (.12, .19)], M['shade'], 48); m.lathe((x, y, z + .25), [(.001, 0), (.04, .03), (.04, .07), (.001, .1)], M['bulb'], 20); light('POINT', (x, y, z + .31), 14, '#ffdcb8', .05, name='table_lamp')
+def lamp_table(m, M, x, y, z, p=14):
+    m.lathe((x, y, z), [(.001, 0), (.07, .003), (.085, .05), (.075, .12), (.03, .18), (.02, .22), (.001, .22)], M['ceramic'], 40); m.lathe((x, y, z + .22), [(.16, 0), (.12, .19)], M['shade'], 48); m.lathe((x, y, z + .25), [(.001, 0), (.04, .03), (.04, .07), (.001, .1)], M['bulb'], 20); light('POINT', (x, y, z + .31), p, '#ffdcb8', .05, name='table_lamp')
 
 def build(M):
     col = coll('interior'); rnd = random.Random(2); M['paper'] = paper_mat(); M['ceramic'] = plain('ceramic', '#d9cdbb', .55, bump=.25); M['ceramicd'] = plain('ceramic_dark', '#4c4037', .6, bump=.4); M['black'] = plain('black_glass', '#0d0c0b', .08, spec=.6); M['steel'] = plain('steel', '#9a9286', .28, 1)

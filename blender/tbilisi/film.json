@@ -1,0 +1,4 @@
+{"tag": "tbilisi-draft", "sets": [
+  {"kind": "wide", "n": 920, "size": "1280x720", "spp": 12, "jobs": 17},
+  {"kind": "tall", "n": 460, "size": "540x960", "spp": 12, "jobs": 3}
+]}

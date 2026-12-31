@@ -1,21 +1,24 @@
-"""The home that is visited: living and dining room on the corner, and the bedroom over the yard. Finished and lived in."""
+"""The home that is visited: the living and dining room on the corner. The other rooms are in rooms.py. Finished and lived in."""
 from base import *
 from blocks import Side
 import quarter as qt, yard as yd
 import interior as it, building as bd
-F = qt.ZA + .02; C = F + 3.0; X0, X1, Y0, Y1 = -24.09, -14.10, .41, 6.95; BX0, BX1, BY1 = -13.95, -7.05, 5.05     # the two rooms
+F = qt.ZA + .02; C = F + 3.0; X0, X1, Y0, Y1 = -24.09, -14.10, .41, 6.95     # the living room; the others are in rooms.py
 ART = os.path.join(HERE, 'art')
 def pic(name, file, rough=.6, coat=0.):
     s = N(name); return s.done(s.n('BsdfPrincipled', {'Base Color': s.n('TexImage', {'Vector': s.n('TexCoord').outputs['UV']}, image=img(f'{ART}/{file}.jpg')).outputs[0], 'Roughness': rough, 'Coat Weight': coat, 'Coat Roughness': .05, 'Specular IOR Level': .3}).outputs[0])
 def rug_mat():
     s = N('rug'); uv = s.n('TexCoord').outputs['UV']; c = s.n('TexImage', {'Vector': uv}, image=img(ART + '/rug.jpg')).outputs[0]; w = s.n('TexNoise', {'Vector': s.uv((420, 160, 1)), 'Scale': 1., 'Detail': 3}).outputs[0]; k = s.math('MULTIPLY_ADD', w, .6, .7); c = s.mix(1, c, s.n('CombineColor', {0: k, 1: k, 2: k}).outputs[0], 'MULTIPLY')
     return s.done(s.n('BsdfPrincipled', {'Base Color': c, 'Roughness': .95, 'Specular IOR Level': .12, 'Sheen Weight': .35, 'Sheen Roughness': .5, 'Normal': s.n('Bump', {'Height': w, 'Strength': .6, 'Distance': .003}).outputs[0]}).outputs[0])
+def opal():
+    """Opal glass: it glows, and lets the light of the lamp inside it out."""
+    s = N('opal'); m = s.done(s.n('MixShader', {0: s.n('LightPath').outputs['Is Shadow Ray'], 1: s.n('Emission', {'Color': lin('#ffe3bf'), 'Strength': 2.4}).outputs[0], 2: s.n('BsdfTransparent').outputs[0]}).outputs[0]); m.cycles.emission_sampling = 'NONE'; return m
 def materials(M):
-    M['wall'] = pbr('wall_plaster', 'limewash', (3, 3), src=T, nrm=.55, spec=.25, tint='#efe2cd'); M['wallb'] = pbr('wall_clay', 'limewash', (3, 3), src=T, flat='#b78a6c', nrm=.6, spec=.22); M['ceil'] = plain('ceiling', '#ece4d6', .92, spec=.2); M['trim'] = plain('trim', '#e6dccb', .45, spec=.4)
+    M['wall'] = pbr('wall_plaster', 'limewash', (3, 3), src=T, nrm=.55, spec=.25, tint='#efe2cd'); M['wallb'] = pbr('wall_clay', 'limewash', (3, 3), src=T, flat='#bfa388', nrm=.6, spec=.22); M['ceil'] = plain('ceiling', '#ece4d6', .92, spec=.2); M['trim'] = plain('trim', '#e6dccb', .45, spec=.4)
     M['walnut'] = pbr('walnut', 'smoked_walnut_veneer', (1.3, 1.3), rot=math.pi / 2, tint='#c4a386', sat=.78, val=.95, nrm=.4, rmul=.75); M['walnutx'] = pbr('walnut_x', 'smoked_walnut_veneer', (1.3, 1.3), tint='#c4a386', sat=.78, val=.95, nrm=.4, rmul=.75); M['oakd'] = wood('oak_door', tint='#c39a70', val=.82, sat=.8, rot=math.pi / 2)
     M['brass'] = plain('brass', '#a67f4a', .28, 1); M['bronze'] = plain('bronze', '#4a3a2c', .34, .95); M['bronzed'] = plain('bronze_dark', '#2b2420', .42, .9); M['ceramic'] = plain('ceramic', '#cbbba3', .45); M['shade'] = bd.sheer('lamp_shade', '#e8d5b4', 0); M['black'] = plain('piano_lacquer', '#17110d', .12, coat=.6); M['ivory'] = plain('ivory', '#e6dcc6', .3); M['marble'] = pbr('marble', 'marble_01', (1.6, 1.6), val=1.05, sat=.7, rmul=.6)
     M['linen'] = cloth('linen_sofa', '#cdbfa6', 'linen', .34, .7); M['linend'] = cloth('linen_deep', '#5f3a2a', 'linen', .3, .7); M['indigo'] = cloth('linen_indigo', '#2b3145', 'linen', .3, .7); M['ochre'] = cloth('linen_ochre', '#b07a35', 'linen', .3, .7); M['bed'] = cloth('bed_linen', '#e4dccb', 'linen', .5, .5); M['sheer'] = bd.sheer('sheer', '#f0e6d6', .34); M['drape'] = bd.sheer('drape', '#c9b393', .0); M['rug'] = rug_mat(); M['cane'] = pbr('cane', 'oak_veneer_01', (.3, .3), tint='#e0c08d', val=1.1); M['fringe'] = plain('fringe', '#d8c8a8', .9)
-    M['opal'] = emit('opal', '#ffe3bf', 2.4); M['opal']['lamp'] = 2.4; M['painting'] = pic('painting', 'painting', .5); M['cushion'] = pic('cushion', 'cushion', .95); [M.__setitem__(f'photo{i}', pic(f'photo{i}', f'photo{i}', .35, 1.)) for i in range(4)]
+    M['opal'] = opal(); M['opal']['lamp'] = 2.4; M['painting'] = pic('painting', 'painting', .5); M['cushion'] = pic('cushion', 'cushion', .95); [M.__setitem__(f'photo{i}', pic(f'photo{i}', f'photo{i}', .35, 1.)) for i in range(4)]
 def boards(col, name, x0, y0, x1, y1, L=.60, W_=.10, seed=6):
     """Oak in a herringbone, board by board."""
     from assemble import clip, parquet_mat
@@ -32,13 +35,16 @@ def boards(col, name, x0, y0, x1, y1, L=.60, W_=.10, seed=6):
                 tone += [(r.beta(2.2, 2.2), r.random(), r.random(), 1)] * (2 * k); n += 2 * k
     me = bpy.data.meshes.new(name); V = np.concatenate(V); ln = np.array([len(f) for f in fs]); li = np.concatenate([np.array(f) for f in fs]).astype('i4'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype('f4').ravel()); me.loops.add(len(li)); me.loops.foreach_set('vertex_index', li); me.polygons.add(len(ln)); me.polygons.foreach_set('loop_start', np.r_[0, np.cumsum(ln)[:-1]].astype('i4')); me.polygons.foreach_set('use_smooth', np.zeros(len(ln), bool)); me.materials.append(bpy.data.materials.get('boards') or parquet_mat())
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.concatenate([np.array(x, 'f4') for x in uvs]).ravel()); t = me.attributes.new('tone', 'FLOAT_COLOR', 'POINT'); t.data.foreach_set('color', np.array(tone, 'f4').ravel()); me.update(calc_edges=True); o = bpy.data.objects.new(name, me); col.objects.link(o); return o
-def drape(m, path, z0, z1, mat, pitch=.16, wave=.05, blow=0., out=(0, 1), seed=1, gather=0.):
-    """Cloth that hangs in folds, and that the wind lifts: blow is how far its foot swings, out where to."""
-    P = np.asarray(path, 'f8'); s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; u = np.arange(0, s[-1] + .001, .012); q = np.stack([np.interp(u, s, P[:, i]) for i in (0, 1)], 1); t = np.gradient(q, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); n = np.stack([t[:, 1], -t[:, 0]], 1); r = np.random.default_rng(seed); a_ = r.uniform(0, 6, 5); zs = np.linspace(0, 1, 44); G = np.zeros((len(u), len(zs), 3)); o = np.array(out, 'f8'); v = u / s[-1]
-    ph = 2 * np.pi * u / pitch + 1.2 * np.sin(u * 3.1 + a_[0]) + .8 * np.sin(u * 1.3 + a_[1])
+def folds(path, z0, z1, pitch, wave, blow, out, seed, t=0.):
+    """The points of a hanging cloth. t: the time in seconds; the waves run down and along it."""
+    P = np.asarray(path, 'f8'); s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; u = np.arange(0, s[-1] + .001, .012); q = np.stack([np.interp(u, s, P[:, i]) for i in (0, 1)], 1); e = np.gradient(q, axis=0); e /= np.linalg.norm(e, axis=1, keepdims=True); n = np.stack([e[:, 1], -e[:, 0]], 1); r = np.random.default_rng(seed); a_ = r.uniform(0, 6, 5); zs = np.linspace(0, 1, 44); G = np.zeros((len(u), len(zs), 3)); o = np.array(out, 'f8'); v = u / s[-1]
+    ph = 2 * np.pi * u / pitch + 1.2 * np.sin(u * 3.1 + a_[0]) + .8 * np.sin(u * 1.3 + a_[1]); ab = abs(blow)
     for j, f in enumerate(zs):
-        g = 1 - f; am = wave * (.55 + .45 * g) * (1 + .3 * np.sin(u * 2.3 + a_[2])); d = np.sin(ph + .5 * np.sin(3 * f + a_[3])) * am; sw = blow * g ** 1.7 * (.55 + .45 * np.sin(v * np.pi * .9 + .5)) + blow * .16 * g * np.sin(v * 7 + g * 5.2 + a_[4]) + blow * .06 * g * np.sin(v * 17 - g * 9); G[:, j, :2] = q + n * d[:, None] + o * sw[:, None]; G[:, j, 2] = z0 + (z1 - z0) * f + abs(blow) * .30 * g ** 2 * (.6 + .4 * np.sin(v * 5 + a_[0]))
-    m.grid(G, np.array([[(a * 1.7, z0 + (z1 - z0) * f) for f in zs] for a in u]), mat, True)
+        g = 1 - f; am = wave * (.55 + .45 * g) * (1 + .3 * np.sin(u * 2.3 + a_[2])); d = np.sin(ph + .5 * np.sin(3 * f + a_[3]) + .35 * ab * g * np.sin(1.7 * t + 3 * f)) * am; sw = blow * g ** 1.7 * (.55 + .45 * np.sin(v * np.pi * .9 + .5)) * (1 + .16 * np.sin(1.9 * t + a_[0])) + blow * .16 * g * np.sin(v * 7 + g * 5.2 + a_[4] - 3.1 * t) + blow * .06 * g * np.sin(v * 17 - g * 9 - 5.3 * t); G[:, j, :2] = q + n * d[:, None] + o * sw[:, None]; G[:, j, 2] = z0 + (z1 - z0) * f + ab * .30 * g ** 2 * (.6 + .4 * np.sin(v * 5 + a_[0] - 1.3 * t))
+    return G, np.array([[(a * 1.7, z0 + (z1 - z0) * f) for f in zs] for a in u])
+def drape(m, path, z0, z1, mat, pitch=.16, wave=.05, blow=0., out=(0, 1), seed=1, t=0.):
+    """Cloth that hangs in folds, and that the wind lifts: blow is how far its foot swings, out where to."""
+    G, UV = folds(path, z0, z1, pitch, wave, blow, out, seed, t); m.grid(G, UV, mat, True)
 def frame(m, M, c, w, h, ax, picm, fr='bronzed', mat_=.05, wf=.022, d=.025, passe=True):
     """A picture on a wall. ax: the way it faces, 'y-' 'y+' 'x-' 'x+'."""
     a = 0 if ax[0] == 'y' else 1; sg = 1 if ax[1] == '+' else -1; pt = lambda u, v, o: (c[0] + u, c[1] + sg * o, c[2] + v) if a == 0 else (c[0] + sg * o, c[1] + u, c[2] + v); q = lambda u0, u1, v0, v1, o0, o1, mt: m.box(np.minimum(pt(u0, v0, o0), pt(u1, v1, o1)), np.maximum(pt(u0, v0, o0), pt(u1, v1, o1)), mt, .002, 1); W2, H2 = w / 2, h / 2
@@ -68,21 +74,19 @@ def shell(m, M):
         ed = [a] + [v for q in hs if q[2] < .03 for v in (q[0] - .085, q[1] + .085)] + [b]
         for p, q in zip(ed[::2], ed[1::2]): f.many([(p, q, -.432, -.40, F, F + .15), (p, q, -.425, -.40, F + .15, F + .172), (p, q, -.445, -.40, F, F + .02)], M['trim'])
         f.many([(a, b, -.43, -.40, C - .155, C - .13), (a, b, -.425, -.40, C - .13, C - .09), (a, b, -.45, -.40, C - .09, C - .06), (a, b, -.49, -.40, C - .06, C - .03), (a, b, -.53, -.40, C - .03, C)], M['trim'])
-    wall(S, .38, 10.45, [(.32, 6.68, 0, 2.76), (7.5, 10.0, .28, 2.83)], M['wall']); wall(S, 10.5, 17.45, [(10.875, 11.625, .43, 2.83), (12.875, 13.625, .43, 2.83), (14.32, 17.18, 0, 2.76)], M['wallb']); wall(W_, 10.5, 17.1, [(11.0, 13.5, .28, 2.83), (14.5, 17.0, .28, 2.83)], M['wall'])
+    wall(S, .38, 10.45, [(.32, 6.68, 0, 2.76), (7.5, 10.0, .28, 2.83)], M['wall']); wall(W_, 10.5, 17.1, [(11.0, 13.5, .28, 2.83), (14.5, 17.0, .28, 2.83)], M['wall'])
     def inner(x0, x1, y, sg, mat, hole=None):              # a wall along x; sg: the way it faces
         lo, hi = (y, y + .14) if sg < 0 else (y - .14, y); R = [(x0, x1, F, C)] if not hole else [(x0, hole[0], F, C), (hole[1], x1, F, C), (hole[0], hole[1], F + hole[2], C)]
         for a, b, z0, z1 in R: m.bx((a, lo, z0), (b, hi, z1), mat)
         for a, b in ([(x0, x1)] if not hole else [(x0, hole[0] - .1), (hole[1] + .1, x1)]): y_ = (lo if sg < 0 else hi); m.bxs([(a, y_, F, b, y_ + sg * .03, F + .15), (a, y_, F + .15, b, y_ + sg * .022, F + .172)], M['trim'])
         y_ = lo if sg < 0 else hi; m.bxs([(x0, y_, C - .155, x1, y_ + sg * .03, C - .13), (x0, y_, C - .13, x1, y_ + sg * .025, C - .09), (x0, y_, C - .09, x1, y_ + sg * .05, C - .06), (x0, y_, C - .06, x1, y_ + sg * .09, C - .03), (x0, y_, C - .03, x1, y_ + sg * .13, C)], M['trim'])
-    inner(X0, X1, Y1, -1, M['wall'], (-18.45, -17.05, 2.62)); m.bxs([(X1, Y0 - .1, F, X1 + .14, Y1, C), (BX1, .3, F, BX1 + .1, BY1 + .1, C)], M['wall']); m.bxs([(X1 - .03, Y0, F, X1, Y1, F + .15), (X1 - .09, Y0, C - .06, X1, Y1, C)], M['trim']); inner(BX0, BX1, BY1, -1, M['wallb'])
-    m.bx((X0 - .3, Y0 - .1, C), (X1 + .1, 9.4, C + .1), M['ceil']); m.bx((BX0, Y0 - .1, C), (BX1 + .1, BY1 + .1, C + .1), M['ceil'])
+    inner(X0, X1, Y1, -1, M['wall'], (-18.45, -17.05, 2.62)); m.bx((X1, Y0 - .1, F), (X1 + .10, Y1, C), M['wall']); m.bxs([(X1 - .03, Y0, F, X1, Y1, F + .15), (X1 - .09, Y0, C - .06, X1, Y1, C)], M['trim'])
     # a rose of plaster in the middle of the ceiling, where the lamp hangs
     m.lathe((-18.0, 3.2, C - .07), [(.001, .04), (.10, .03), (.13, .0), (.17, .0), (.20, .03), (.36, .045), (.39, .03), (.42, .03), (.44, .068)], M['trim'], 64)
-    # the hall behind the double doors
-    m.bxs([(-20.0, 8.6, F, -15.4, 8.7, C), (-20.1, Y1 + .1, F, -20.0, 8.7, C), (-15.4, Y1 + .1, F, -15.3, 8.7, C)], M['wallb']); T_ = M['trim']
+    T_ = M['trim']                                         # the frame of the double doors
     for x in (-18.45, -17.05 - .02): m.bx((x, Y1 - .02, F), (x + .02, Y1 + .16, F + 2.62), T_)
     m.bxs([(-18.45 - .10, Y1 - .035, F, -18.45, Y1, F + 2.72), (-17.05, Y1 - .035, F, -16.95, Y1, F + 2.72), (-18.45, Y1 - .035, F + 2.62, -17.05, Y1, F + 2.72), (-18.60, Y1 - .055, F + 2.72, -16.90, Y1, F + 2.76)], T_)
-    return S, W_
+    return S, W_, wall
 def leaf(m, M, hinge, ang, w, h, sg=1):
     """One half of a tall double door, with panes above and a panel below; ang turns it on its hinge."""
     co, si = math.cos(ang), math.sin(ang)
@@ -92,6 +96,13 @@ def leaf(m, M, hinge, ang, w, h, sg=1):
     for z in (1.42, 1.94): b(s, w - s, z - .014, z + .014, -.014, .014)
     V = [(hinge[0] + u * co, hinge[1] + u * si, F + z) for u, z in ((s, .9), (w - s, .9), (w - s, h - s), (s, h - s))]; m.add(V, [(0, 1, 2, 3)], [[(0, 0)] * 4], M['glass']); q = w - .05; m.tube([(hinge[0] + q * co - d * si, hinge[1] + q * si + d * co, F + 1.05) for d in (-.06, .06)], .008, M['brass'], 8)
     for d in (-.055, .055): m.tube([(hinge[0] + (q - u) * co - d * si, hinge[1] + (q - u) * si + d * co, F + 1.05) for u in (0, .11)], .008, M['brass'], 8)
+# sheers that the wind moves: their line, top and bottom, how they hang
+SHEERS = dict(sheer_a=([(-23.95, .61), (-22.55, .61)], .15, .045, (.30, 1), 4), sheer_b=([(-19.75, .61), (-18.35, .61)], .15, .045, (-.35, 1), 9), sheer_bed=([(-9.95, .60), (-8.70, .60)], .15, .045, (.25, 1), 3))
+def sheer(M, k, col, blow=.8, t=0.):
+    P, pitch, wave, out, seed = SHEERS[k]; q = M3(); drape(q, P, F + .02, C - .27, M['sheer'], pitch, wave, blow, out, seed, t); return q.make(k, col)
+def pendant(M, name, at, l, col):
+    """A ball of opal glass on a thin rod. It hangs from its own origin, so it can swing."""
+    m = M3(); z = -l; m.tube([(0, 0, z + .13), (0, 0, 0)], .0035, M['bronzed'], 6); m.lathe((0, 0, -.034), [(.008, 0), (.05, .004), (.062, .034)], M['brass'], 32); m.lathe((0, 0, z), [(.001, -.125)] + [(.125 * math.sin(a), -.125 * math.cos(a)) for a in np.linspace(.1, 2.8, 30)], M['opal'], 48); m.lathe((0, 0, z + .115), [(.045, 0), (.045, .035), (.012, .05), (.001, .05)], M['brass'], 32); o = m.make(name, col); o.location = at; l_ = light('POINT', (0, 0, z), 13, '#ffd6a6', .12, name=name + '_light'); l_.parent = o; return o
 def living(m, M, S, W_, col):
     r = np.random.default_rng(3); T_ = M['timber']
     # ---- the doors to the balcony: four leaves in timber, the two in the middle slid behind the others ----
@@ -100,12 +111,12 @@ def living(m, M, S, W_, col):
     a, b = .335, 6.665; o0, o1 = 2.05, 4.75; pan(a, o0 + .02, -.27); pan(o1 - .02, b, -.27); pan(a + .10, o0 + .10, -.335); pan(o1 - .10, b - .10, -.335); S.b(a, b, -.38, -.22, F - .01, F + .012, M['bronze'])
     m.tube([(X0 + .05, Y0 + .20, C - .26), (-17.45, Y0 + .20, C - .26)], .014, M['brass'], 12); [m.lathe((x, Y0 + .20, C - .26), [(.001, -.03), (.028, -.012), (.03, .0), (.028, .012), (.001, .03)], M['brass'], 16, axis='x') for x in (X0 + .06, -17.45)]
     c_ = bpy.data.objects; q = M3(); yy = Y0 + .20; zt = C - .27
-    drape(q, [(-23.95, yy), (-22.55, yy)], F + .02, zt, M['sheer'], .15, .045, .75, (.30, 1), 4); drape(q, [(-19.75, yy), (-18.35, yy)], F + .02, zt, M['sheer'], .15, .045, 1.05, (-.35, 1), 9); drape(q, [(-24.02, yy), (-23.70, yy)], F + .015, zt, M['drape'], .10, .055, 0, seed=5); drape(q, [(-18.10, yy), (-17.66, yy)], F + .015, zt, M['drape'], .10, .055, 0, seed=6)
+    drape(q, [(-24.02, yy), (-23.70, yy)], F + .015, zt, M['drape'], .10, .055, 0, seed=5); drape(q, [(-18.10, yy), (-17.66, yy)], F + .015, zt, M['drape'], .10, .055, 0, seed=6)
     for y0, y1 in ((.48, .66), (3.20, 3.52), (3.72, 3.98), (6.56, 6.80)): drape(q, [(X0 + .13, y1), (X0 + .13, y0)], F + .015, zt, M['drape'], .10, .04, 0, seed=int(y0 * 10))
-    m.tube([(X0 + .13, .45, C - .26), (X0 + .13, 6.85, C - .26)], .014, M['brass'], 12); q.make('curtains', col)
+    m.tube([(X0 + .13, .45, C - .26), (X0 + .13, 6.85, C - .26)], .014, M['brass'], 12); q.make('curtains', col); [sheer(M, k, col) for k in ('sheer_a', 'sheer_b')]
     for x0, x1 in ((-17.3, -16.98), (-14.52, -14.2)): q = M3(); drape(q, [(x0, yy - .06), (x1, yy - .06)], F + .015, zt, M['drape'], .10, .04, 0, seed=int(-x0)); q.make('curtain_b', col)
     # ---- the doors to the hall ----
-    leaf(m, M, (-18.43, Y1 + .07), math.radians(96), .69, 2.60); leaf(m, M, (-17.07, Y1 + .07), math.radians(84), .69, 2.60); light('POINT', (-17.7, 7.9, F + 2.3), 42, '#ffd3a0', .15, name='hall'); frame(m, M, (-17.75, 8.6, F + 1.55), .62, .78, 'y-', 'photo2', 'walnut'); m.box((-18.5, 8.3, F + .80), (-17.0, 8.6, F + .84), M['walnutx'], .006); [m.box((x, 8.34, F), (x + .04, 8.56, F + .8), M['walnut'], .004) for x in (-18.45, -17.09)]
+    leaf(m, M, (-18.43, Y1 + .07), math.radians(96), .69, 2.60); leaf(m, M, (-17.02, Y1 + .22), math.radians(2), .69, 2.60)
     # ---- the rug, with its fringe ----
     rx, ry, rl, rw = -21.75, 3.35, 3.45, 2.35; n = 60; gx, gy = np.meshgrid(np.linspace(-.5, .5, n), np.linspace(-.5, .5, 40), indexing='ij'); zz = .010 + .0022 * np.sin(gx * 21) * np.sin(gy * 9 + 1); P = np.stack([rx + gx * rl, ry + gy * rw, F + zz], -1); m.grid(P, np.stack([gy + .5, gx + .5], -1), M['rug'], True)
     for s in (-1, 1):
@@ -144,22 +155,19 @@ def living(m, M, S, W_, col):
     yd.jug(m, M, X_ - .10, Y_ + .02, zt, 1.12); pom = center(model('food_pomegranate_01')); bx = X_ + .52; m.lathe((bx, Y_, zt), [(.001, 0), (.075, .001), (.09, .012), (.17, .075), (.178, .085), (.168, .085), (.085, .020), (.001, .014)], M['clay'], 56); [put(pom, (bx + p, Y_ + q, zt + o), r.uniform(0, 6), .95, col, (r.normal(0, .3), r.normal(0, .3))) for p, q, o in ((.06, .035, .022), (-.062, .03, .022), (.0, -.07, .022), (.005, .0, .095))]
     m.box((X_ - .95, Y_ - .13, zt), (X_ - .42, Y_ + .13, zt + .018), M['oakd'], .006, 2, 'x'); yd.bread(m, M, X_ - .74, Y_ - .02, zt + .022, .12); yd.bread(m, M, X_ - .62, Y_ + .05, zt + .030, -.35)
     for x, y in ((-.62, -.36), (.05, -.36), (.18, .37), (-.75, .37)): yd.plate(m, M, X_ + x, Y_ + y, zt - .003, .115); yd.tumbler(m, M, X_ + x + .19, Y_ + y * .75, zt - .003)
-    for i, x in enumerate((-.62, 0, .62)): z = F + 1.72 + (.0, .12, .04)[i]; m.tube([(X_ - .45 + x, Y_ + .15, z + .13), (X_ - .45 + x, Y_ + .15, C - .0)], .0035, M['bronzed'], 6); m.lathe((X_ - .45 + x, Y_ + .15, C - .034), [(.008, 0), (.05, .004), (.062, .034)], M['brass'], 32); m.lathe((X_ - .45 + x, Y_ + .15, z), [(.001, -.125)] + [(.125 * math.sin(a), -.125 * math.cos(a)) for a in np.linspace(.1, 2.8, 30)], M['opal'], 48); m.lathe((X_ - .45 + x, Y_ + .15, z + .115), [(.045, 0), (.045, .035), (.012, .05), (.001, .05)], M['brass'], 32); light('POINT', (X_ - .45 + x, Y_ + .15, z), 13, '#ffd6a6', .12, name='pendant')
+    for i, x in enumerate((-.62, 0, .62)): pendant(M, f'pendant{i}', (X_ - .45 + x, Y_ + .15, C), 1.18 - (.0, .12, .04)[i], col)
     # ---- on the balcony ----
     s3 = [center(model('outdoor_table_chair_set_01', [f'outdoor_table_chair_set_01_{k}'])) for k in ('table', 'chair_01', 'chair_02')]; put(s3[0], (-19.0, -.86, F), .4, 1, col); put(s3[1], (-19.75, -.70, F), 1.35, 1, col); put(s3[2], (-18.32, -.95, F), -1.7, 1, col)
-    pot = bpy.data.collections['pot']
+    pot = yd.clay_pot(M)
     for x, y, k, s in ((-24.0, -1.40, 0, 1.15), (-23.45, -1.42, 1, 1.0), (-22.95, -1.44, 0, .9), (-24.0, -.75, 3, 1.25), (-17.75, -1.40, 1, 1.1), (-20.9, -1.45, 0, .95), (-20.45, -1.44, 2, 1.)): put(pot, (x, y, F), x * 3, s, col); put(fl_['pot'][k], (x, y, F + .27 * s), x * 2, s, col)
-def bedroom(m, M, S, col):
-    pan = lambda a, b, d: (S.many([(a, a + .07, d - .028, d + .028, F + .02, F + 2.76), (b - .07, b, d - .028, d + .028, F + .02, F + 2.76), (a, b, d - .028, d + .028, F + .02, F + .14), (a, b, d - .028, d + .028, F + 2.67, F + 2.76)] + [(a + (b - a) * .5 - .013, a + (b - a) * .5 + .013, d - .016, d + .016, F + .14, F + 2.67)], M['oakd']), S.pane(a + .07, b - .07, d, F + .14, F + 2.67, M['glass']))
-    pan(14.33, 15.78, -.27); pan(14.40, 15.86, -.335); q = M3(); drape(q, [(-10.05, .60), (-9.35, .60)], F + .02, C - .27, M['sheer'], .15, .045, .35, (.2, 1), 3); drape(q, [(-7.75, .60), (-7.25, .60)], F + .02, C - .27, M['drape'], .10, .055, 0, seed=8); drape(q, [(-10.35, .60), (-10.05, .60)], F + .02, C - .27, M['drape'], .10, .055, 0, seed=8); q.make('curtains_bed', col); m.tube([(-10.4, .60, C - .26), (-7.2, .60, C - .26)], .014, M['brass'], 10)
-    bx, by = -10.3, 3.95; m.box((bx - .92, by - 1.1, F + .16), (bx + .92, by + 1.0, F + .32), M['walnutx'], .02); m.box((bx - .98, by + .98, F + .1), (bx + .98, by + 1.06, F + 1.15), M['linend'], .035, 3); m.blob((bx, by - .06, F + .44), (1.80, 2.06, .26), M['bed'], (.12, .14), n=(90, 40)); m.blob((bx, by - .42, F + .52), (1.94, 1.38, .20), M['bed'], (.18, .2), n=(90, 40)); [it.pillow(m, (bx + s * .45, by + .72, F + .74), .56, M['bed'], 0, 1.0) for s in (-1, 1)]; it.pillow(m, (bx, by + .52, F + .72), .44, M['cushion'], 0, 1.05); m.blob((bx, by - .85, F + .60), (1.98, .55, .07), M['ochre'], (.2, .3), n=(70, 20))
-    for s in (-1, 1): x = bx + s * 1.28; m.box((x - .24, by + .62, F + .42), (x + .24, by + 1.04, F + .46), M['walnutx'], .008); m.box((x - .22, by + .64, F + .12), (x + .22, by + 1.02, F + .42), M['walnut'], .006); it.lamp_table(m, M, x, by + .83, F + .46)
-    frame(m, M, (bx, BY1, F + 1.85), .95, .62, 'y-', 'photo1', 'walnut', .06, .02); light('POINT', (bx, 2.2, C - .5), 30, '#ffd6a6', .3, name='bed_room')
-def drift(M, col, n=34):
-    """Seeds of the dandelion that the wind has carried in through the balcony door. For the film; the still has none."""
-    import meadow as md
-    r = np.random.default_rng(12); S = [md.seed(M, f'drift{i}', 40 + i, 60) for i in range(3)]; P = np.array([(-21.3, -.2, F + 1.75), (-20.3, 1.6, F + 1.95), (-18.4, 3.1, F + 1.66), (-16.4, 4.2, F + 1.50), (-15.3, 4.9, F + 1.46)]); t = r.random(n) ** .72 * 4; i = np.minimum(t.astype(int), 3); q = P[i] + (P[i + 1] - P[i]) * (t - i)[:, None] + r.normal(0, 1, (n, 3)) * np.array((.40, .40, .17)) * (1.15 - .16 * t)[:, None]; scatter('drift', S, q, np.c_[r.normal(.5, .5, n), r.normal(0, .5, n), r.uniform(0, 6.28, n)], r.uniform(1.3, 1.8, n), r.integers(0, 3, n), col)
 def build(M):
     if 'wine' not in M: yd.things(M)
     materials(M); [M.__setitem__(f'bk{i}', cloth(f'book{i}', c, 'linen', .2, .3, sheen=0)) for i, c in enumerate(('#5b2a22', '#2f3a34', '#c7b592', '#28304a', '#8a5a2c', '#6d6353'))]; M['runner'] = cloth('runner', '#d6c8ae', 'linen', .25, .8); M['ear'] = yd.fl.leafmat('dry_ear', '#b99a62', '#dcc593', .4)
-    col = coll('home'); m = M3(); S, W_ = shell(m, M); boards(col, 'parquet', X0 - .02, Y0 - .06, X1, 8.62); boards(col, 'parquet_bed', BX0, Y0 - .06, BX1, BY1, seed=8); living(m, M, S, W_, col); bedroom(m, M, S, col); m.make('home', col)
+    import rooms as rm; rm.materials(M); col = coll('home'); m = M3()
+    with rm.Room('living'): S, W_, line = shell(m, M); boards(col, 'parquet', X0 - .02, Y0 - .06, X1, 7.02); living(m, rm.lamps(M, 'living'), S, W_, col)
+    rm.shell(m, M, col, S, W_, line)
+    with rm.Room('kitchen'): rm.kitchen(m, rm.lamps(M, 'kitchen'), W_, col)
+    with rm.Room('hall'): rm.hall(m, rm.lamps(M, 'hall'), col)
+    with rm.Room('child'): rm.child(m, rm.lamps(M, 'child'), col)
+    with rm.Room('bed'): rm.bedroom(m, rm.lamps(M, 'bed'), S, col); sheer(M, 'sheer_bed', col, .35)
+    m.make('home', col)

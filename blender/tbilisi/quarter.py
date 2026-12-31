@@ -32,7 +32,7 @@ def build(M, only='abcde', home=True):
         g, sg = arcade(M, f'{n}_ground', ARC[n], W, H0, w, seed=ord(n)); put(g, (*h['at'], h['z']), h['rot'], 1, col); out['signs'] += [(world(h, p), q * math.pi / 2 + h['rot'], i) for p, q, i in sg]
         for i in range(h['n']):
             v = (i * 2 + 1) % k; z = H0 + i * H; ap = n == 'a' and i == APT - 1 and home
-            if ap: c, sp = storey(M, 'a_home', [S[0][1], S[1][1], S[2][1], S[3][1]], W, H, w, seed=77, clear={(0, q) for q in range(5)} | {(3, 3), (3, 4)}, core=False)
+            if ap: c, sp = storey(M, 'a_home', [S[0][1], S[1][1], S[2][1], S[3][1]], W, H, w, seed=77, clear={(0, q) for q in range(5)} | {(3, 2), (3, 3), (3, 4)}, core=False)
             else: c, sp = fl[v]
             put(c, (*h['at'], h['z'] + z), h['rot'], 1, col); out['spots'] += [(*world(h, p, z), p[3] + h['rot'], p[4], i, n, p[5]) for p in sp]
         q = bpy.data.collections.new(f'{n}_foot'); m = M3(); X, Y = h['nx'] * W / 2 + .12, h['ny'] * W / 2 + .12; m.bx((-X, -Y, -10), (X, Y, 0), M['stone']); m.make(f'{n}_foot', q); put(q, (*h['at'], h['z']), h['rot'], 1, col)

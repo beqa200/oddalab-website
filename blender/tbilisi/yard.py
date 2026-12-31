@@ -50,9 +50,12 @@ def vine(M, name, x0, x1, y0, y1, z, seed=2, n=42000, hang=.5):
         x, y = r.uniform(x0 + .2, x1 - .2), r.uniform(y0 + .2, y1 - .2); l = r.uniform(.14, .22)
         for _ in range(34): t = r.random() ** .8; a = r.uniform(0, 6.28); q = .042 * (1 - t) ** .6 + .006; g.lathe((x + q * math.cos(a), y + q * math.sin(a), z - .06 - l * t), [(.0004, 0), (.0078, .0045), (.0088, .009), (.006, .015), (.0004, .0175)], M['grape%d' % (i % 2)], 8)
     g.make(name + '_grapes', coll('yard')); return fl.finish(m, name, coll('yard'))
+def clay_pot(M):
+    if 'pot' in bpy.data.collections: return bpy.data.collections['pot']
+    pot = bpy.data.collections.new('pot'); m = M3(); m.lathe((0, 0, 0), [(.001, 0), (.13, 0), (.185, .27), (.20, .27), (.20, .32), (.175, .32), (.165, .27), (.001, .27)], M['clay'], 28); m.make('pot', pot); return pot
 def balconies(M, spots, col):
     """Chairs, tables, pots: every family its own."""
-    R = np.random.default_rng(31); set_ = [center(model('outdoor_table_chair_set_01', [f'outdoor_table_chair_set_01_{k}'])) for k in ('table', 'chair_01', 'chair_02')]; pl = flat_plants(M); pot = bpy.data.collections.new('pot'); m = M3(); m.lathe((0, 0, 0), [(.001, 0), (.13, 0), (.185, .27), (.20, .27), (.20, .32), (.175, .32), (.165, .27), (.001, .27)], M['clay'], 28); m.make('pot', pot); box = bpy.data.collections.new('trough'); m = M3(); m.bx((-.45, -.13, 0), (.45, .13, .24), M['clay']); m.make('trough', box)
+    R = np.random.default_rng(31); set_ = [center(model('outdoor_table_chair_set_01', [f'outdoor_table_chair_set_01_{k}'])) for k in ('table', 'chair_01', 'chair_02')]; pl = flat_plants(M); pot = clay_pot(M); box = bpy.data.collections.new('trough'); m = M3(); m.bx((-.45, -.13, 0), (.45, .13, .24), M['clay']); m.make('trough', box)
     kinds = [*set_, pot, box, *pl['pot'], *pl['lav']]; P, RO, S, K_ = [], [], [], []
     def add(k, x, y, z, a, s=1.): P.append((x, y, z)); RO.append((0, 0, a)); S.append(s); K_.append(k)
     for x, y, z, a, w, f, n, i in spots:

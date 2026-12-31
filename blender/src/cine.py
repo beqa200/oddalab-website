@@ -40,7 +40,7 @@ lamps = [o for o in bpy.data.objects if o.type == 'LIGHT' and o.get('group') == 
 def dim(k, kw):
     for o in lamps: o.data.energy = base[o.name] * k * o.get('on', 1.)
     for m, b in em:
-        f = kw if m.name.startswith(('rooms', 'shops')) else .12 + .88 * k
+        f = kw if m.name.startswith(('rooms', 'shops')) else .12 + .88 * k * m.get('on', 1.)
         for n in m.node_tree.nodes:
             if n.type == 'EMISSION': n.inputs['Strength'].default_value = b * f
 # ---------- renderer ----------
