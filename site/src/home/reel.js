@@ -81,7 +81,8 @@ export function glass(c) {
   void main(){ vec2 p=cut.xy+q*cut.zw; vec4 c; if(far>0.&&f>0.) c=moved(p); else if(f<=0.||most<=0.) c=mix(texture(a,p),texture(b,p),step(.5,f)); else {
       vec2 u=vec2(part(p,vec2(0.,0.)),part(p,vec2(1.,0.))), v=vec2(part(p,vec2(0.,1.)),part(p,vec2(1.,1.)));
       c=mix(texture(a,p-(1.-f)*f*u+f*f*v),texture(b,p+(1.-f)*(1.-f)*u-f*(1.-f)*v),f); }
-    if(title>0.){ vec2 t=(q-box.xy)/box.zw; if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){ float sky=smoothstep(.55,.97,c.a); c.rgb=mix(c.rgb,vec3(.992,.965,.918),texture(w,t).r*sky*title); } }
+    if(title>0.){ vec2 t=(q-box.xy)/box.zw; float k=(t.y-.5)*.62; c.rgb*=1.-vec3(.17,.21,.19)*exp(-k*k*4.)*smoothstep(1.2,.82,t.x)*smoothstep(-.2,.18,t.x)*smoothstep(.55,.97,c.a)*title;                 // the sky a little deeper behind the words
+      if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){ float sky=smoothstep(.55,.97,c.a); c.rgb=mix(c.rgb,vec3(.992,.965,.918),texture(w,t).r*sky*title); } }
     float n=grain(gl_FragCoord.xy)+grain(gl_FragCoord.xy+91.7)-1.; o=vec4(c.rgb+n*.018*(1.-.6*dot(c.rgb,vec3(.3,.6,.1))),1.); }`;         // a little grain, as on film
   const make = (t, s) => { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(h)); return h; };
   const P = g.createProgram(); g.attachShader(P, make(g.VERTEX_SHADER, VS)); g.attachShader(P, make(g.FRAGMENT_SHADER, FS)); g.linkProgram(P); g.useProgram(P); g.bindVertexArray(g.createVertexArray()); const u = Object.fromEntries(['a', 'b', 'm', 'w', 'cut', 'box', 'tile', 'cells', 'size', 'f', 'most', 'title', 'go', 'far'].map((n) => [n, g.getUniformLocation(P, n)]));

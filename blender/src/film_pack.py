@@ -14,6 +14,12 @@ def dusk(day, night, z, mist, f, p):
     on = np.clip((p * 1.2 - h * .95) / .16, 0, 1); on[0] = 0; w = cv2.dilate((L > 0).astype('f4'), np.ones((3, 3), 'u1')); k = (1 - w)[..., None]; q = lambda x: cv2.GaussianBlur(x.astype('f4'), (0, 0), W / 260); g = q(k)[..., None]
     dark = np.where(w[..., None] > 0, np.minimum(night, q(night * k) / np.maximum(g, 1e-3)), night); t = cv2.GaussianBlur(cv2.dilate(np.where(L > 0, on[L], 0).astype('f4'), np.ones((3, 3), 'u1')), (0, 0), W / 2400)      # the town with its lamps out, and the light that each window adds
     return day * (1 - e) + dark * e + (night - dark) * (t * (.55 + .45 * e))[..., None]
+def sun(x, f, free):
+    """A camera shows the low sun as light that runs into the sky, the film curve makes a flat grey plate of it: here it gets its light back.
+    x: the developed picture, 0 to 1; free: where the sky is seen."""
+    import look; H, W = free.shape; e, a = math.radians(f['elev']), math.radians(f['az']); R = look.rays(f, W, H); w = np.degrees(np.arccos(np.clip(R @ np.array((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))) / np.linalg.norm(R, axis=-1), -1, 1))).astype('f4')
+    if w.min() > 14: return x
+    v = .22 + .78 * cv2.GaussianBlur(free.astype('f4'), (0, 0), W / 260); g = (.8 * np.exp(-(w / 1.1) ** 1.3) + .34 * np.exp(-w / 3.4)) * v; x = 1 - (1 - np.clip(x, 0, 1)) * (1 - g[..., None] * np.array((1, .84, .55), 'f4')); d = (np.clip((.9 - w) / .42, 0, 1) ** 1.5 * free)[..., None]; return (x * (1 - d) + d * np.array((1, .965, .88), 'f4')).astype('f4')
 def _one(a):
     of, F, src, out, o = a; import look; F.sort(key=lambda f: f['sun'] == 0); I = []
     for f in F:
@@ -21,6 +27,7 @@ def _one(a):
     x = dusk(I[0], I[1], z, mist, F[0], F[1]['share']) if len(F) == 2 else I[0]
     if F[0]['u'] < SKY:                                  # where the sky is, smooth at the edges of the roofs and of the clouds: the title of the page stands in it
         m = np.clip((np.clip(mist, 0, 1) - .5) / .47, 0, 1); far = np.where(np.isfinite(z), z, 1e9); m = np.where(cv2.erode(far.astype('f4'), np.ones((3, 3), 'u1')) > 1e4, 1, m); m[cv2.dilate(far.astype('f4'), np.ones((3, 3), 'u1')) < 9e3] = 0; m = m * (1 - np.clip(F[0].get('_cover', 0 * m), 0, 1)); os.makedirs(f'{out}/sky', exist_ok=True); cv2.imwrite(f'{out}/sky/{of}.png', (m * 255 + .5).astype('u1'))
+        if F[0].get('cloud'): x = sun(x, F[0], m)
     x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; cv2.imwrite(f'{out}/{of}.png', (x[..., ::-1].clip(0, 1) * 255 + .5).astype('u1'), [cv2.IMWRITE_PNG_COMPRESSION, 1]); return of     # the noise of one step keeps the sky from showing bands
 def looks(plan):
     """How each picture is developed, as flight.py has it now: the grade can change without a new render."""
