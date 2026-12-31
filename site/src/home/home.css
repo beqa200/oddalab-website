@@ -198,7 +198,7 @@ html[lang="ka"] .about .values dt { font-family: var(--font-head-ka); font-size:
   .film__front img { -webkit-mask-image: url(/film/front-tall.webp); mask-image: url(/film/front-tall.webp); }
   html[lang="ka"] :is(.cap--title h1, .load__title) { font-size: min(11.4vw, 8.5vh); line-height: 1.05; --roof: 0.14; transform: translateY(calc(-100% + 0.2em)); }
   .cap--title { padding-bottom: 54px; }
-  .film { --u: min(0.13vh, 0.175vw); --cy: 46.5vh; }
+  .film { --u: min(0.1vh, 0.175vw); --cy: 46.5vh; }
   .cap__foot { flex-direction: column; align-items: flex-start; gap: 20px; }
   .cap__foot::before { inset-block-start: -130px; background: linear-gradient(0deg, rgba(22, 14, 8, 0.72), rgba(22, 14, 8, 0.56) 50%, rgba(22, 14, 8, 0.4) 72%, rgba(22, 14, 8, 0)); }
   .film__ticks { display: none; }

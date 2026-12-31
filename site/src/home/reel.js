@@ -7,6 +7,7 @@
 // no double image however slowly one scrolls. While the room is made every board goes its own way; there a map worked out from the
 // scene itself (m/, n/: blender/src/motion.py) says where what is seen comes from, and in which of the two pictures. The big title stands in the sky behind the towers: the first pictures carry in
 // their alpha channel where the sky is (see SKY).
+const DONE = { width: 0, close() {} };                                             // stands for a sharp picture that is on the graphics card
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), pause = (ms) => new Promise((r) => setTimeout(r, ms)), HOW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 export const able = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
 
@@ -37,8 +38,7 @@ export class Reel {
     const film = files(small.dir, small.packs), maps = this.go ? files(tall ? 'n' : 'm', this.go.packs) : [], far = (p) => Math.min(...p.list.map(([i]) => Math.abs(i - this.at))); this.all = film.reduce((n, p) => n + p.bytes, flow.bytes + (this.two ? START * EACH : 0));
     const rest = film.slice(1); if (this.at > 8) rest.sort((a, b) => far(a) - far(b)); const queue = [film[0], ...rest], work = (list, into) => Promise.all(Array.from({ length: 4 }, async () => { while (list.length && !this.stopped) await this.parcel(list.shift(), into); }));
     const paths = fetch(`${this.base}flow-${this.kind}.webp${__FILM__}`, { cache: 'force-cache' }).then((r) => r.blob()).then(unpack).then((b) => { if (!this.stopped) this.glass.flow(b, flow); this.got += flow.bytes; this.wake(); }).catch(() => {});
-    await Promise.all([paths, work(queue, this.small)]);
-    if (this.two) await Promise.all(Array.from({ length: START }, (_, k) => this.fetchFull(Math.min(this.at + k, this.n - 1)).then(() => { this.got += EACH; })));
+    await Promise.all([paths, work(queue, this.small), ...(this.two ? Array.from({ length: START }, (_, k) => this.fetchFull(Math.min(this.at + k, this.n - 1)).then(() => { this.got += EACH; })) : [])]);
     this.follow(maps, work); return this;
   }
   async follow(maps, work) {
@@ -66,7 +66,7 @@ export class Reel {
   async warm() {
     const from = Math.round(this.at), want = [...Array(9).keys()].map((k) => from + k).filter((i) => i < this.n && this.small[i]), t = performance.now(), fine = () => [from, from + 1, from + 2].every((i) => !this.two || !this.full[i] || this.fine.get(i));
     while (!this.stopped && performance.now() - t < 5000 && !(want.every((i) => this.open.get(i)) && fine())) { this.around(from, 1); await pause(30); }
-    if (!this.stopped) this.glass.prime(want.map((i) => this.open.get(i)).filter(Boolean), [from, from + 1, from + 2].map((i) => this.fine.get(i)).filter(Boolean), this.go?.size); this.wake();
+    if (!this.stopped) { await this.glass.probe(); for (const i of [from, from + 1, from + 2]) if (this.fine.get(i)) while (!this.feed(i, 450)); this.glass.prime(want.map((i) => this.open.get(i)).filter(Boolean), this.go?.size); } this.wake();
   }
   // unpack what lies round the place p, the nearest first, and put away what is far
   around(p, v) {
@@ -79,22 +79,26 @@ export class Reel {
     for (let k = 0; k <= AHEAD; k++) { const d = k + lead <= AHEAD ? k + lead : AHEAD - k; for (const i of [at + (way > 0 ? d : 1 - d), ...(!lead && d && d <= BACK ? [at - (way > 0 ? d : -1 - d)] : [])]) if (inside(i) && (every === 1 || i % every === 0)) fetchTo(this.open, 0, i, this.small[i], HANDS); }
     if (this.two) {
       // at rest the picture on the screen gets sharp, and those round it; in slow movement only those that are not seen yet
-      const r = Math.round(p), calm = this.speed < 3, slow = this.speed < 12 && this.cost * this.speed < 1500, F = calm ? [r, at, at + 1, r + way, r + 2 * way, r - way, r + 3 * way, r + 4 * way] : slow ? [2, 3, 4, 5].map((d) => (way > 0 ? at + d : at + 1 - d)) : [];
-      for (const i of F) if (inside(i)) fetchTo(this.fine, 1, i, this.full[i], 3);
-    }
+      const r = Math.round(p), calm = this.speed < 3, slow = this.speed < 12 && this.cost * this.speed < 1500, F = calm ? [r, at, at + 1, r + way, r + 2 * way, r - way, r + 3 * way] : slow ? [2, 3, 4, 5].map((d) => (way > 0 ? at + d : at + 1 - d)) : [];
+      for (const i of F) if (inside(i)) { if (!this.fine.has(i) && this.glass.ready(i)) this.fine.set(i, DONE); fetchTo(this.fine, 1, i, this.full[i], 3); }
+      this.next = F.find((i) => this.fine.get(i) && !this.glass.ready(i)) ?? -1;
+    } else this.next = -1;
     for (let d = -1; d < 6; d++) { const i = at + d * way; if (this.maps[i]) fetchTo(this.near, 2, i, this.maps[i], 3); }
     for (const [map, a, b] of [[this.open, AHEAD + 4, BACK + 6], [this.fine, 6, 3], [this.near, 8, 4]]) for (const [i, m] of map) { const d = (i - p) * way; if (m && (d > a || d < -b)) { m.close(); map.delete(i); } }
   }
+  // a sharp picture goes to the graphics card in strips, one in each frame: whole, it would hold up the movement. What is there needs no memory here any more
+  feed(i, rows) { const b = this.fine.get(i), { done, gone } = this.glass.feed(i, b, rows); if (gone !== undefined && this.fine.get(gone) === DONE) this.fine.delete(gone); if (done) { b.close(); this.fine.set(i, DONE); } return done; }
   best(i, side) { for (let j = i; j >= 0 && j < this.n; j += side) if (this.open.get(j)) return j; return -1; }
   // the sharp one where there is one, but no change of a picture that is on the screen while it moves
-  pic(i) { const s = this.open.get(i), f = this.fine.get(i); return f && !(s && this.speed >= 3 && this.seen.get(i) === 0) ? f : s || f; }
+  pic(i) { const s = this.open.get(i), f = this.fine.get(i) === DONE && this.glass.ready(i) ? DONE : null; return f && !(s && this.speed >= 3 && this.seen.get(i) === 0) ? f : s || f; }
   // what part of the picture is on the screen, as shares of the picture; lean: how far the pointer moves it, from -1 to 1
   cut([lx, ly]) { const [w, h] = this.size, W = this.canvas.width, H = this.canvas.height, s = Math.max(W / w, H / h) * 1.012, cw = W / (w * s), ch = H / (h * s); return [(1 - cw) / 2 + clamp(lx * 0.006, -(1 - cw) / 2, (1 - cw) / 2), (1 - ch) / 2 + clamp(ly * 0.006, -(1 - ch) / 2, (1 - ch) / 2), cw, ch]; }
   // p: the place among the pictures; title: how much of it is seen. Says whether there was anything to draw
   draw(p, v, lean, title) {
     this.around(p, v); const i = Math.min(Math.floor(p), this.n - 2), f = clamp(p - i), A = this.pic(i), B = this.pic(i + 1), cut = this.cut(lean), way = this.way; let ok = false;
     if (A && B) { const m = this.near.get(i); this.glass.draw(i, A, i + 1, B, f, cut, title, m, m ? this.go.most[i - this.go.from] : 0); this.seen = new Map([[i, +(A === this.fine.get(i))], [i + 1, +(B === this.fine.get(i + 1))]]); ok = true; } else { const near = f < 0.5 ? this.best(i, -1) : this.best(i + 1, 1), j = near >= 0 ? near : Math.max(this.best(i, -1), this.best(i + 1, 1)); if (j >= 0) { const b = this.pic(j); this.glass.draw(j, b, j, b, 0, cut, title); this.seen = new Map([[j, +(b === this.fine.get(j))]]); ok = true; } }
-    const first = way > 0 ? i + 2 : i - 1; if (ok) this.glass.ahead([first, first + way].map((j) => [j, this.pic(j)]), [i + way, i + 2 * way].map((j) => [j, this.near.get(j)])); return ok;
+    const first = way > 0 ? i + 2 : i - 1; if (ok) this.glass.ahead([first, first + way].map((j) => [j, this.pic(j)]), [i + way, i + 2 * way].map((j) => [j, this.near.get(j)]));
+    const rests = this.speed < 1; if (this.next >= 0 && (rests || !this.glass.fresh)) this.feed(this.next, Math.ceil(this.size[1] / (rests ? 4 : 7))); this.feeding = this.next >= 0; return ok;
   }
   stop() { this.stopped = true; for (const m of [this.open, this.fine, this.near]) for (const b of m.values()) b?.close(); this.open = new Map(); this.fine = new Map(); this.near = new Map(); this.glass.lose(); }
 }
@@ -130,16 +134,25 @@ export function glass(c) {
   const held = (w, h, unit, n) => { let p = pools.find((x) => x.w === w && x.h === h && x.unit === unit); if (!p) { g.activeTexture(g.TEXTURE0 + unit); p = { w, h, unit, L: Array.from({ length: n }, () => ({ t: sheet(), i: -1, used: 0 })) }; for (const s of p.L) { g.bindTexture(g.TEXTURE_2D, s.t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, w, h); } pools.push(p); } return p.L; };
   const fill = (L, i, b, unit) => { g.activeTexture(g.TEXTURE0 + unit); let s = L.find((x) => x.i === i); if (s) g.bindTexture(g.TEXTURE_2D, s.t); else { s = L.reduce((x, y) => (y.used < x.used ? y : x)); s.i = i; fresh = true; g.bindTexture(g.TEXTURE_2D, s.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, b); }      // RGBA: as RGB the picture is converted first, three times slower on a Mac
     s.used = ++clock; return s.t; };
-  const tex = (i, b) => fill(held(b.width, b.height, 0, b.width * b.height > 3e6 ? 4 : 7), i, b, 0), path = (i, b) => fill(held(b.width, b.height, 4, 4), i, b, 4), has = (i, b, unit) => pools.some((p) => p.unit === unit && p.w === b.width && p.h === b.height && p.L.some((s) => s.i === i));
+  const sharp = [], slot = (i) => sharp.find((x) => x.i === i), PLACES = 6; let strips = true;
+  const tex = (i, b) => { if (b === DONE) { const s = slot(i); s.used = ++clock; return s.t; } return fill(held(b.width, b.height, 0, 7), i, b, 0); }, path = (i, b) => fill(held(b.width, b.height, 4, 4), i, b, 4), has = (i, b, unit) => pools.some((p) => p.unit === unit && p.w === b.width && p.h === b.height && p.L.some((s) => s.i === i));
   return {
     flow(b, meta) { g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, map); g.texImage2D(g.TEXTURE_2D, 0, g.RGB8, g.RGB, g.UNSIGNED_BYTE, b); way = { ...meta, w: b.width, h: b.height }; b.close(); },
     // the title as a picture, and where it stands: left, top, width, height as shares of the screen
     words(pic, at) { box = at; if (!pic) return; g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, words); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, pic); g.uniform4fv(u.box, at); },
     lose() { g.getExtension('WEBGL_lose_context')?.loseContext(); },
+    get fresh() { return fresh; }, ready(i) { const s = slot(i); return !!s && s.rows === s.h; },
+    // some more rows of a sharp picture; says when all are there, and which picture had to go for it
+    feed(i, b, rows) {
+      let s = slot(i), gone; g.activeTexture(g.TEXTURE0); if (!s) { if (!sharp.length) for (let k = 0; k < PLACES; k++) { const t = sheet(); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, b.width, b.height); sharp.push({ t, i: -1, used: 0, h: b.height, rows: 0 }); } s = sharp.reduce((x, y) => (y.used < x.used ? y : x)); gone = s.i; s.i = i; s.rows = 0; }
+      const n = strips ? Math.min(rows, s.h - s.rows) : s.h; if (n > 0) { g.bindTexture(g.TEXTURE_2D, s.t); g.pixelStorei(g.UNPACK_SKIP_ROWS, s.rows); g.texSubImage2D(g.TEXTURE_2D, 0, 0, s.rows, b.width, n, g.RGBA, g.UNSIGNED_BYTE, b); g.pixelStorei(g.UNPACK_SKIP_ROWS, 0); s.rows += n; } s.used = ++clock; return { done: s.rows === s.h, gone };
+    },
+    // does this browser take strips of a picture? If not, they go whole
+    async probe() { try { const d = new ImageData(1, 2); d.data.set([255, 0, 0, 255, 0, 0, 255, 255]); const b = await createImageBitmap(d, HOW), t = g.createTexture(), f = g.createFramebuffer(), q = new Uint8Array(4); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, 1, 1); g.pixelStorei(g.UNPACK_SKIP_ROWS, 1); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); g.pixelStorei(g.UNPACK_SKIP_ROWS, 0); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteFramebuffer(f); g.deleteTexture(t); strips = q[2] > 200 && q[0] < 50 && !g.getError(); } catch { strips = false; } return strips; },
     // hands the card one picture or map of those that come next, in a frame that had nothing new to load
-    ahead(P, M) { for (const [L, unit, put] of [[P, 0, tex], [M, 4, path]]) for (const [i, b] of L) if (!fresh && b && !has(i, b, unit)) put(i, b); },
+    ahead(P, M) { for (const [L, unit, put] of [[P, 0, tex], [M, 4, path]]) for (const [i, b] of L) if (!fresh && b && b !== DONE && !has(i, b, unit)) put(i, b); },
     // everything once before the page opens: all places made and filled, both ways of drawing used
-    prime(S, F, map) { S.slice(0, 7).forEach((b, k) => tex(-2 - k, b)); F.slice(0, 4).forEach((b, k) => tex(-2 - k, b)); for (const p of pools) for (const s of p.L) { s.i = -1; s.used = 0; } if (S[1]) { const c = [0, 0, 1, 1]; this.draw(0, S[0], 1, S[1], 0.5, c, 1); if (map) { const L = held(...map, 4, 4); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, L[0].t); this.draw(0, S[0], 1, S[1], 0.5, c, 1, null, 0.01); } } for (const p of pools) for (const s of p.L) { s.i = -1; s.used = 0; } },
+    prime(S, map) { S.slice(0, 7).forEach((b, k) => tex(-2 - k, b)); for (const p of pools) for (const s of p.L) { s.i = -1; s.used = 0; } if (S[1]) { const c = [0, 0, 1, 1]; this.draw(0, S[0], 1, S[1], 0.5, c, 1); if (map) { const L = held(...map, 4, 4); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, L[0].t); this.draw(0, S[0], 1, S[1], 0.5, c, 1, null, 0.01); } } for (const p of pools) for (const s of p.L) { s.i = -1; s.used = 0; } },
     draw(i, A, j, B, f, cut, title, move, far = 0) {
       fresh = false; if (far && f > 0 && move) path(i, move); g.uniform1f(u.far, far); const a = tex(i, A), b = tex(j, B); g.viewport(0, 0, c.width, c.height); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, b); g.uniform4fv(u.cut, cut); g.uniform1f(u.f, f); g.uniform1f(u.title, box ? title : 0);
       if (way && i !== j) { const [w, h] = way.tile; g.uniform2f(u.size, w, h); g.uniform2f(u.cells, way.w, way.h); g.uniform2f(u.tile, i % way.columns * w * 2, Math.floor(i / way.columns) * h * 2); g.uniform1f(u.most, way.most[i]); } else g.uniform1f(u.most, 0);

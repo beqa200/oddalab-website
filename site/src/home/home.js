@@ -73,7 +73,7 @@ async function play() {
       let p = map(t) * (reel.n - 1); p += (Math.round(p) - p) * smooth(S.rest);
       const ok = reel.draw(p, S.v, [S.px, S.py], title); if (ok && !shown && (t > 0.01 || now > 1700 || loading())) { shown = true; reel.canvas.classList.add('is-on'); h1.style.opacity = ''; root.classList.add('is-rolling'); } if (fresh && !still) watch(now);
     }
-    if (!still || !calm || more || (reel && !shown)) wake();
+    if (!still || !calm || more || (reel && (!shown || reel.feeding))) wake();
   }
   // If the machine cannot keep up, the picture gives way before the movement does. But only when that helps: a screen that is
   // drawn 30 times a second (a Mac saving battery) looks slow too, and a smaller picture would only make it soft.
