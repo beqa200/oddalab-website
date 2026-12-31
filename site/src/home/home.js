@@ -31,7 +31,7 @@ async function play() {
   const section = $('.film'), stage = $('.film__stage'), picture = $('.film__picture'), shade = $('.film__shade'), skip = $('.film__skip'), note = $('.film__note'), caps = $$('.cap'), h1 = $('h1'), foot = $('.cap__foot'), ticks = $$('.film__ticks li'), site = $('.site');
   const S = { y: scrollY, v: 0, vw: 1, vh: 1, gx: 0, gy: 0, px: 0, py: 0, t: 0, rest: 0, scale: 1, over: 0 }; let reel = null, map = null, raf = 0, last = 0, shown = false, live = true, opening = null, bar = null, top = 0;
   root.classList.add('is-film'); measure(); if (location.hash.length > 1) $(location.hash)?.scrollIntoView({ behavior: 'instant' }); S.y = scrollY; S.t = S.y / S.vh;
-  const res = await fetch(`${base}film.json`); if (!res.ok) throw new Error(`film ${res.status}`); const data = await res.json(); start(upright.matches ? 'tall' : 'wide');
+  const res = await fetch(`${base}film.json${__VERSION__}`); if (!res.ok) throw new Error(`film ${res.status}`); const data = await res.json(); start(upright.matches ? 'tall' : 'wide');
 
   function start(kind) {
     const c = document.createElement('canvas'), old = reel; c.className = 'film__reel'; picture.insertBefore(c, shade); shown = false; root.classList.remove('is-rolling');
@@ -120,7 +120,7 @@ function part2() {
 // ---- the film standing still: less motion asked for, data saving, or no WebGL 2. Each caption has its own picture ----
 function standStill() {
   root.classList.add('is-still'); root.classList.remove('is-film', 'is-rolling'); $('.film').style.height = ''; const m = upright.matches ? '-m' : '';
-  $$('.cap').forEach((c, i) => { const img = new Image(); img.alt = ''; img.loading = i ? 'lazy' : 'eager'; img.src = `${base}still/${c.dataset.still}${m}.jpg`; img.className = 'cap__still'; c.prepend(img); });
+  $$('.cap').forEach((c, i) => { const img = new Image(); img.alt = ''; img.loading = i ? 'lazy' : 'eager'; img.src = `${base}still/${c.dataset.still}${m}.jpg${__VERSION__}`; img.className = 'cap__still'; c.prepend(img); });
   const site = $('.site'), turn = () => root.classList.toggle('on-site', site.getBoundingClientRect().top < 76); addEventListener('scroll', turn, { passive: true }); turn();
 }
 

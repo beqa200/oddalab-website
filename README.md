@@ -56,6 +56,8 @@ and 320 for upright ones. A frame costs the same whatever the scene holds.
   (`site/public/film/places`). On the way from one place to the next the view is worked out from both pictures.
 - **Less motion.** With `prefers-reduced-motion`, data saving, or without WebGL 2, the film stands still: one picture for each
   caption, from `site/public/film/still`. Without scripts everything can still be read.
+- **Versions.** Files keep their names and every address carries the mark of the version (`vite.config.js`), so that right after
+  publishing no browser mixes old files with new ones.
 - `?debug` puts `window.__film` and `window.__visit` in the console.
 
 ## The design

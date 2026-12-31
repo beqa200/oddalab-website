@@ -14,7 +14,7 @@ export class Reel {
     this.canvas = canvas; this.base = base; this.kind = kind; this.data = data; this.n = data.frames; this.marks = data.marks; this.wake = wake; this.size = data.size;
     this.go = data.moves; this.maps = []; this.near = new Map(); this.blobs = []; this.small = []; this.open = new Map(); this.rough = new Set(); this.busy = 0; this.at = 0; this.way = 1; this.paused = false; this.stopped = false; this.glass = glass(canvas); this.set = '';
     this.speed = 0; this.cost = 40; this.last = [0, 0];                                  // pictures a second; how long a large one takes to unpack, in ms
-    fetch(`${base}flow-${kind}.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })).then((b) => { this.glass.flow(b, data.flow); wake(); }).catch(() => {});
+    fetch(`${base}flow-${kind}.webp${__VERSION__}`).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })).then((b) => { this.glass.flow(b, data.flow); wake(); }).catch(() => {});
   }
   // w: large, s: small, also for small windows on simple screens and for slow lines, p: upright
   choose(px, slow) { const set = this.kind === 'tall' ? 'p' : slow || px < 1620 ? 's' : 'w'; if (set !== this.set) { this.set = set; this.blobs = []; this.small = []; for (const b of this.open.values()) b?.close(); this.open = new Map(); this.rough = new Set(); this.glass.clear(); this.load(); } }
@@ -27,7 +27,7 @@ export class Reel {
     const next = two ? () => list(first, 1) || list(few, 0) || near(0, 80) || move(80) || near(1, 36) || near(0, n) || move(n) || near(1, 130) : () => list(first, 1) || list(few, 1) || near(1, 60) || move(60) || near(1, n) || rest(1) || move(n);
     const work = async () => {
       while (this.set === set && !this.stopped) {
-        const job = this.paused ? null : next(); if (!job) { if (asked[1].size === n && !this.paused) return; await new Promise((r) => setTimeout(r, 300)); continue; } const [i, k] = job, into = [small, full, this.maps][k], file = `${this.base}${k === 2 ? (this.kind === 'tall' ? 'n' : 'm') : k ? set : 's'}/f${String(i).padStart(3, '0')}.webp`; asked[k].add(i);
+        const job = this.paused ? null : next(); if (!job) { if (asked[1].size === n && !this.paused) return; await new Promise((r) => setTimeout(r, 300)); continue; } const [i, k] = job, into = [small, full, this.maps][k], file = `${this.base}${k === 2 ? (this.kind === 'tall' ? 'n' : 'm') : k ? set : 's'}/f${String(i).padStart(3, '0')}.webp${__VERSION__}`; asked[k].add(i);
         for (let t = 0; t < 4 && !into[i]; t++) { try { const r = await fetch(file); if (r.ok) into[i] = await r.blob(); else throw 0; } catch { await new Promise((r) => setTimeout(r, 400 * (t + 1))); } if (this.set !== set) return; }
         if (Math.abs(i - this.at) < 10 || i < 4) this.wake();
       }
