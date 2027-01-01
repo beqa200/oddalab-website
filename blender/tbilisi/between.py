@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from scipy.ndimage import minimum_filter
 from numba import njit
 import flight as fl, motion as mo
-GRID = {'wide': (480, 270), 'tall': (216, 384)}; ROUND = .034; STEM = (1.02, .0045); FAR = mo.FAR; FLY = (fl.BURST - .02, 13.9)              # the size of the dandelion, in metres; where the seeds fly
+GRID = {'wide': (480, 270), 'tall': (216, 384)}; ROUND = .033; STEM = (1., .0044); FAR = mo.FAR; FLY = (fl.BURST - .02, 13.9)              # the size of the dandelion, in metres; where the seeds fly
 SETS = json.load(open(HERE + '/film.json'))['sets']
 def head(s):
     """Where the dandelion is (act.py, dandelion). It leans with the wind as long as it is on its stem."""

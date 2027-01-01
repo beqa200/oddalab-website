@@ -1,5 +1,5 @@
-"""Which pictures of the flight the page can do without. Every second one is drawn from its two neighbours, exactly as the page draws it
-(site/src/home/reel.js, `moved`), and laid over the real one: where nobody would see the difference it is left out, and the page opens sooner.
+"""Which pictures of the flight the page can do without. Every second one is drawn from its two neighbours, as the page draws it
+(site/src/home/reel.js, `moved`, only with harder edges), and laid over the real one: where nobody would see the difference it is left out, and the page opens sooner.
 Usage: keep.py <dir of jpg> <dir of depth> <file for what was measured> [limit=25]     writes keep.json for the wide film, which flight.kept reads"""
 import sys, os, json, numpy as np, cv2; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../src']
 from concurrent.futures import ProcessPoolExecutor

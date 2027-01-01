@@ -112,14 +112,17 @@ export function glass(c) {
   float part(vec2 p,vec2 k){ vec2 c=clamp(p*size,vec2(.5),size-.5); float v=(texture(m,(tile+k*size+c)/cells).r*255.-128.)/127.; return v*abs(v)*most; }
   // a cell of the map: how far across and down, and where it is seen (0: only in a, .5: in both, 1: only in b)
   vec3 cell(ivec2 c){ uvec3 k=uvec3(texelFetch(go,c,0).rgb*255.+.5); vec2 v=(vec2(k.rg+256u*uvec2(k.b&7u,(k.b>>3)&7u))-1024.)/1023.; return vec3(v*far,float(k.b>>6)*.5); }
-  // of the four cells round a point only those count that move like most of it: so the edges of things stay edges
-  vec3 pick(vec2 p,int n,ivec2 z){ vec2 q=clamp(p*vec2(z)-.5,vec2(0.),vec2(z)-1.001); ivec2 i=ivec2(q); vec2 r=q-vec2(i); i.y+=n*z.y; vec3 c[4]; c[0]=cell(i); c[1]=cell(i+ivec2(1,0)); c[2]=cell(i+ivec2(0,1)); c[3]=cell(i+ivec2(1,1)); vec4 w=vec4((1.-r.x)*(1.-r.y),r.x*(1.-r.y),(1.-r.x)*r.y,r.x*r.y);
-    float best=-1.; vec3 o=c[0]; for(int k=0;k<4;k++){ float g=0.; vec3 s=vec3(0.); for(int j=0;j<4;j++) if(abs(c[j].x-c[k].x)+abs(c[j].y-c[k].y)<.008){ g+=w[j]; s+=w[j]*c[j]; } if(g>best+1e-5){ best=g; o=s/max(g,1e-5); } } return o; }
+  // of the four cells round a point only those count that move like most of it: so the edges of things stay edges. e: how the others move, when there are two things here; s: how much of the point is the first
+  vec3 pick(vec2 p,int n,ivec2 z,bool both,out vec3 e,out float s){ vec2 q=clamp(p*vec2(z)-.5,vec2(0.),vec2(z)-1.001); ivec2 i=ivec2(q); vec2 r=q-vec2(i); i.y+=n*z.y; vec3 c[4]; c[0]=cell(i); c[1]=cell(i+ivec2(1,0)); c[2]=cell(i+ivec2(0,1)); c[3]=cell(i+ivec2(1,1)); vec4 w=vec4((1.-r.x)*(1.-r.y),r.x*(1.-r.y),(1.-r.x)*r.y,r.x*r.y);
+    float best=-1.,next=0.; vec3 o=c[0],h=c[0]; for(int k=0;k<4;k++){ float g=0.; vec3 v=vec3(0.); for(int j=0;j<4;j++) if(abs(c[j].x-c[k].x)+abs(c[j].y-c[k].y)<.008){ g+=w[j]; v+=w[j]*c[j]; } if(g>best+1e-5){ best=g; o=v/max(g,1e-5); h=c[k]; } } e=o; s=1.; if(!both||best>.999) return o;
+    for(int k=0;k<4;k++) if(abs(c[k].x-h.x)+abs(c[k].y-h.y)>=.008){ float g=0.; vec3 v=vec3(0.); for(int j=0;j<4;j++) if(abs(c[j].x-c[k].x)+abs(c[j].y-c[k].y)<.008&&abs(c[j].x-h.x)+abs(c[j].y-h.y)>=.008){ g+=w[j]; v+=w[j]*c[j]; } if(g>next){ next=g; e=v/g; } } s=best/(best+next); return o; }
   // a picture counts less towards its rim, where it is a little darker: no seam where the other one goes on alone
   float rim(vec2 q){ q=min(q,1.-q); return clamp(min(q.x,q.y)*14.,.001,1.); }
-  vec4 moved(vec2 p){ ivec2 z=textureSize(go,0); int parts=int(cuts); z.y/=parts; int n=min(parts-1,int(f*cuts)); float t=(float(n)*2.+1.)/(cuts*2.); vec2 q=p; vec3 d; for(int k=0;k<2;k++){ d=pick(q,n,z); q=p-(f-t)*d.xy; } d=pick(q,n,z);
-    float w=d.z<.5?f*2.*d.z:f+(1.-f)*(2.*d.z-1.); w*=smoothstep(0.,.1,f); w=1.-(1.-w)*(1.-smoothstep(.9,1.,f)); vec2 x=p-f*d.xy,y=p+(1.-f)*d.xy;
+  // the colour of a point that moves like d, out of both pictures
+  vec4 both(vec2 p,vec3 d){ float w=d.z<.5?f*2.*d.z:f+(1.-f)*(2.*d.z-1.); w*=smoothstep(0.,.1,f); w=1.-(1.-w)*(1.-smoothstep(.9,1.,f)); vec2 x=p-f*d.xy,y=p+(1.-f)*d.xy;
     w=w*rim(y)/((1.-w)*rim(x)+w*rim(y)); return mix(texture(a,x),texture(b,y),w); }
+  vec4 moved(vec2 p){ ivec2 z=textureSize(go,0); int parts=int(cuts); z.y/=parts; int n=min(parts-1,int(f*cuts)); float t=(float(n)*2.+1.)/(cuts*2.); vec2 q=p; vec3 d,e; float s; for(int k=0;k<2;k++){ d=pick(q,n,z,false,e,s); q=p-(f-t)*d.xy; } d=pick(q,n,z,true,e,s);
+    vec4 o=both(p,d); if(s<1.) o=mix(both(p,e),o,s); return o; }
   float grain(vec2 p){ vec3 h=fract(vec3(p.xyx)*.1031); h+=dot(h,h.yzx+33.33); return fract((h.x+h.y)*h.z); }
   void main(){ vec2 p=cut.xy+q*cut.zw; vec4 c; if(far>0.&&f>0.) c=moved(p); else if(f<=0.||most<=0.) c=mix(texture(a,p),texture(b,p),step(.5,f)); else {
       vec2 u=vec2(part(p,vec2(0.,0.)),part(p,vec2(1.,0.))), v=vec2(part(p,vec2(0.,1.)),part(p,vec2(1.,1.)));
