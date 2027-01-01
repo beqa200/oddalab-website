@@ -1,6 +1,7 @@
 """Splits the film between machines. Usage: parts.py   (prints the list of parts for the workflow)   or   parts.py <part> <dir>   (writes what one machine renders, in stages: <stage>.json)
 film.json: {"tag": ..., "jobs": machines, "order": ["wide 0/4", "tall 0/2", ...], "sets": [{"kind": "wide" | "tall", "n": pictures, "size": "WxH", "spp": 16}]}
 The order: which share of the pictures comes when. "wide 0/4" is every fourth picture, so after the first stages the whole way can be seen already.
+"wide rest" is what the list "rest" names, spread over all machines: what a run that ended too early left over, or what has to be done again.
 A set can also be a few single pictures to look at: {"kind": "still" | "stilltall", "steps": [0, 5.2], "size": ..., "spp": ...}, then without shares.
 now.json says which of the two is rendered: film.json, or walk.json, the places to walk to (stands.py) and the single pictures of the page (singles.py): {"tag", "jobs", "build": parts of the
 scene, "width": of a place all round, "spp", "single": samples for the single pictures, "stage": pictures of a stage}"""
@@ -15,4 +16,6 @@ else:
         w, h = (int(v) for v in s['size'].split('x')); tall = 'tall' in kind
         A[kind] = [dict(name=f'{"y" if tall else "x"}{round(q * 100):04d}', **flight.frame(q, tall, w, h, s['spp'])) for q in s['steps']] if 'steps' in s else [F for L in [flight.frames(s['n'], tall, w, h, s['spp'])] for F in ([L[i] for i in flight.kept(kind, s['n'])] if s.get('kept') else L)]
     for k, o in enumerate(S['order']):
-        kind, _, share = o.partition(' '); a, b = (int(v) for v in (share or '0/1').split('/')); L = A[kind][a::b][i::S['jobs']]; json.dump(L, open(f'{sys.argv[2]}/{k:02d}-{kind}.json', 'w')); print(o, len(L), 'pictures')
+        kind, _, share = o.partition(' ')
+        if share == 'rest': L = [F for F in A[kind] if F['name'] in S['rest']][i::S['jobs']]; json.dump(L, open(f'{sys.argv[2]}/{k:02d}-{kind}.json', 'w')); print(o, len(L), 'pictures'); continue
+        a, b = (int(v) for v in (share or '0/1').split('/')); L = [] if 'rest' in S else A[kind][a::b][i::S['jobs']]; json.dump(L, open(f'{sys.argv[2]}/{k:02d}-{kind}.json', 'w')); print(o, len(L), 'pictures')

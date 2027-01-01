@@ -20,8 +20,8 @@ def distances(f, p):
     for t, o, b in was: t.links.new(b, o.inputs[0])
     r.filepath = path
 def fill(f):
-    """Under the vines and before the house the dandelion is in the shade, where white down looks brown. There it gets a soft light of its own from the side of the sun, which touches nothing else: it is only there in the pass of the dandelion."""
-    import bpy, flight as fl; from mathutils import Vector; k = float(fl.smooth(5.2, 5.5, f['s']) * (1 - fl.smooth(6.85, 7.1, f['s']))); o = bpy.data.objects.get('dandelion_fill')
+    """Under the vines, before the house and where the shadow of the next house crosses its way the dandelion is in the shade, where white down looks brown or grey. There it gets a soft light of its own from the side of the sun, which touches nothing else: it is only there in the pass of the dandelion."""
+    import bpy, flight as fl; from mathutils import Vector; s = f['s']; k = float(fl.smooth(5.2, 5.5, s) * (1 - fl.smooth(6.85, 7.1, s)) + fl.smooth(4.28, 4.31, s) * (1 - fl.smooth(4.67, 4.70, s))); o = bpy.data.objects.get('dandelion_fill')
     if not o: o = bpy.data.objects.new('dandelion_fill', bpy.data.lights.new('dandelion_fill', 'AREA')); bpy.context.scene.collection.objects.link(o); o.data.shape = 'DISK'; o.data.size = .6; o.data.color = (1., .95, .88)
     a, e = math.radians(f['az']), math.radians(max(f['elev'], 20)); d = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))); o.location = Vector(fl.at(fl.HEAD, f['s'])) + d * .8; o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); o.data.energy = k * .62 * f['sun'] * math.pi * .64; o.hide_render = k <= 0; return o
 def passes(f, p):
