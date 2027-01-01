@@ -2,7 +2,7 @@
 import sys, os, glob, json, math, numpy as np, cv2; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import post
 CPU = {}
-D = dict(dust=.045, ev=.3, haze=1., hz=1800., top=150., air=(1.0, .62, .36), airk=.9, glow=.10, spread=1., wb=(1, 1, 1), con=1.12, sat=1.08, warmhi=.05, coolsh=.03, vig=.16, look='AgX - Medium High Contrast', ca=0, lift=0.0, sharp=.45, maxhaze=.92, dusk=.75)
+D = dict(dust=.045, ev=.3, haze=1., hz=1800., top=150., air=(1.0, .62, .36), airk=.9, glow=.10, spread=1., wb=(1, 1, 1), con=1.12, sat=1.08, warmhi=.05, coolsh=.03, vig=.16, look='AgX - Medium High Contrast', ca=0, lift=0.0, sharp=.45, maxhaze=.92, dusk=.75, fine=0)
 AIR = {}
 def horizon(f):
     """The colour of the sky just over the horizon, all the way round, as the camera of frame f has it: far things fade into it."""
@@ -54,7 +54,7 @@ def develop(rgb, z, mist=None, frame=None, beam=None, over=None, **o):
     if o['dusk']:                                        # no light blue: what is bluer than red turns to the pale rose grey of dusk, a little darker
         w = np.clip(np.maximum((x[..., 2:] - x[..., :1]) / .10, (np.minimum(x[..., 1:2], x[..., 2:]) - x[..., :1] + .02) / .05), 0, 1); w = w * w * (3 - 2 * w) * o['dusk']; l = (x @ np.array([.2126, .7152, .0722], 'f4'))[..., None]; x = x * (1 - w) + (l * np.array([1.035, .965, .985], 'f4') * .97 + (x - l) * .12) * w
     if o['sharp']:                                       # the last touch of a lens: fine edges a little crisper, without a halo
-        l = (x @ np.array([.2126, .7152, .0722], 'f4')).astype('f4'); d = l - cv2.GaussianBlur(l, (0, 0), max(.7, W / 3600)); x = x + (o['sharp'] * np.clip(d, -.09, .09))[..., None]
+        l = (x @ np.array([.2126, .7152, .0722], 'f4')).astype('f4'); d = l - cv2.GaussianBlur(l, (0, 0), o['fine'] or max(.7, W / 3600)); x = x + (o['sharp'] * np.clip(d, -.09, .09))[..., None]
     if o['vig']: yy, xx = np.mgrid[0:H, 0:W]; m = max(W, H); r = (((xx - W / 2) / m) ** 2 + ((yy - H / 2) / m) ** 2) * 4; x = x * (1 - o['vig'] * r[..., None])
     return x.clip(0, 1).astype('f4')
 def flown(p, fr):

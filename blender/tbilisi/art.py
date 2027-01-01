@@ -1,5 +1,5 @@
 """Makes the pictures in the home: a woven rug and a cushion in the manner of a Georgian kilim (an own pattern, knot by knot), and,
-from renders of the city itself, a small oil painting and four old photographs. Usage: art.py <out dir> <view0> <view1> <view2> <view3>"""
+from renders of the city itself, a small oil painting and four old photographs. Usage: art.py <out dir> <view0> <view1> <view2> <view3>   or   art.py <out dir> more <view0> ... <view3>"""
 import sys, os, numpy as np, cv2
 out, src = sys.argv[1], sys.argv[2:]; rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], 'f4') / 255
 MAD, DEEP, IND, CRE, OCH, OLI, BRO = map(rgb, ('#8c2a20', '#5a1a19', '#232c44', '#d8c6a2', '#b67d33', '#4d5740', '#6b4430'))
@@ -40,5 +40,24 @@ def paint(a, w, seed=3):
     n = cv2.Sobel(cv2.GaussianBlur(H, (0, 0), .8), 5, 1, 1) if False else cv2.GaussianBlur(H, (0, 0), .8); lit = np.clip((n - np.roll(np.roll(n, 2, 0), 2, 1)) * .10, -.12, .14); return C * (1 + lit[..., None])
 def old(a, seed):
     r = np.random.default_rng(seed); g = a.mean(-1); lo, hi = np.percentile(g, (1, 99)); g = np.clip((g - lo) / (hi - lo), 0, 1); g = g * g * (3 - 2 * g) * .5 + g * .5; h, w = g.shape; y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]; g = g * (1 - .32 * (x * x + y * y) / 2) + cv2.GaussianBlur(r.normal(0, .10, g.shape), (0, 0), 1.0); g = np.clip(g * .84 + .09, 0, 1); return rgb('#2a1c12') * (1 - g[..., None]) + rgb('#efe0c2') * g[..., None]
+def crayon(n, lines, fills=(), seed=0, W=900, H=640):
+    """A child's drawing. lines: (colour, width, points); fills: (colour, points), scribbled from side to side. Points go from 0 to 1, y down."""
+    r = np.random.default_rng(seed); C = np.ones((H, W, 3), 'f4') * rgb('#f1e9d6'); g = cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype('f4'), (0, 0), 1.3); g = g / g.std()
+    def lay(col, m, k): t = np.clip(.62 + .42 * g, 0, 1) * m * k; C[:] = C * (1 - t[..., None]) + rgb(col) * t[..., None]
+    def stroke(P, w):
+        P = np.array(P, 'f8') * (W, H); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; q = np.linspace(0, t[-1], max(8, int(t[-1] / 9))); Q = np.stack([np.interp(q, t, P[:, i]) for i in (0, 1)], 1); Q += cv2.GaussianBlur(r.normal(0, 9, Q.shape), (1, 9), 2.2); m = np.zeros((H, W), 'f4'); cv2.polylines(m, [np.round(Q * 8).astype('i4')], False, 1., round(w * 1.7), cv2.LINE_AA, 3); return m
+    for col, P in fills:
+        m = np.zeros((H, W), 'f4'); cv2.fillPoly(m, [np.round(np.array(P) * (W, H)).astype('i4')], 1.); y, x = np.mgrid[:H, :W]; a = r.uniform(.5, .9); s = np.sin((x * np.cos(a) + y * np.sin(a)) / 3.6 + 2.2 * np.sin((x * np.sin(a) - y * np.cos(a)) / 70)); lay(col, cv2.GaussianBlur(m, (0, 0), 2) * np.clip(s * .9 + .55, 0, 1), .85)
+    for col, w, P in lines: lay(col, stroke(P, w), .95)
+    save(n, C)
+if src and src[0] == 'drawings':                         # what hangs in the child's room
+    ring = lambda x, y, a, b, n=26, t0=0, t1=6.5: [(x + a * np.cos(t), y + b * np.sin(t)) for t in np.linspace(t0, t1, n)]; R, O, G, B, K, Y = '#b23a2a', '#d08a2e', '#5f7a3c', '#3a4a78', '#3a322c', '#e0b030'
+    crayon('draw0', [(K, 7, [(.28, .82), (.28, .36), (.62, .36), (.62, .82), (.28, .82)]), (R, 9, [(.24, .37), (.45, .14), (.66, .37), (.24, .37)]), (K, 6, [(.41, .82), (.41, .62), (.50, .62), (.50, .82)]), (B, 6, [(.33, .44), (.40, .44), (.40, .54), (.33, .54), (.33, .44)]), (B, 6, [(.51, .44), (.58, .44), (.58, .54), (.51, .54), (.51, .44)]), (Y, 8, ring(.84, .18, .055, .078))] + [(Y, 6, [(.84 + .075 * np.cos(t), .18 + .105 * np.sin(t)), (.84 + .11 * np.cos(t), .18 + .155 * np.sin(t))]) for t in np.linspace(0, 5.6, 9)] + [(G, 9, [(.02, .84), (.3, .83), (.62, .85), (.98, .83)]), (K, 7, [(.80, .83), (.80, .60)]), (G, 10, ring(.80, .50, .075, .12))], [(R, [(.24, .37), (.45, .14), (.66, .37)]), (G, [(.0, .85), (1, .85), (1, .98), (.0, .98)]), (O, [(.28, .36), (.62, .36), (.62, .82), (.28, .82)])], 1)
+    crayon('draw1', [(G, 9, [(.46, .98), (.50, .70), (.49, .46)])] + [(K, 3, [(.49, .36), (.49 + .22 * np.cos(t), .36 + .29 * np.sin(t))]) for t in np.linspace(0, 6.1, 26)] + [(O, 6, ring(.49 + .22 * np.cos(t), .36 + .29 * np.sin(t), .016, .022, 9)) for t in np.linspace(0, 6.1, 26)] + [(B, 5, ring(x, y, .015, .02, 9)) for x, y in ((.80, .2), (.88, .36), (.90, .12), (.78, .42))] + [(G, 8, [(.02, .93), (.5, .95), (.98, .92)])], [(Y, ring(.49, .36, .06, .08)), (G, [(0, .94), (1, .94), (1, 1), (0, 1)])], 2)
+    man = lambda x, y, s, c: [(K, 6, ring(x, y - .30 * s, .045 * s, .065 * s)), (c, 9, [(x, y - .23 * s), (x, y)]), (c, 7, [(x - .09 * s, y - .12 * s), (x, y - .18 * s), (x + .09 * s, y - .12 * s)]), (K, 7, [(x - .05 * s, y + .18 * s), (x, y), (x + .05 * s, y + .18 * s)])]
+    crayon('draw2', man(.24, .62, 1.25, B) + man(.46, .64, 1.15, R) + man(.66, .74, .72, O) + [(O, 8, ring(.87, .74, .06, .055)), (O, 6, [(.81, .78), (.81, .86)]), (O, 6, [(.92, .78), (.92, .86)]), (O, 6, [(.82, .70), (.79, .62), (.84, .69)]), (G, 9, [(.02, .87), (.5, .88), (.98, .86)]), (Y, 8, ring(.12, .14, .05, .07))], [(G, [(0, .88), (1, .88), (1, 1), (0, 1)])], 3); sys.exit()
+if src and src[0] == 'more':                             # for the walls that only someone who walks through by himself sees: two paintings and two photographs, from four pictures of the film
+    V = [cv2.imread(p)[..., ::-1].astype('f4') / 255 for p in src[1:]]; cut = lambda a, x0, x1, y0, y1: a[int(y0 * a.shape[0]):int(y1 * a.shape[0]), int(x0 * a.shape[1]):int(x1 * a.shape[1])]
+    save('painting2', paint(cut(V[0], .12, .88, .14, .98) ** .66, 1700, 5)); save('painting3', paint(cut(V[1], .30, .78, .02, .98), 1300, 6)); [save(f'photo{i}', old(cv2.resize(cut(V[i - 2], *c), None, fx=.8, fy=.8, interpolation=cv2.INTER_AREA), i)) for i, c in ((4, (.25, .75, .1, .9)), (5, (.2, .8, .15, .85)))]; sys.exit()
 I = [cv2.imread(p)[..., ::-1].astype('f4') / 255 for p in src]; rug(); cushion()
 if I: a = I[0]; h, w = a.shape[:2]; u = int(w * .66); save('painting', paint(a[int(h * .52) - int(u * .33):int(h * .52) + int(u * .28), :u], 1700)); [save(f'photo{i}', old(cv2.resize(b, None, fx=1.3, fy=1.3, interpolation=cv2.INTER_CUBIC), i)) for i, b in enumerate((I[1], I[3], I[2], I[1][:, 100:460]))]

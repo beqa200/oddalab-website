@@ -1,9 +1,14 @@
 """Splits the film between machines. Usage: parts.py   (prints the list of parts for the workflow)   or   parts.py <part> <dir>   (writes what one machine renders, in stages: <stage>.json)
 film.json: {"tag": ..., "jobs": machines, "order": ["wide 0/4", "tall 0/2", ...], "sets": [{"kind": "wide" | "tall", "n": pictures, "size": "WxH", "spp": 16}]}
 The order: which share of the pictures comes when. "wide 0/4" is every fourth picture, so after the first stages the whole way can be seen already.
-A set can also be a few single pictures to look at: {"kind": "still" | "stilltall", "steps": [0, 5.2], "size": ..., "spp": ...}, then without shares."""
-import sys, os, json; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); S = json.load(open(HERE + '/film.json')); sets = {s['kind']: s for s in S['sets']}
+A set can also be a few single pictures to look at: {"kind": "still" | "stilltall", "steps": [0, 5.2], "size": ..., "spp": ...}, then without shares.
+now.json says which of the two is rendered: film.json, or walk.json, the places to walk to (stands.py) and the single pictures of the page (singles.py): {"tag", "jobs", "build": parts of the
+scene, "width": of a place all round, "spp", "single": samples for the single pictures, "stage": pictures of a stage}"""
+import sys, os, json; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); S = json.load(open(f"{HERE}/{json.load(open(HERE + '/now.json'))['what']}")); sets = {s['kind']: s for s in S.get('sets', [])}
 if len(sys.argv) == 1: print('parts=' + json.dumps([f'{i:02d}' for i in range(S['jobs'])])); print('tag=' + S['tag'])
+elif 'width' in S:
+    import stands, singles; i = int(sys.argv[1]); os.makedirs(sys.argv[2], exist_ok=True); P = stands.pictures(S['width'], S['spp']); day = [f for f in P if '-day' in f['name']]; L = (day + singles.pictures(S['single']) + [f for f in P if f not in day])[i::S['jobs']]; n = S['stage']
+    for k in range(0, len(L), n): json.dump(L[k:k + n], open(f'{sys.argv[2]}/{k // n:02d}-walk.json', 'w')); print(*(f['name'] for f in L[k:k + n]))
 else:
     import flight; i = int(sys.argv[1]); os.makedirs(sys.argv[2], exist_ok=True); A = {}
     for kind, s in sets.items():
