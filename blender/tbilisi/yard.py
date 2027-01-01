@@ -46,7 +46,8 @@ def vine(M, name, x0, x1, y0, y1, z, seed=2, n=42000, hang=.5):
     g = M3()
     for i in range(int((y1 - y0) * (x1 - x0) * .42)):
         x, y = r.uniform(x0 + .2, x1 - .2), r.uniform(y0 + .2, y1 - .2); l = r.uniform(.14, .22)
-        for _ in range(34): t = r.random() ** .8; a = r.uniform(0, 6.28); q = .042 * (1 - t) ** .6 + .006; g.lathe((x + q * math.cos(a), y + q * math.sin(a), z - .06 - l * t), [(.0004, 0), (.0078, .0045), (.0088, .009), (.006, .015), (.0004, .0175)], M['grape%d' % (i % 2)], 8)
+        g.tube([(x, y, z - .01), (x, y, z - .07 - l * .8)], .0022, M['vstem'], 5)
+        for j in range(84): t = ((j + .5) / 84) ** .9; a = j * 2.4 + r.uniform(-.3, .3); q = .044 * (1 - t) ** .6 * min(1, .45 + 4 * t) + .004 + r.uniform(-.004, .003); k = r.uniform(.0092, .0112); g.lathe((x + q * math.cos(a), y + q * math.sin(a), z - .06 - l * t - k), [(.0004, 0), (k * .72, k * .31), (k, k), (k * .72, k * 1.69), (.0004, k * 2)], M['grape%d' % (i % 2)], 10)
     g.make(name + '_grapes', coll('yard')); return fl.finish(m, name, coll('yard'))
 def clay_pot(M): return pr.pot(M)
 def balconies(M, spots, col):
@@ -115,7 +116,7 @@ def build(M, info):
         else: put(thing('wooden_bowl_01'), (tx, yy, zt), R.uniform(0, 6), .95, col); fruit(col, tx, yy, zt, R, .085, .055, ('food_pears_asian_01', 'lemon', 'food_pears_asian_01', 'food_apple_01'), 8)
     # strings of small lamps between the posts
     for y in np.linspace(c, d, 6)[:-1]:
-        for x0, x1 in ((a + .1, b - .1),): t = np.linspace(0, 1, 40); q = np.stack([x0 + (x1 - x0) * t, y + .3 + (d - c) / 5 * t, h - .12 - .42 * (4 * t * (1 - t))], 1); m.tube(q, .004, M['rail'], 4); [m.lathe((*(p - (0, 0, .055)),), [(.001, 0), (.016, .012), (.019, .03), (.009, .05), (.001, .052)], M['bulb'], 10) for p in q[3:-2:5]]; light('POINT', (tx, y + 1.6, h - .5), 60, '#ffd29a', .4, name='string')
+        for x0, x1 in ((a + .1, b - .1),): t = np.linspace(0, 1, 40); q = np.stack([x0 + (x1 - x0) * t, y + .3 + (d - c) / 5 * t, h - .12 - .42 * (4 * t * (1 - t))], 1); m.tube(q, .004, M['rail'], 4); [m.lathe((*(p - (0, 0, .055)),), [(0.001, 0), (0.0046, 0.0006), (0.0089, 0.0024), (0.0127, 0.0053), (0.0158, 0.0091), (0.0179, 0.0136), (0.0189, 0.0185), (0.0188, 0.0235), (0.0176, 0.0283), (0.0153, 0.0327), (0.0121, 0.0363), (0.008, 0.0449), (0.008, 0.052), (0.001, 0.052)], M['bulb'], 16) for p in q[3:-2:5]]; light('POINT', (tx, y + 1.6, h - .5), 60, '#ffd29a', .4, name='string')
     # ---- the pool: dark stone, water to the brim, a strip of pebbles round it ----
     x0, x1, y0, y1 = POOL; m.bx((x0 - .5, y0 - .5, -.1), (x1 + .5, y1 + .5, .008), M['pebble']); m.bxs([(x0, y0, 0, x1, y0 + .30, .34), (x0, y1 - .30, 0, x1, y1, .34), (x0, y0 + .30, 0, x0 + .30, y1 - .30, .34), (x1 - .30, y0 + .30, 0, x1, y1 - .30, .34)], M['band']); m.quad((x0 + .29, y0 + .29, .318), (x1 - .29, y0 + .29, .318), (x1 - .29, y1 - .29, .318), (x0 + .29, y1 - .29, .318), M['still'])
     for y in np.linspace(y0 + 1.5, y1 - 1.5, 4): light('POINT', ((x0 + x1) / 2, y, .55), 16, '#ffd9a8', .2, name='fountain')
@@ -134,7 +135,7 @@ def build(M, info):
     for (x, y, z), a, i in info['signs']: light('AREA', (x + 1.1 * math.sin(a), y - 1.1 * math.cos(a), 3.3 + z - 3.6), 34, '#ffd9a6', 1.6, name='shoplight')
     # small lamps on lines across the yard
     for p0, p1 in (((-7.2, -26, 3.4), (9.8, -12, 4.3)), ((9.8, -12, 4.3), (9.8, -31, 4.3)), ((9.8, -31, 4.3), (-7.2, -33, 3.4)), ((-7.2, -26, 3.4), (9.8, -31, 4.3))):
-        t = np.linspace(0, 1, 60); q = np.stack([np.interp(t, (0, 1), (p0[i], p1[i])) for i in range(3)], 1); q[:, 2] -= 1.1 * 4 * t * (1 - t) * .55; m.tube(q, .005, M['rail'], 4); [m.lathe(tuple(p_ - (0, 0, .07)), [(.001, 0), (.022, .015), (.026, .04), (.012, .065), (.001, .068)], M['bulb'], 10) for p_ in q[2:-1:3]]; [light('POINT', tuple(p_ - (0, 0, .15)), 14, '#ffd29a', .3, name='line') for p_ in q[8:-4:12]]
+        t = np.linspace(0, 1, 60); q = np.stack([np.interp(t, (0, 1), (p0[i], p1[i])) for i in range(3)], 1); q[:, 2] -= 1.1 * 4 * t * (1 - t) * .55; m.tube(q, .005, M['rail'], 4); [m.lathe(tuple(p_ - (0, 0, .07)), [(0.001, 0), (0.0063, 0.0008), (0.0122, 0.0033), (0.0174, 0.0072), (0.0216, 0.0124), (0.0245, 0.0186), (0.0259, 0.0253), (0.0257, 0.0321), (0.0241, 0.0387), (0.0209, 0.0447), (0.0166, 0.0497), (0.011, 0.0598), (0.011, 0.068), (0.001, 0.068)], M['bulb'], 20) for p_ in q[2:-1:3]]; [light('POINT', tuple(p_ - (0, 0, .15)), 14, '#ffd29a', .3, name='line') for p_ in q[8:-4:12]]
     # ---- a place to play ----
     px, py = 21.5, -21.5; m.bx((px - 5.5, py - 4.2, 0), (px + 5.5, py + 4.2, .012), M['rubber'])
     for x in (px - 4.4, px - .6): m.tube([(x, py - 1.0, 0), (x, py, 2.5), (x, py + 1.0, 0)], .06, TI, 8)

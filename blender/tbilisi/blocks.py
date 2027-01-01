@@ -88,7 +88,7 @@ def arcade(M, name, sides, w, h, wall, seed=0, names=()):
 def bulbs(m, M, a, b, sag, n=None):
     """A string of small lamps from a to b."""
     a, b = np.array(a, 'f8'), np.array(b, 'f8'); n = n or max(3, int(np.linalg.norm(b - a) / .85)); t = np.linspace(0, 1, 4 * n + 1)[:, None]; q = a + (b - a) * t; q[:, 2] -= sag * (4 * t * (1 - t))[:, 0]; m.tube(q, .006, M['rail'], 4)
-    for p in q[2::4]: m.lathe(tuple(p - (0, 0, .09)), [(.001, 0), (.028, .02), (.034, .05), (.016, .082), (.001, .086)], M['bulb'], 10)
+    for p in q[2::4]: m.lathe(tuple(p - (0, 0, .09)), [(0.001, 0), (0.0082, 0.0011), (0.016, 0.0043), (0.0228, 0.0095), (0.0282, 0.0163), (0.032, 0.0243), (0.0338, 0.033), (0.0336, 0.042), (0.0315, 0.0507), (0.0274, 0.0585), (0.0217, 0.065), (0.013, 0.0776), (0.013, 0.088), (0.001, 0.088)], M['bulb'], 18)
 def roof(M, name, nx, ny, w, wall, seed=0, top=True, H_=1.05):
     """Parapet, a home set back under a timber pergola, plant rooms, planters."""
     c = bpy.data.collections.new(name); m = M3(); X, Y = nx * w / 2, ny * w / 2; r = np.random.default_rng(seed); P = .38

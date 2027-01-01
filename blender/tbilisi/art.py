@@ -1,9 +1,10 @@
-"""Makes the pictures in the home: six landscape photographs in black and white, cut from the skies of Poly Haven (CC0), and three calm abstract paintings,
-brush stroke by brush stroke. Usage: art.py <out dir>   needs $ASSETS/hdri; the pictures are kept in art/, so nobody else has to run it"""
+"""Makes the pictures in the home: sixteen landscape photographs in black and white, cut from the skies of Poly Haven (CC0), and four calm abstract paintings,
+brush stroke by brush stroke. Usage: art.py <out dir>   needs $ASSETS/hdri with the skies named below (.exr, or the .jpg that Poly Haven calls tonemapped); the pictures are kept in art/, so nobody else has to run it"""
 import sys, os, numpy as np, cv2
 out = sys.argv[1]; HD = os.environ['ASSETS'] + '/hdri/'; rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], 'f4') / 255
 def save(n, a, q=92): cv2.imwrite(f'{out}/{n}.jpg', (np.clip(a, 0, 1)[..., ::-1] * 255 + .5).astype('u1'), [1, q])
 def sky(n):
+    if os.path.exists(HD + n + '.jpg'): return (cv2.imread(HD + n + '.jpg')[..., ::-1] / np.float32(255)) ** 2.2
     import OpenEXR
     with OpenEXR.File(HD + n + '.exr') as x: ch = x.parts[0].channels; c = list(ch); return np.ascontiguousarray(np.asarray(ch[c[0]].pixels, 'f4')[..., :3] if len(c) == 1 else np.stack([np.asarray(ch[k].pixels, 'f4') for k in 'RGB'], -1))
 def photo(n, src, az, el, fov, key=.30, con=1.25, n_=1300, red=(.55, .40, .05)):
@@ -26,6 +27,9 @@ def painting(n, w, h, ground, shapes, seed):
     gx = cv2.Sobel(thick.astype('f4'), cv2.CV_32F, 0, 1, ksize=3); C = C * (1 - .035 * np.clip(gx, -2, 2))[..., None]; c_ = .5 + .5 * np.sin(x * 1.9) * np.sin(y * 1.9); save(n, C * (.965 + .05 * c_)[..., None])
 if __name__ == '__main__':
     if len(sys.argv) < 3: photo('photo0', 'flamingo_pan_8k', 254, 4, 30, .26, 1.3); photo('photo1', 'kiara_9_dusk_8k', 312, 3, 38, .22, 1.35); photo('photo2', 'kiara_2_sunrise_8k', 128, 6, 44, .30, 1.3); photo('photo3', 'belfast_8k', 130, 9, 46, .30, 1.35); photo('photo4', 'flamingo_pan_8k', 75, 5, 30, .30, 1.3); photo('photo5', 'kiara_1_dawn_8k', 322, 9, 48, .32, 1.35)
+    if len(sys.argv) < 3 or sys.argv[2] == 'more':
+        for n, a in enumerate([('misty_pines', 118, 7, 46, .36, 1.3), ('lakeside_sunrise', 228, 7, 32, .30, 1.3), ('simons_town_rocks', 290, 3, 36, .24, 1.35), ('snowy_forest_path_01', 138, 7, 44, .36, 1.3), ('spruit_sunrise', 116, 5, 30, .30, 1.35), ('blaubeuren_hillside', 228, 7, 32, .30, 1.35), ('table_mountain_1', 249, 3, 30, .30, 1.35), ('alps_field', 206, 9, 46, .20, 1.3), ('snow_field', 45, 4, 34, .34, 1.45), ('gamrig', 166, 7, 40, .28, 1.3)]): photo(f'photo{n + 6}', *a)
+    painting('painting4', 1500, 1255, '#e6dfd2', [('#8d9482', '#a0a795', .36, .62, .26, .30, .1, 2.6, .22), ('#d9c6a8', '#e2d3b9', .82, .46, .34, .30, -.08, 3., .25), ('#a66f4a', '#b6825d', .70, .80, .30, .09, -.04, 3., .35), ('#36332e', '#48443e', .98, .26, .07, .09, .2, 2., .2)], 37)
     painting('painting', 2100, 1272, '#e4dccd', [('#c9b79c', '#d6c8b0', .55, .72, .62, .30, -.06, 3., .25), ('#8a6a4e', '#a07e5e', 1.12, .44, .30, .34, .10, 2.4, .2), ('#3a3631', '#4d4740', .40, .36, .17, .25, -.12, 2.6, .25), ('#b9835c', '#c79670', 1.36, .78, .14, .16, .3, 2., .2), ('#efe9de', '#e6dfd1', .74, .30, .24, .035, -.05, 3., .6)], 4)
     painting('painting2', 1900, 1282, '#e7e1d5', [('#a9ac97', '#b9bba7', .50, .40, .40, .30, .08, 2.6, .22), ('#d3c4aa', '#dfd3bd', 1.02, .66, .44, .24, -.05, 3., .25), ('#5a5f52', '#6c7163', 1.10, .30, .15, .17, .2, 2.2, .2), ('#2f2d29', '#43403a', .34, .78, .25, .045, .04, 3., .5)], 11)
     painting('painting3', 1200, 1342, '#e9e2d6', [('#c8a98a', '#d5bb9e', .46, .34, .26, .22, .05, 2.2, .2), ('#70594a', '#846b59', .50, .70, .28, .16, -.07, 2.8, .25), ('#e0d4bf', '#d8cab3', .30, .52, .16, .06, .1, 3., .4)], 23)
