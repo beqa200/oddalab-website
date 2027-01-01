@@ -29,11 +29,12 @@ vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,float f,out f
   if(L<.004){s=1./max(inv(d,m,u),1e-4);return vec4(textureLod(c,u,0.).rgb,1);}
   v/=L;float ct=dot(v,r),st=length(cross(v,r));
   if(st<.02){float w=inv(d,m,u);s=w<.0167?120.:max(1./w-L*ct,.1);return vec4(textureLod(c,u,0.).rgb,1);}
-  float T=atan(st,ct),a1=atan(L*st,L*ct+.35),n=floor(clamp(a1/.036,6.,64.)),was=a1;vec2 fu=u;s=50.;
-  #define DIR(x) ((sin(T-(x))*r+sin(x)*v)/st)
-  #define NEAR(x) (sin(x)/(L*st))
+  float a1=atan(L*st,L*ct+.35),n=floor(clamp(a1/.036,6.,64.)),dx=a1/n,T=acos(clamp(ct,-1.,1.)),k1=1./(L*st),was=a1;vec2 fu=u;s=50.;vec3 w=(v-ct*r)/st;
+  #define DIR(x) (cos(x)*r+sin(x)*w)
+  #define NEAR(x) (sin(x)*k1)
+  float cd=cos(dx),sd=sin(dx),ch=cos(dx*.5),sh=sin(dx*.5),cm=cos(a1+dx*.5),sm=sin(a1+dx*.5);      // the middle of each step, turned on from the one before
   for(float i=1.;i<=n;i++){
-    float x0=was,x=a1*(1.-i/n);was=x;if(NEAR(x)>inv(e,m,at(DIR((x0+x)*.5)))){f=1.;continue;}    // nothing near this part of the arc comes as close as the ray
+    float x0=was,x=a1*(1.-i/n),c0=cm*cd+sm*sd,s0=sm*cd-cm*sd;was=x;cm=c0;sm=s0;if((s0*ch-c0*sh)*k1>inv(e,m,at(c0*r+s0*w))){f=1.;continue;}    // nothing near this part of the arc comes as close as the ray
     float y0=x0;for(float j=1.;j<=6.;j++){float y1=mix(x0,x,j/6.),b=step(NEAR(y1),inv(d,m,at(DIR(y1))));
       if(b*f>.5){float lo=y0,hi=y1;for(int z=0;z<4;z++){float y=(lo+hi)*.5;if(NEAR(y)<=inv(d,m,at(DIR(y))))hi=y;else lo=y;}
         vec2 ul=at(DIR(lo)),uh=at(DIR(hi));float wl=inv(d,m,ul),wh=inv(d,m,uh);
@@ -55,8 +56,9 @@ void main(){
     if(a.a<.5&&b.a>.5)wa=0.;if(b.a<.5&&a.a>.5)wb=0.;                              // what one place really sees always goes before what the other can only guess
     if(max(a.a,b.a)<.5){float f=max(s0,s1);wa*=smoothstep(.4,.9,s0/f)+1e-3;wb*=smoothstep(.4,.9,s1/f)+1e-3;}       // seen from neither place: what lies further back is likelier
     col=(a.rgb*wa+b.rgb*wb)/max(wa+wb,1e-20);s=n;
-    if(min(a.a,b.a)<.5){float z;vec4 c=vec4(0);if(more>0){c=hit(c2,d2,e2,m2,p2,r,0.,z);c.rgb*=g.z;}if(more>1&&c.a<.5){c=hit(c3,d3,e3,m3,p3,r,0.,z);c.rgb*=g.w;}      // perhaps a third place sees it: what lies beyond a door one passes, or what stands before the thing that only one of the two sees
-      bool none=max(a.a,b.a)<.5;vec3 X=P+r*z;if(c.a>.5&&(none||z<.9*s&&!(a.a>.5?past(d0,m0,X-p0):past(d1,m1,X-p1)))){col=c.rgb;s=z;}
+    bool none=max(a.a,b.a)<.5;
+    if(none||min(a.a,b.a)<.5&&s>1.2){float z;vec4 c=vec4(0);if(more>0){c=hit(c2,d2,e2,m2,p2,r,0.,z);c.rgb*=g.z;}if(more>1&&none&&c.a<.5){c=hit(c3,d3,e3,m3,p3,r,0.,z);c.rgb*=g.w;}      // perhaps a third place sees it: what lies beyond a door one passes, or what stands before the thing that only one of the two sees
+      vec3 X=P+r*z;if(c.a>.5&&(none||z<.9*s&&!(a.a>.5?past(d0,m0,X-p0):past(d1,m1,X-p1)))){col=c.rgb;s=z;}
       else if(none&&max(s0,s1)>60.&&ov.y>0.){vec2 u=at(normalize(P+r*140.-po));u.y=clamp((u.y-ov.x)/(ov.y-ov.x),.004,.996);col=textureLod(far,u,0.).rgb;}}}   // and behind a window it is the hills
   else{vec2 u=at(r);col=mode==2&&k>=1.?fine(c1,u):fine(c0,u);if(mode==2&&k>0.&&k<1.)col=mix(col,fine(c1,u),k);if(sh>0.)s=1./max(inv(d0,m0,u),1e-4);}
   // rings on the floor where one can go; as soft as a pixel is large there, which is long and narrow where one looks along the floor
