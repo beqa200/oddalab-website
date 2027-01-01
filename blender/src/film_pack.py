@@ -96,7 +96,7 @@ def shrink(src, out, plan):
 def bundle(names, out, each=48):
     """Many small files in a few large ones: a line that is far from the server fetches them several times faster. The first one holds
     every eighth picture, so that the whole way can be gone early; the others hold the rest in their order. What is in them: lists of [picture, bytes]."""
-    os.makedirs(out, exist_ok=True); [os.remove(x) for x in glob.glob(f'{out}/*.bin') + glob.glob(f'{out}/f*.webp')]; I = {int(os.path.basename(p)[1:-5]): p for p in names}; first = [i for i in I if i % 8 == 0]; rest = [i for i in I if i % 8]; lists = []
+    os.makedirs(out, exist_ok=True); [os.remove(x) for x in glob.glob(f'{out}/*.bin') + glob.glob(f'{out}/f*.webp')]; I = names if isinstance(names, dict) else {int(os.path.basename(p)[1:-5]): p for p in names}; first = [i for i in I if i % 8 == 0]; rest = [i for i in I if i % 8]; lists = []
     for k, part in enumerate([first] + [rest[j:j + each] for j in range(0, len(rest), each)]):
         B = [open(I[i], 'rb').read() for i in part]; open(f'{out}/{k:02d}.bin', 'wb').write(b''.join(B)); lists.append([[i, len(b)] for i, b in zip(part, B)])
     return lists

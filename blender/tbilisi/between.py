@@ -8,15 +8,20 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from scipy.ndimage import minimum_filter
 from numba import njit
 import flight as fl, motion as mo
-GRID = {'wide': (480, 270), 'tall': (216, 384)}; ROUND = .034; FAR = mo.FAR; FLY = (fl.BURST - .02, 13.9)              # the size of the dandelion, in metres; where the seeds fly
+GRID = {'wide': (480, 270), 'tall': (216, 384)}; ROUND = .034; STEM = (1.02, .0045); FAR = mo.FAR; FLY = (fl.BURST - .02, 13.9)              # the size of the dandelion, in metres; where the seeds fly
 SETS = json.load(open(HERE + '/film.json'))['sets']
 def head(s):
     """Where the dandelion is (act.py, dandelion). It leans with the wind as long as it is on its stem."""
     H = np.array(fl.at(fl.HEAD, s)[:3], 'f8'); t = float(fl.seconds(s)); g = float(fl.smooth(fl.GUST - .10, fl.LIFT, s)); off = float(fl.smooth(fl.LIFT, fl.LIFT + .1, s))
     return H + (np.array((-.26, .966, -.10)) * (.004 * math.sin(1.7 * t) + .036 * g) * (1 - off) if s < fl.LIFT + .1 else 0)
-def disc(c, H, n=20):
-    """The dandelion as a round shield that faces the camera."""
-    a = np.arange(n) / n * 2 * math.pi; return np.vstack([H[None], H + ROUND * (np.cos(a)[:, None] * c[6:9] + np.sin(a)[:, None] * c[9:12])])
+def stem(s):
+    """From the middle of the head to the end of the piece of stem that flies with it (act.py: how it turns in the air)."""
+    t = float(fl.seconds(s)); x, y, z = (.30 * math.sin(.8 * t), .30 * math.sin(.66 * t + 1), .3 * t) if s > fl.LIFT else (0, 0, 0); a, b, c, d, e, f = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+    return np.array(((e * c, e * d * b - f * a, e * d * a + f * b), (f * c, f * d * b + e * a, f * d * a - e * b), (-d, c * b, c * a))) @ np.array((.010, .004, -.067))
+def disc(c, H, s, n=20):
+    """The dandelion as a round shield that faces the camera, and the piece of stem below it (act.py: how it turns in the air)."""
+    a = np.arange(n) / n * 2 * math.pi; d = stem(s); w = np.cross(d, c[3:6]); w *= STEM[1] / np.linalg.norm(w)
+    return np.vstack([H[None], H + ROUND * (np.cos(a)[:, None] * c[6:9] + np.sin(a)[:, None] * c[9:12]), H - w, H + w, H + d * STEM[0] + w, H + d * STEM[0] - w])
 @njit(fastmath=True)
 def lay(Z, cam, cs, a, b, buf, D):
     """motion.py's splat for a camera that comes close: a point that is seen larger than it was covers more than one place, so that nothing shines through a wall."""
@@ -36,13 +41,13 @@ def lay(Z, cam, cs, a, b, buf, D):
                     if d < buf[m, n]:
                         if not ready: ua, va, da = mo.see(a, x, y, q); ub, vb, db = mo.see(b, x, y, q); ready = True
                         buf[m, n] = d; e = D[m, n]; e[0] = u; e[1] = v; e[2] = ua; e[3] = va; e[4] = ub; e[5] = vb; e[6] = da; e[7] = db
-RING = np.array([(0, i + 1, (i + 1) % 20 + 1) for i in range(20)], 'i8')
+RING = np.array([(0, i + 1, (i + 1) % 20 + 1) for i in range(20)] + [(21, 22, 23), (21, 23, 24)], 'i8')
 def pair(sa, sb, za, zb, tall, cuts=3):
     w, h = GRID['tall' if tall else 'wide']; M = [(2 * n + 1) / (2 * cuts) for n in range(cuts)]; T = (0, *M, 1); S = [sa + t * (sb - sa) for t in T]; C = [mo.camera(fl.frame(s, tall, w, h)) for s in S]
-    za, zb = (mo.calm(np.minimum(z.astype('f8'), FAR)) for z in (za, zb)); ra, rb = za.copy(), zb.copy(); V = [disc(c, head(s)) for c, s in zip(C, S)] if sb < FLY[0] + .1 else None
+    za, zb = (mo.calm(np.minimum(z.astype('f8'), FAR)) for z in (za, zb)); ra, rb = za.copy(), zb.copy(); V = [disc(c, head(s), s) for c, s in zip(C, S)] if sb < FLY[0] + .1 else None
     P = V and [mo.project(v, c) for v, c in zip(V, C)]; P = P if P and min(p[:, 2].min() for p in P) > .1 else None
     if P:
-        for z, p in ((ra, P[0]), (rb, P[-1])): b = z.copy(); mo.raster(RING, p, np.zeros((21, 1)), b, np.zeros((*z.shape, 1))); z[:] = b
+        for z, p in ((ra, P[0]), (rb, P[-1])): b = z.copy(); mo.raster(RING, p, np.zeros((25, 1)), b, np.zeros((*z.shape, 1))); z[:] = b
     front = [minimum_filter(z, 3) for z in (ra, rb)]; out = np.zeros((cuts, 3, h, w), 'f4'); X, Y = (np.arange(w) + .5) / w, ((np.arange(h) + .5) / h)[:, None]
     def seen(z, x, y, d): H, W = z.shape; j, i = np.floor(y * H).astype(int), np.floor(x * W).astype(int); ok = (i >= 0) & (j >= 0) & (i < W) & (j < H) & (d > .05); return ok & (z[j.clip(0, H - 1), i.clip(0, W - 1)] > d - .03 - .02 * d)
     for n, t in enumerate(M):
@@ -61,18 +66,19 @@ def main(depth, out, *every):
     for q in SETS:
         kind, k = q['kind'], q['kind'][0]; e = E.get(kind, 0)
         if not e: continue
-        S = fl.steps(q['n'], kind == 'tall'); I = list(range(0, q['n'], e))
-        for i, (a, b) in enumerate(zip(I, I[1:])):
-            o, za, zb = f'{out}/{k}{i:03d}.npy', f'{depth}/{k}{a:04d}.npy', f'{depth}/{k}{b:04d}.npy'
+        S = fl.steps(q['n'], kind == 'tall'); I = fl.kept(kind, q['n'], e)
+        for a, b in zip(I, I[1:]):
+            o, za, zb = f'{out}/{k}{a:04d}-{b:04d}.npy', f'{depth}/{k}{a:04d}.npy', f'{depth}/{k}{b:04d}.npy'
             if FLY[0] < S[b] and S[a] < FLY[1] or os.path.exists(o) or not (os.path.exists(za) and os.path.exists(zb)): continue
             J.append((o, float(S[a]), float(S[b]), za, zb, kind == 'tall', E.get('cuts', 1)))
     with ProcessPoolExecutor(4) as ex: print(sum(1 for _ in ex.map(_one, J, chunksize=4)), 'pairs')
-def pack(names, out, least):
-    """The maps as pictures, as film_pack.moves has them: 11 bits for how far across, 11 for how far down, 2 for where it is seen. Returns what the page has to know of them."""
-    from PIL import Image; os.makedirs(out, exist_ok=True); [os.remove(p) for p in glob.glob(f'{out}/f*.webp')]; size = []
-    def one(p):
-        M = np.load(p).astype('f4'); s = float(np.clip(np.percentile(np.abs(M[:, :2]), 99.9), least, .6)); q = np.round(1024 + np.clip(M[:, :2] / s, -1, 1) * 1023).astype('u2'); x, y, v = q[:, 0], q[:, 1], np.round(M[:, 2] * 2).astype('u2'); size[:] = [M.shape[3], M.shape[0] * M.shape[2]]
-        Image.fromarray(np.stack([x & 255, y & 255, x >> 8 | y >> 8 << 3 | v << 6], -1).astype('u1').reshape(-1, M.shape[3], 3)).save(f'{out}/{os.path.basename(p)[:-4].replace(os.path.basename(p)[0], "f", 1)}.webp', lossless=True, quality=70, method=4); return int(os.path.basename(p)[1:-4]), round(s, 5), M.shape[0]
+def pack(src, k, I, out, least):
+    """The maps as pictures, as film_pack.moves has them: 11 bits for how far across, 11 for how far down, 2 for where it is seen. I: the pictures that the page gets. Returns what the page has to know of them."""
+    from PIL import Image; os.makedirs(out, exist_ok=True); [os.remove(p) for p in glob.glob(f'{out}/f*.webp')]; size = []; names = [(i, p) for i, (a, b) in enumerate(zip(I, I[1:])) for p in [f'{src}/{k}{a:04d}-{b:04d}.npy'] if os.path.exists(p)]
+    if not names: return None
+    def one(a):
+        i, p = a; M = np.load(p).astype('f4'); s = float(np.clip(np.percentile(np.abs(M[:, :2]), 99.9), least, .6)); q = np.round(1024 + np.clip(M[:, :2] / s, -1, 1) * 1023).astype('u2'); x, y, v = q[:, 0], q[:, 1], np.round(M[:, 2] * 2).astype('u2'); size[:] = [M.shape[3], M.shape[0] * M.shape[2]]
+        Image.fromarray(np.stack([x & 255, y & 255, x >> 8 | y >> 8 << 3 | v << 6], -1).astype('u1').reshape(-1, M.shape[3], 3)).save(f'{out}/f{i:03d}.webp', lossless=True, quality=70, method=4); return i, round(s, 5), M.shape[0]
     with ThreadPoolExecutor(4) as ex: L = list(ex.map(one, names))
     most = [0] * (max(i for i, _, _ in L) + 1)
     for i, s, _ in L: most[i] = s

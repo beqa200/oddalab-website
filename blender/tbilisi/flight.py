@@ -2,7 +2,7 @@
 The way is measured in steps (about a screen of scrolling each). No Blender in here: render, packing and page all read it.
 Usage: flight.py                 prints the way
        frames(n, tall, w, h, spp) -> the list of pictures for shoot.py"""
-import math, numpy as np
+import os, json, math, numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 F = 28.82; EYE = (66., -302., 37.112); D0 = (-20.32, 3.45, F + 1.52)      # floor of the home; the eye on the hill; where the dandelion bursts
@@ -106,6 +106,10 @@ def frame(s, tall=False, w=1280, h=720, spp=16):
 def steps(n, tall=False):
     """The place of each of n pictures on the way: closer together where the seeds fly, and where the camera turns fast, more so on the narrow picture of a phone."""
     turn = np.abs(np.degrees(np.gradient(np.unwrap(PATH[:, 3]), S))); d = 1 + .9 * smooth(11.3, 11.7, S) * (1 - smooth(13.0, 13.8, S)) + (1. if tall else .55) * soft(smooth(55, 125, turn), .12); c = np.r_[0, np.cumsum((d[1:] + d[:-1]) / 2)]; return np.interp(np.linspace(0, c[-1], n), c, S)
+def kept(kind, n, every=1):
+    """Which of the n rendered pictures the page gets. keep.json names them where the camera moves so calmly that nobody would miss the others; every=4 is for a first look."""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'keep.json'); K = json.load(open(p)) if os.path.exists(p) else {}
+    return K.get(kind) or list(range(n)) if every == 1 else list(range(0, n, every))
 def frames(n, tall=False, w=1280, h=720, spp=16):
     return [dict(name=f'{"t" if tall else "w"}{i:04d}', **frame(s, tall, w, h, spp)) for i, s in enumerate(steps(n, tall))]
 if __name__ == '__main__':
