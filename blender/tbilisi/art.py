@@ -1,63 +1,31 @@
-"""Makes the pictures in the home: a woven rug and a cushion in the manner of a Georgian kilim (an own pattern, knot by knot), and,
-from renders of the city itself, a small oil painting and four old photographs. Usage: art.py <out dir> <view0> <view1> <view2> <view3>   or   art.py <out dir> more <view0> ... <view3>"""
+"""Makes the pictures in the home: six landscape photographs in black and white, cut from the skies of Poly Haven (CC0), and three calm abstract paintings,
+brush stroke by brush stroke. Usage: art.py <out dir>   needs $ASSETS/hdri; the pictures are kept in art/, so nobody else has to run it"""
 import sys, os, numpy as np, cv2
-out, src = sys.argv[1], sys.argv[2:]; rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], 'f4') / 255
-MAD, DEEP, IND, CRE, OCH, OLI, BRO = map(rgb, ('#8c2a20', '#5a1a19', '#232c44', '#d8c6a2', '#b67d33', '#4d5740', '#6b4430'))
-def save(n, a, q=93): cv2.imwrite(f'{out}/{n}.jpg', (np.clip(a, 0, 1)[..., ::-1] * 255).astype('u1'), [1, q])
-def weave(I, P, k, seed=0):
-    """Knots to threads: each knot a little lighter or darker, whole rows dyed in slightly different baths."""
-    r = np.random.default_rng(seed); C = P[I] * (1 + r.normal(0, .06, I.shape)[..., None]); bath = np.interp(np.arange(I.shape[0]), np.linspace(0, I.shape[0], 28), r.normal(0, .075, 28)); C = C * (1 + bath[:, None, None]); C = np.repeat(np.repeat(C, k, 0), k, 1); y, x = np.mgrid[:C.shape[0], :C.shape[1]]; th = .80 + .20 * np.abs(np.sin(np.pi * (x + k / 2 * ((y // k) % 2)) / k)) ** .6; th *= .86 + .14 * np.abs(np.sin(np.pi * y / (k / 2))) ** .6; return C * th[..., None]
-def rug(W=172, L=252):
-    P = np.array([MAD, DEEP, IND, CRE, OCH, OLI, BRO]); y, x = np.mgrid[:L, :W]; X, Y = np.abs(x - (W - 1) / 2).astype(int), y; e = np.minimum(np.minimum(x, W - 1 - x), np.minimum(y, L - 1 - y)); I = np.zeros((L, W), int)
-    # three stepped medallions with hooks
-    for c in (56, 126, 196):
-        d = (X // 3) * 3 * .80 + (np.abs(Y - c + .5) // 3) * 3; run = np.where(np.abs(Y - c) * .8 > X, X, Y) ; hook = ((run // 3) % 4 < 2)
-        for hi, col in ((40, 3), (37, 2), (31, 4), (28, 1), (21, 3), (18, 2), (11, 0), (7, 3), (3, 2)): I[d < hi] = col
-        k = (d >= 40) & (d < 46) & hook; I[k] = 3; k = (d >= 43) & (d < 49) & ((run // 3 + 1) % 4 < 1); I[k] = 3
-        k = (d >= 31) & (d < 34) & hook; I[k] = 3; k = (d >= 21) & (d < 25) & hook; I[k] = 4; k = (d >= 11) & (d < 14) & hook; I[k] = 4
-    # small stars and combs in the free corners
-    for cx, cy, c1, c2 in ((50, 91, 2, 3), (50, 161, 5, 3), (50, 24, 5, 3), (50, 228, 2, 3), (34, 22, 4, 1), (34, 230, 4, 1)):
-        d = np.abs(X - cx) + np.abs(Y - cy); q = np.maximum(np.abs(X - cx), np.abs(Y - cy)); f = (e > 24) & (I == 0) | (I == 1) & (e > 24) & (d < 0); I[f & (d < 11)] = c1; I[f & (d < 7)] = c2; I[f & (d < 3)] = c1; I[f & (q < 11) & (q > 8) & ((X - cx + Y - cy) % 4 < 2) & (d < 16)] = c2
-    # border: teeth, a wide band of diamonds, a running wave
-    b = lambda lo, hi: (e >= lo) & (e < hi); s = np.where(np.minimum(x, W - 1 - x) < np.minimum(y, L - 1 - y), y - L // 2, x - W // 2) + 1000
-    I[b(0, 23)] = 2; I[b(0, 2)] = 1; t = np.abs(s % 8 - 4); I[b(2, 6)] = 1; I[b(2, 6) & (t > e - 2)] = 3; m = np.abs(s % 24 - 12); v = np.abs(e - 13.5); d = (m // 2) * 2 + (v // 1) * 1.6; n = (s // 24) % 3; I[b(8, 20)] = 3
-    for q, tab in ((11.5, (0, 2, 5)), (7.5, (4, 3, 4)), (4, (1, 0, 2))): k = b(8, 20) & (d < q); I[k] = np.array(tab)[n[k]]
-    I[b(6, 8)] = 4; I[b(20, 21)] = 1; w = (s % 8 < 4); I[b(21, 24)] = 3; I[b(21, 24) & ((w & (e < 23)) | (~w & (e > 22)))] = 1; I[b(24, 25)] = 1
-    save('rug', weave(I, P, 14, 1), 92)
-def cushion(W=66):
-    P = np.array([MAD, DEEP, IND, CRE, OCH, OLI, BRO]); y, x = np.mgrid[:W, :W]; X, Y = np.abs(x - W / 2 + .5), np.abs(y - W / 2 + .5); I = np.full((W, W), 3); d = (X // 2) * 2 + (Y // 2) * 2
-    for hi, c in ((58, 0), (52, 3), (48, 2), (40, 4), (36, 3), (30, 0), (20, 3), (16, 2), (8, 4), (4, 1)): I[d < hi] = c
-    I[(d >= 30) & (d < 34) & ((X // 2) % 4 < 2)] = 0; I[(d >= 20) & (d < 24) & ((X // 2) % 4 < 2)] = 3; e = np.minimum(np.minimum(x, W - 1 - x), np.minimum(y, W - 1 - y)); I[e < 2] = 1; save('cushion', weave(I, P, 14, 2))
-def paint(a, w, seed=3):
-    """Oil on canvas: strokes laid along the shapes, from a broad brush to a fine one."""
-    r = np.random.default_rng(seed); h = int(a.shape[0] * w / a.shape[1]); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_CUBIC); hsv = cv2.cvtColor(a.astype('f4'), cv2.COLOR_RGB2HSV); hsv[..., 1] = np.clip(hsv[..., 1] * 1.45 + .03, 0, 1); hsv[..., 2] = np.clip((hsv[..., 2] - .5) * 1.18 + .52, 0, 1); a = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB); C = np.ones_like(a) * rgb('#9a7a5a'); H = np.zeros((h, w), 'f4')
-    for b, dens, op in ((46, 1.6, .92), (24, 1.8, .92), (12, 1.6, .94), (6, 1.1, .95)):
-        s = cv2.GaussianBlur(a, (0, 0), b * .32); g = cv2.GaussianBlur(cv2.cvtColor(s.astype('f4'), cv2.COLOR_RGB2GRAY), (0, 0), b * .5); gx, gy = cv2.Sobel(g, 5, 1, 0), cv2.Sobel(g, 5, 0, 1); err = np.abs(s - C).mean(-1); n = int(dens * w * h / (b * b * 1.6)); X, Y = r.integers(0, w, n), r.integers(0, h, n)
-        for x, y in zip(X, Y):
-            if b < 40 and err[y, x] < .035: continue
-            an = np.arctan2(gx[y, x], -gy[y, x]) + r.normal(0, .25) if np.hypot(gx[y, x], gy[y, x]) > .004 else r.normal(.2, .3); l = b * r.uniform(1.0, 2.4); c = np.clip(s[y, x] * (1 + r.normal(0, .05)) + r.normal(0, .018, 3), 0, 1); dx, dy = np.cos(an) * l / 2, np.sin(an) * l / 2; x0, x1, y0, y1 = [int(v) for v in (max(0, x - l), min(w, x + l + 1), max(0, y - l), min(h, y + l + 1))]
-            m = np.zeros((y1 - y0, x1 - x0), 'f4'); cv2.line(m, (int(x - dx - x0), int(y - dy - y0)), (int(x + dx - x0), int(y + dy - y0)), 1., max(1, int(b * .55)), cv2.LINE_AA); yy, xx = np.mgrid[y0:y1, x0:x1]; br = .5 + .5 * np.sin((-(xx - x) * np.sin(an) + (yy - y) * np.cos(an)) * 2.4 + r.uniform(0, 6)); k = m * op * (.82 + .18 * br); C[y0:y1, x0:x1] = C[y0:y1, x0:x1] * (1 - k[..., None]) + c * k[..., None]; H[y0:y1, x0:x1] = H[y0:y1, x0:x1] * (1 - m) + br * m * (b ** .3)
-    n = cv2.Sobel(cv2.GaussianBlur(H, (0, 0), .8), 5, 1, 1) if False else cv2.GaussianBlur(H, (0, 0), .8); lit = np.clip((n - np.roll(np.roll(n, 2, 0), 2, 1)) * .10, -.12, .14); return C * (1 + lit[..., None])
-def old(a, seed):
-    r = np.random.default_rng(seed); g = a.mean(-1); lo, hi = np.percentile(g, (1, 99)); g = np.clip((g - lo) / (hi - lo), 0, 1); g = g * g * (3 - 2 * g) * .5 + g * .5; h, w = g.shape; y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]; g = g * (1 - .32 * (x * x + y * y) / 2) + cv2.GaussianBlur(r.normal(0, .10, g.shape), (0, 0), 1.0); g = np.clip(g * .84 + .09, 0, 1); return rgb('#2a1c12') * (1 - g[..., None]) + rgb('#efe0c2') * g[..., None]
-def crayon(n, lines, fills=(), seed=0, W=900, H=640):
-    """A child's drawing. lines: (colour, width, points); fills: (colour, points), scribbled from side to side. Points go from 0 to 1, y down."""
-    r = np.random.default_rng(seed); C = np.ones((H, W, 3), 'f4') * rgb('#f1e9d6'); g = cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype('f4'), (0, 0), 1.3); g = g / g.std()
-    def lay(col, m, k): t = np.clip(.62 + .42 * g, 0, 1) * m * k; C[:] = C * (1 - t[..., None]) + rgb(col) * t[..., None]
-    def stroke(P, w):
-        P = np.array(P, 'f8') * (W, H); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; q = np.linspace(0, t[-1], max(8, int(t[-1] / 9))); Q = np.stack([np.interp(q, t, P[:, i]) for i in (0, 1)], 1); Q += cv2.GaussianBlur(r.normal(0, 9, Q.shape), (1, 9), 2.2); m = np.zeros((H, W), 'f4'); cv2.polylines(m, [np.round(Q * 8).astype('i4')], False, 1., round(w * 1.7), cv2.LINE_AA, 3); return m
-    for col, P in fills:
-        m = np.zeros((H, W), 'f4'); cv2.fillPoly(m, [np.round(np.array(P) * (W, H)).astype('i4')], 1.); y, x = np.mgrid[:H, :W]; a = r.uniform(.5, .9); s = np.sin((x * np.cos(a) + y * np.sin(a)) / 3.6 + 2.2 * np.sin((x * np.sin(a) - y * np.cos(a)) / 70)); lay(col, cv2.GaussianBlur(m, (0, 0), 2) * np.clip(s * .9 + .55, 0, 1), .85)
-    for col, w, P in lines: lay(col, stroke(P, w), .95)
-    save(n, C)
-if src and src[0] == 'drawings':                         # what hangs in the child's room
-    ring = lambda x, y, a, b, n=26, t0=0, t1=6.5: [(x + a * np.cos(t), y + b * np.sin(t)) for t in np.linspace(t0, t1, n)]; R, O, G, B, K, Y = '#b23a2a', '#d08a2e', '#5f7a3c', '#3a4a78', '#3a322c', '#e0b030'
-    crayon('draw0', [(K, 7, [(.28, .82), (.28, .36), (.62, .36), (.62, .82), (.28, .82)]), (R, 9, [(.24, .37), (.45, .14), (.66, .37), (.24, .37)]), (K, 6, [(.41, .82), (.41, .62), (.50, .62), (.50, .82)]), (B, 6, [(.33, .44), (.40, .44), (.40, .54), (.33, .54), (.33, .44)]), (B, 6, [(.51, .44), (.58, .44), (.58, .54), (.51, .54), (.51, .44)]), (Y, 8, ring(.84, .18, .055, .078))] + [(Y, 6, [(.84 + .075 * np.cos(t), .18 + .105 * np.sin(t)), (.84 + .11 * np.cos(t), .18 + .155 * np.sin(t))]) for t in np.linspace(0, 5.6, 9)] + [(G, 9, [(.02, .84), (.3, .83), (.62, .85), (.98, .83)]), (K, 7, [(.80, .83), (.80, .60)]), (G, 10, ring(.80, .50, .075, .12))], [(R, [(.24, .37), (.45, .14), (.66, .37)]), (G, [(.0, .85), (1, .85), (1, .98), (.0, .98)]), (O, [(.28, .36), (.62, .36), (.62, .82), (.28, .82)])], 1)
-    crayon('draw1', [(G, 9, [(.46, .98), (.50, .70), (.49, .46)])] + [(K, 3, [(.49, .36), (.49 + .22 * np.cos(t), .36 + .29 * np.sin(t))]) for t in np.linspace(0, 6.1, 26)] + [(O, 6, ring(.49 + .22 * np.cos(t), .36 + .29 * np.sin(t), .016, .022, 9)) for t in np.linspace(0, 6.1, 26)] + [(B, 5, ring(x, y, .015, .02, 9)) for x, y in ((.80, .2), (.88, .36), (.90, .12), (.78, .42))] + [(G, 8, [(.02, .93), (.5, .95), (.98, .92)])], [(Y, ring(.49, .36, .06, .08)), (G, [(0, .94), (1, .94), (1, 1), (0, 1)])], 2)
-    man = lambda x, y, s, c: [(K, 6, ring(x, y - .30 * s, .045 * s, .065 * s)), (c, 9, [(x, y - .23 * s), (x, y)]), (c, 7, [(x - .09 * s, y - .12 * s), (x, y - .18 * s), (x + .09 * s, y - .12 * s)]), (K, 7, [(x - .05 * s, y + .18 * s), (x, y), (x + .05 * s, y + .18 * s)])]
-    crayon('draw2', man(.24, .62, 1.25, B) + man(.46, .64, 1.15, R) + man(.66, .74, .72, O) + [(O, 8, ring(.87, .74, .06, .055)), (O, 6, [(.81, .78), (.81, .86)]), (O, 6, [(.92, .78), (.92, .86)]), (O, 6, [(.82, .70), (.79, .62), (.84, .69)]), (G, 9, [(.02, .87), (.5, .88), (.98, .86)]), (Y, 8, ring(.12, .14, .05, .07))], [(G, [(0, .88), (1, .88), (1, 1), (0, 1)])], 3); sys.exit()
-if src and src[0] == 'more':                             # for the walls that only someone who walks through by himself sees: two paintings and two photographs, from four pictures of the film
-    V = [cv2.imread(p)[..., ::-1].astype('f4') / 255 for p in src[1:]]; cut = lambda a, x0, x1, y0, y1: a[int(y0 * a.shape[0]):int(y1 * a.shape[0]), int(x0 * a.shape[1]):int(x1 * a.shape[1])]
-    save('painting2', paint(cut(V[0], .12, .88, .14, .98) ** .66, 1700, 5)); save('painting3', paint(cut(V[1], .30, .78, .02, .98), 1300, 6)); [save(f'photo{i}', old(cv2.resize(cut(V[i - 2], *c), None, fx=.8, fy=.8, interpolation=cv2.INTER_AREA), i)) for i, c in ((4, (.25, .75, .1, .9)), (5, (.2, .8, .15, .85)))]; sys.exit()
-I = [cv2.imread(p)[..., ::-1].astype('f4') / 255 for p in src]; rug(); cushion()
-if I: a = I[0]; h, w = a.shape[:2]; u = int(w * .66); save('painting', paint(a[int(h * .52) - int(u * .33):int(h * .52) + int(u * .28), :u], 1700)); [save(f'photo{i}', old(cv2.resize(b, None, fx=1.3, fy=1.3, interpolation=cv2.INTER_CUBIC), i)) for i, b in enumerate((I[1], I[3], I[2], I[1][:, 100:460]))]
+out = sys.argv[1]; HD = os.environ['ASSETS'] + '/hdri/'; rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], 'f4') / 255
+def save(n, a, q=92): cv2.imwrite(f'{out}/{n}.jpg', (np.clip(a, 0, 1)[..., ::-1] * 255 + .5).astype('u1'), [1, q])
+def sky(n):
+    import OpenEXR
+    with OpenEXR.File(HD + n + '.exr') as x: ch = x.parts[0].channels; c = list(ch); return np.ascontiguousarray(np.asarray(ch[c[0]].pixels, 'f4')[..., :3] if len(c) == 1 else np.stack([np.asarray(ch[k].pixels, 'f4') for k in 'RGB'], -1))
+def photo(n, src, az, el, fov, key=.30, con=1.25, n_=1300, red=(.55, .40, .05)):
+    """A view out of the round picture, as a lens sees it, printed on warm paper. az, el: degrees in the picture, from its left edge and over the horizon."""
+    i = sky(src); H, W = i.shape[:2]; t = np.tan(np.radians(fov / 2)); x, y = np.meshgrid(np.linspace(-t, t, n_), np.linspace(t, -t, n_)); e = np.radians(el); z_ = np.sin(e) + y * np.cos(e); f = np.cos(e) - y * np.sin(e); u = (np.degrees(np.arctan2(x, f)) + az) % 360 / 360 * W; v = (90 - np.degrees(np.arctan2(z_, np.hypot(x, f)))) / 180 * H
+    c = cv2.remap(i, u.astype('f4'), v.astype('f4'), cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP); l = np.maximum(c @ np.array(red, 'f4'), 1e-4); l = l * key / np.exp(np.log(l).mean()); l = l / (1 + l * .7) * 1.05; l = np.clip(l, 0, 1) ** (1 / 2.2); l = np.clip((l - .5) * con + .47, .02, .97); l = l * .94 + .03; r = np.random.default_rng(len(n)); l = l + cv2.GaussianBlur(r.normal(0, .05, l.shape).astype('f4'), (0, 0), .9) * .6
+    save(n, l[..., None] * np.array((1., .985, .955), 'f4'))
+def noise(h, w, f, seed, oct_=5):
+    r = np.random.default_rng(seed); s = np.zeros((h, w), 'f4'); a = 1.; k = max(h, w)
+    for o in range(oct_): g = r.normal(0, 1, (int(f * h / k) + 3, int(f * w / k) + 3)).astype('f4'); s += a * cv2.resize(g, (w, h), interpolation=cv2.INTER_CUBIC); f *= 2; a *= .5
+    return s / s.std()
+def painting(n, w, h, ground, shapes, seed):
+    """Broad fields of paint on raw canvas. A field: colour, second tone, centre, half axes, turn, how square, how dry the brush was."""
+    r = np.random.default_rng(seed); y, x = np.mgrid[0:h, 0:w].astype('f4'); u, v = x / h, y / h; C = np.ones((h, w, 3), 'f4') * rgb(ground); C *= 1 + .03 * noise(h, w, 9, seed)[..., None]; thick = np.zeros((h, w), 'f4')
+    for k, (a, b, cx, cy, rx, ry, rot, p, dry) in enumerate(shapes):
+        co, si = np.cos(rot), np.sin(rot); wx, wy = .035 * noise(h, w, 4, seed + 10 * k, 4), .035 * noise(h, w, 4, seed + 10 * k + 1, 4); px, py = (u - cx + wx) * co + (v - cy + wy) * si, -(u - cx + wx) * si + (v - cy + wy) * co; d = 1 - (np.abs(px / rx) ** p + np.abs(py / ry) ** p) ** (1 / p)
+        # the brush runs along the field: long streaks
+        st = cv2.resize(r.normal(0, 1, (h // 5, 24)).astype('f4'), (w, h), interpolation=cv2.INTER_CUBIC); st = cv2.GaussianBlur(st, (0, 0), 1.2); M_ = cv2.getRotationMatrix2D((w / 2, h / 2), -np.degrees(rot), 1.5); st = cv2.warpAffine(st, M_, (w, h), borderMode=cv2.BORDER_REFLECT); st = st / st.std(); fine = noise(h, w, 260, seed + k, 2)
+        m = np.clip(d * min(rx, ry) * h / 3.5 + .5 + 1.2 * fine * .3, 0, 1); m = m * np.clip(1.25 - dry * np.clip(st * .6 + .5 * fine + 1.1 - 3.5 * d, 0, 2), 0, 1); t = np.clip(.5 + .22 * st + .35 * noise(h, w, 3, seed + 7 * k + 3, 3), 0, 1)[..., None]; col = rgb(a) * (1 - t) + rgb(b) * t; C = C * (1 - m[..., None]) + col * m[..., None]; thick = thick * (1 - m) + (st * .5 + .3 * fine) * m
+    gx = cv2.Sobel(thick.astype('f4'), cv2.CV_32F, 0, 1, ksize=3); C = C * (1 - .035 * np.clip(gx, -2, 2))[..., None]; c_ = .5 + .5 * np.sin(x * 1.9) * np.sin(y * 1.9); save(n, C * (.965 + .05 * c_)[..., None])
+if __name__ == '__main__':
+    if len(sys.argv) < 3: photo('photo0', 'flamingo_pan_8k', 254, 4, 30, .26, 1.3); photo('photo1', 'kiara_9_dusk_8k', 312, 3, 38, .22, 1.35); photo('photo2', 'kiara_2_sunrise_8k', 128, 6, 44, .30, 1.3); photo('photo3', 'belfast_8k', 130, 9, 46, .30, 1.35); photo('photo4', 'flamingo_pan_8k', 75, 5, 30, .30, 1.3); photo('photo5', 'kiara_1_dawn_8k', 322, 9, 48, .32, 1.35)
+    painting('painting', 2100, 1272, '#e4dccd', [('#c9b79c', '#d6c8b0', .55, .72, .62, .30, -.06, 3., .25), ('#8a6a4e', '#a07e5e', 1.12, .44, .30, .34, .10, 2.4, .2), ('#3a3631', '#4d4740', .40, .36, .17, .25, -.12, 2.6, .25), ('#b9835c', '#c79670', 1.36, .78, .14, .16, .3, 2., .2), ('#efe9de', '#e6dfd1', .74, .30, .24, .035, -.05, 3., .6)], 4)
+    painting('painting2', 1900, 1282, '#e7e1d5', [('#a9ac97', '#b9bba7', .50, .40, .40, .30, .08, 2.6, .22), ('#d3c4aa', '#dfd3bd', 1.02, .66, .44, .24, -.05, 3., .25), ('#5a5f52', '#6c7163', 1.10, .30, .15, .17, .2, 2.2, .2), ('#2f2d29', '#43403a', .34, .78, .25, .045, .04, 3., .5)], 11)
+    painting('painting3', 1200, 1342, '#e9e2d6', [('#c8a98a', '#d5bb9e', .46, .34, .26, .22, .05, 2.2, .2), ('#70594a', '#846b59', .50, .70, .28, .16, -.07, 2.8, .25), ('#e0d4bf', '#d8cab3', .30, .52, .16, .06, .1, 3., .4)], 23)

@@ -66,9 +66,9 @@ def wood(name, base='oak_veneer_01', tint='#c9a27c', size=.9, sat=.9, val=.9, ro
 def materials():
     import complex as cx
     M = {}
-    M['terra'] = bricks('brick_terra', ['#7c3f2a', '#96502f', '#a8603c', '#b97049', '#8a4a33', '#c58259'], '#b7a794', stain=.28)
-    M['sand'] = bricks('brick_sand', ['#b08a62', '#c19d74', '#cfae86', '#b8926a', '#d9bd98', '#a57f5b'], '#cdbfa9', stain=.25)
-    M['white'] = bricks('brick_white', ['#cfc4b3', '#ddd3c3', '#e6ddcf', '#c6b9a6', '#eae2d5', '#d5c9b7'], '#c9bfb0', stain=.22)
+    M['terra'] = bricks('brick_terra', ['#7e4b3a', '#87523e', '#8f5943', '#96614a', '#835040', '#9c6950'], '#9c8d7e', stain=.22)
+    M['sand'] = bricks('brick_sand', ['#b9a78e', '#c1b098', '#c9b9a2', '#b5a289', '#cfc0aa', '#ad9a81'], '#c4b8a6', stain=.20)
+    M['white'] = bricks('brick_white', ['#d3ccc0', '#dad4c9', '#e1dbd1', '#cec6b9', '#e5e0d7', '#d6cfc3'], '#cbc4b8', stain=.18)
     M['old'] = bricks('brick_old', ['#7a4a35', '#9a6446', '#ad7d5b', '#8b5a42', '#b99070', '#6d4636'], '#b3a48f', L=.23, C=.055, stain=.55, joint=.009)
     M['slab'] = plaster('slab', '#d9d0c1', .16); M['conc'] = plaster('concrete', '#a9a196', .3, bump=.5); M['dark'] = plain('frame_dark', '#2a2522', .42, .75); M['rail'] = plain('rail_iron', '#26231f', .45, .8)
     M['timber'] = wood('timber', tint='#b59a80', val=.74, sat=.62); M['timberd'] = wood('timber_dark', 'smoked_walnut_veneer', '#b39a82', 1.1, .62, .95); M['soffit'] = wood('soffit', tint='#c9ab8a', val=.9, sat=.7, rot=math.pi / 2)

@@ -17,9 +17,7 @@ PLAN = dict(
     d=(['BWNSWBBWNB', 'BWNSWLBWNL'], ['WBSW'] * 2, ['WBWNBBNWBW', 'WLWNBLNWBW'], ['RBBR'] * 2))
 ARC = dict(a=('AAADAAA', 'CCCCC', 'CDCCDCC', 'AACCA'), e=('AADAAAA', 'AAACA', 'CCDCCDC', 'CCCCC'), b=('AADAAAADAAAC', 'CAACC', 'CCDCCCCDCCCC', 'CCAAC'), c=('AAADAAAAADAA', 'AADAA', 'CCDCCCCDCCCC', 'CCCAC'), d=('AADAAAADAA', 'AADA', 'AADAAAADAA', 'CAAC'))
 def extra(M):
-    M['terra2'] = bricks('brick_terra2', ['#8a5237', '#a56a47', '#b98059', '#96603f', '#c69670', '#7c4a33'], '#c0b19c', stain=.3); M['white2'] = plaster('render_white', '#d8cebe', .14); M['stone'] = plaster('plinth', '#8f877b', .3, bump=.8); M['deck'] = wood('deck', tint='#b99572', val=.7)
-    for i, c in enumerate(('#c9822e', '#8f2f22', '#5d7a55')): s = N(f'stain{i}'); M[f'stain{i}'] = s.done(s.n('MixShader', {0: .12, 1: s.n('MixShader', {0: .45, 1: s.n('BsdfTransparent', {0: lin(c)}).outputs[0], 2: s.n('BsdfTranslucent', {0: lin(c)}).outputs[0]}).outputs[0], 2: s.n('BsdfGlossy', {'Roughness': .05}).outputs[0]}).outputs[0])
-    for i, c in enumerate(('#2e3a30', '#5a2a22', '#26231f')): M[f'sign{i}'] = plain(f'sign{i}', c, .5)
+    M['terra2'] = bricks('brick_terra2', ['#8f6a55', '#98725b', '#a07a62', '#936c56', '#a98469', '#86624e'], '#a89a8a', stain=.24); M['white2'] = plaster('render_white', '#d8cebe', .14); M['stone'] = plaster('plinth', '#8f877b', .3, bump=.8); M['deck'] = wood('deck', tint='#b99572', val=.7)
 def world(h, p, z=0.):
     """From the middle of a house to the yard."""
     c, s = math.cos(h['rot']), math.sin(h['rot']); return (h['at'][0] + p[0] * c - p[1] * s, h['at'][1] + p[0] * s + p[1] * c, h['z'] + z + (p[2] if len(p) > 2 else 0))

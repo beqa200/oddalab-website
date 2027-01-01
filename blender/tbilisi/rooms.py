@@ -43,7 +43,6 @@ def wall(m, M, ax, at, a, b, mats, holes=(), th=.14, trims=(True, True), top=Non
         ed = [a] + [q for h in hs for q in (h[0] - .10, h[1] + .10)] + [b]
         for p, q in zip(ed[::2], ed[1::2]):
             if q > p: bx(p, q, *o(.03), F, F + .15, T); bx(p, q, *o(.022), F + .15, F + .172, T)
-        for d, z0, z1 in ((.03, .155, .13), (.025, .13, .09), (.05, .09, .06), (.09, .06, .03), (.13, .03, 0)): bx(a, b, *o(d), C - z0, C - z1, T)
     for h0, h1, hh in hs: v = (at - th / 2 - .002, at + th / 2 + .002); bx(h0, h0 + .018, *v, F, F + hh, T); bx(h1 - .018, h1, *v, F, F + hh, T); bx(h0, h1, *v, F + hh - .018, F + hh, T)
 def globe(m, M, x, y, z, r=.125, top=None):
     """A ball of opal glass on a thin rod."""
@@ -53,9 +52,9 @@ def sconce(m, M, x, y, z, sg, g):
     m.lathe((x, y, z), [(.055, 0), (.055, sg * .012), (.02, sg * .02), (.012, sg * .07)][::int(sg)], M['brass'], 28, 'y'); m.lathe((x, y + sg * .12, z), [(.001, -.075)] + [(.075 * math.sin(a), -.075 * math.cos(a)) for a in np.linspace(.12, 3.0, 24)], M['opal'], 40); lit(g, 'POINT', (x, y + sg * .12, z), 7, '#ffe2c2', .08, name='sconce')
 def materials(M):
     M['wallk'] = pbr('wall_kitchen', 'limewash', (3, 3), src=T, nrm=.55, spec=.25, tint='#f5eee2'); M['wallh'] = pbr('wall_hall', 'limewash', (3, 3), src=T, flat='#cdbfab', nrm=.6, spec=.22); M['wallc'] = pbr('wall_child', 'limewash', (3, 3), src=T, flat='#d9d1b9', nrm=.55, spec=.22)
-    M['front'] = plain('kitchen_front', '#4c5340', .36, spec=.45, bump=.06); M['zellige'] = bricks('zellige', ['#ddd3bf', '#e6ddcb', '#d3c7b0', '#ece4d5', '#d8c9ae'], '#c9bfac', L=.105, C=.105, bump=.6, rough=.22, stain=.1, joint=.003); M['tiles'] = pic('floor_tiles', 'tiles', .38); M['copper'] = plain('copper', '#a8623e', .25, 1); M['hob'] = plain('hob', '#0f0e0d', .1, coat=.5)
+    M['front'] = plain('kitchen_front', '#4c5340', .36, spec=.45, bump=.06); M['zellige'] = pbr('marble_wall', 'marble_01', (1.9, 1.9), val=1.05, sat=.6, rmul=.6); M['tiles'] = pbr('floor_stone', 'silver_travertine', (2.4, 2.4), src=T, nrm=.25, val=1.02, sat=.45, rmul=.8, joints=(1.2, .6, .0022)); M['copper'] = plain('copper', '#a8623e', .25, 1); M['hob'] = plain('hob', '#0f0e0d', .1, coat=.5)
     for k, c in (('toyr', '#a5402c'), ('toyo', '#c98a3a'), ('toyg', '#5f6b45'), ('toyb', '#39435c'), ('toyw', '#ddd0b8')): M[k] = plain(k, c, .5, bump=.1)
-    M['quilt'] = pr.weave('quilt', 'rough_linen', .4, flat='#b0694a', wrinkle=.8); M['quilt2'] = pr.weave('quilt2', 'wool_boucle', .4, flat='#7a825f', wrinkle=.3); M['towel'] = pr.weave('towel', 'terry_cloth', .25, flat='#d9cbb2', wrinkle=.2); M['towel2'] = pr.weave('towel_stripe', 'hessian_230', .3, flat='#8c5a43', wrinkle=.2); M['wool'] = pr.weave('coat_wool', 'poly_wool_herringbone', .30, flat='#5a5f55', wrinkle=.2); M['wool2'] = pr.weave('coat_linen', 'rough_linen', .32, flat='#c2ab86', wrinkle=.3); M['rugc'] = cloth('rug_child', '#d5bf94', 'boucle', 1.2, 1., .02, .3, deep=.45); M['rugb'] = cloth('rug_bed', '#c8b697', 'boucle', 1.3, 1., .02, .3, deep=.45); M['mirror'] = plain('mirror', '#d8d4cc', .03, 1)
+    M['quilt'] = pr.weave('quilt', 'rough_linen', .4, flat='#a9b09a', wrinkle=.8); M['quilt2'] = pr.weave('quilt2', 'wool_boucle', .4, flat='#7a825f', wrinkle=.3); M['towel'] = pr.weave('towel', 'terry_cloth', .25, flat='#d9cbb2', wrinkle=.2); M['towel2'] = pr.weave('towel_stripe', 'hessian_230', .3, flat='#8d8577', wrinkle=.2); M['wool'] = pr.weave('coat_wool', 'poly_wool_herringbone', .30, flat='#5a5f55', wrinkle=.2); M['wool2'] = pr.weave('coat_linen', 'rough_linen', .32, flat='#c2ab86', wrinkle=.3); M['rugc'] = cloth('rug_child', '#d5bf94', 'boucle', 1.2, 1., .02, .3, deep=.45); M['rugb'] = cloth('rug_bed', '#c8b697', 'boucle', 1.3, 1., .02, .3, deep=.45); M['mirror'] = plain('mirror', '#d8d4cc', .03, 1)
 def shell(m, M, col, S, W_, line):
     """Walls, floors, ceilings. S, W_: the south and the west side of the house, line: the lining of an outer wall, from home.shell."""
     line(W_, 6.60, 10.41, [(7.32, 10.18, 0, 2.76)], M['wallk']); wall(m, M, 'x', KY1 + .07, X0 - .1, KX1 + .1, (M['wallk'], M['wallk'])); wall(m, M, 'y', KX1 + .07, KY0, KY1, (M['wallk'], M['wallh']), [(7.26, 8.54, 2.45)])
@@ -69,8 +68,8 @@ def shell(m, M, col, S, W_, line):
     m.bx((X0 - .3, Y0 - .1, C), (BX1 + .3, KY1 + .2, C + .1), M['ceil'])
     # floors
     boards(col, 'parquet_hall', HX0 - .15, 6.94, HX1, HY1, seed=9); boards(col, 'parquet_child', CX0, Y0 - .06, CX1, 6.96, seed=11); boards(col, 'parquet_bed', BX0, Y0 - .06, BX1, BY1 + .06, seed=8); boards(col, 'parquet_way', PX0, BY1 + .06, PX1, 6.95, seed=13)
-    m.add([(X0 - .1, KY0 - .14, F), (KX1 + .03, KY0 - .14, F), (KX1 + .03, KY1, F), (X0 - .1, KY1, F)], [(0, 1, 2, 3)], [[(x / .8, y / .8) for x, y in ((0, 0), (KX1 - X0 + .13, 0), (KX1 - X0 + .13, KY1 - KY0 + .14), (0, KY1 - KY0 + .14))]], M['tiles'])
-SHELF = ('plates', 'bowls', 'white', 'glasses', 'tea', 'brass', 'books', 'plant', 'jug', 'vase')
+    m.add([(X0 - .1, KY0 - .14, F), (KX1 + .03, KY0 - .14, F), (KX1 + .03, KY1, F), (X0 - .1, KY1, F)], [(0, 1, 2, 3)], [[(x, y) for x, y in ((0, 0), (KX1 - X0 + .13, 0), (KX1 - X0 + .13, KY1 - KY0 + .14), (0, KY1 - KY0 + .14))]], M['tiles'])
+SHELF = ('plates', 'bowls', 'white', 'glasses', 'tea', 'brass', 'books', 'plant', 'vase')
 def kitchen(m, M, W_, col):
     n_ = 0; r = np.random.default_rng(21); K = M['front']; yb = KY1                      # the back of the units
     pan = lambda a, b, d: (W_.many([(a, a + .07, d - .028, d + .028, F + .02, F + 2.76), (b - .07, b, d - .028, d + .028, F + .02, F + 2.76), (a, b, d - .028, d + .028, F + .02, F + .14), (a, b, d - .028, d + .028, F + 2.67, F + 2.76)] + [(a + (b - a) * .5 - .013, a + (b - a) * .5 + .013, d - .016, d + .016, F + .14, F + 2.67)], M['oakd']), W_.pane(a + .07, b - .07, d, F + .14, F + 2.67, M['glass'])); pan(7.33, 8.76, -.27); pan(8.74, 10.17, -.27)
@@ -90,7 +89,6 @@ def kitchen(m, M, W_, col):
         while x < q - .30:
             k = SHELF[n_ % len(SHELF)]; n_ += 1; z = F + 1.661; put_ = lambda q, dx, a_=0., s_=1.: put(q, (x + dx, yb - .125, z), a_, s_, col)
             if k == 'plates': [yd.plate(m, M, x + .10, yb - .125, z + i * .0125, .098) for i in range(7)]; x += .26
-            elif k == 'jug': yd.jug(m, M, x + .06, yb - .12, z, .74); x += .23
             elif k == 'glasses': [yd.tumbler(m, M, x + .035 + i * .079 + .035 * (q % 2), yb - .085 - q * .075, z, False) for i in range(3) for q in range(2)]; x += .30
             elif k == 'bowls': [pr.bowl(m, M, x + .09, yb - .12, z + i * .021, .088, ('clayg', 'clay', 'clayg')[i]) for i in range(3)]; x += .24
             elif k == 'tea': put_(pr.thing('tea_set_01', ['tea_set_01_teapot_01', 'tea_set_01_teapot_01_lid']), .13, .5, .95); x += .29
@@ -101,14 +99,14 @@ def kitchen(m, M, W_, col):
             else: pr.books(m, M, x, x + .24, yb - .02, z, r, 0, .235, col); x += .27
     sx = a + 1.35; m.box((sx - .30, yb - .53, F + .905), (sx + .30, yb - .14, F + .918), M['bronzed'], .004); t = np.linspace(0, np.pi, 14); m.tube([(sx, yb - .10, F + .915), (sx, yb - .10, F + 1.20)] + [(sx, yb - .10 - .10 * (1 - math.cos(q)), F + 1.20 + .10 * math.sin(q)) for q in t[1:]] + [(sx, yb - .30, F + 1.12)], .011, M['brass'], 12); m.tube([(sx + .10, yb - .10, F + .915), (sx + .10, yb - .10, F + .98), (sx + .10, yb - .17, F + 1.0)], .008, M['brass'], 8)
     kz = F + .9225; put(pr.thing('brass_pot_01'), (hx - .20, yb - .24, kz), .4, .82, col); put(pr.thing('brass_pan_01'), (hx + .22, yb - .40, kz), 2.7, .95, col); cz = F + .916
-    q_ = pr.thing('wooden_cutting_board'); put(q_, (b - .92, yb - .055, cz + .225), 0, 1., col, (math.pi / 2 - .10, math.pi / 2)); put(pr.thing('wine_bottles_01', ['wine_bottles_01_bordeaux']), (b - .62, yb - .13, cz), 1., 1., col); put(pr.thing('wine_bottles_01', ['wine_bottles_01_alsace']), (b - .53, yb - .20, cz), 2., 1., col); yd.jug(m, M, b - .30, yb - .20, cz, 1.0)
+    q_ = pr.thing('wooden_cutting_board'); put(q_, (b - .92, yb - .055, cz + .225), 0, 1., col, (math.pi / 2 - .10, math.pi / 2)); put(pr.thing('wine_bottles_01', ['wine_bottles_01_bordeaux']), (b - .62, yb - .13, cz), 1., 1., col); put(pr.thing('wine_bottles_01', ['wine_bottles_01_alsace']), (b - .53, yb - .20, cz), 2., 1., col); put(pr.thing('ceramic_vase_03'), (b - .30, yb - .20, cz), .8, 1.0, col)
     pr.turned(m, (hx + .62, yb - .16, cz), [(.0005, .004), (.055, .003), (.060, 0), (.064, .005), (.069, .07), (.066, .145), (.069, .150), (.066, .152), (.060, .145), (.062, .07), (.055, .012), (.0005, .010)], M['clayd']); sp_ = pr.thing('wooden_spoon'); [put(sp_, (hx + .62 + .022 * math.cos(a_), yb - .16 + .022 * math.sin(a_), cz + .135), a_, 1.05, col, (math.pi / 2 - .16, 0)) for a_ in (.4, 2.2, 4.0)]
     put(pr.thing('pot_enamel_01'), (a + .62, yb - .30, cz), .9, 1., col); pr.lay(M, 'towel', 'towel', (x0 + 1.5 * (xs - x0) / 3, yb - .690, F + 1.225), (0, 0, 0), (.80, .75, .74), col, .003)
     # the island: walnut, marble on it, three stools
     ix0, ix1, iy0, iy1 = -16.95, -14.55, 8.98, 9.66; m.bx((ix0 + .05, iy0 + .26, F), (ix1 - .05, iy1 - .03, F + .87), M['walnutx']); [m.bx((x - .02, iy0 + .03, F), (x + .02, iy1 - .03, F + .87), M['walnut']) for x in (ix0 + .04, ix1 - .04)]; m.box((ix0, iy0, F + .87), (ix1, iy1, F + .915), M['marble'], .005)
     for i, x in enumerate((-16.35, -15.70, -15.05)): it.stool(m, M, x, iy0 - .08 + (.0, .03, -.05)[i], M['linend'])
     z = F + .916; q = (-15.35, 9.36); pr.bowl(m, M, *q, z, .20, 'clayg'); pr.fruit(col, *q, z, r, .14, .078, ('food_pomegranate_01', 'food_apple_01', 'food_pomegranate_01', 'food_pears_asian_01', 'lemon'), 10)
-    put(pr.thing('wooden_cutting_board'), (-16.36, 9.34, z), .06, 1.12, col); yd.bread(m, M, -16.42, 9.31, z + .048, .1); yd.bread(m, M, -16.28, 9.38, z + .055, -.25); yd.jug(m, M, -15.86, 9.42, z, 1.02); [yd.tumbler(m, M, x, y, z - .001) for x, y in ((-15.95, 9.16), (-15.78, 9.21))]
+    put(pr.thing('wooden_cutting_board'), (-16.36, 9.34, z), .06, 1.12, col); [put(pr.thing('lemon'), (-16.42 + .09 * i, 9.31 + .05 * (i % 2), z + .034), i * 1.3, 1., col) for i in range(3)]; put(pr.thing('ceramic_vase_04'), (-15.86, 9.42, z), 1.1, .95, col); [yd.tumbler(m, M, x, y, z - .001) for x, y in ((-15.95, 9.16), (-15.78, 9.21))]
     fl_ = yd.flat_plants(M); pot = yd.clay_pot(M); pr.pot_plant(M, col, 'broad2', -14.84, 9.38, z, .58, 2.)
     for i, x in enumerate((-16.3, -15.2)): globe(m, M, x, 9.32, F + 1.80, .14); lit('kitchen', 'POINT', (x, 9.32, F + 1.80), 24, '#ffe2c2', .13, name='kitchen_globe')
     # the small table by the balcony door
@@ -118,9 +116,8 @@ def kitchen(m, M, W_, col):
     pr.pot_plant(M, col, 'broad', X0 + .55, 10.40, F, 1., 1.); put(center(model('potted_plant_01')), (X0 + .5, 7.55, F), 2., 1.05, col); frame(m, M, (-15.2, KY0 + .01, F + 1.62), 1.0, .68, 'y+', 'photo2', 'walnut', .07); frame(m, M, (KX1, 9.62, F + 1.72), .62, .82, 'x-', 'photo1', 'oakd', .07); frame(m, M, (KX1, 10.28, F + 1.56), .42, .54, 'x-', 'photo3', 'oakd', .055); m.make('kitchen_', col) if False else None
 def hall(m, M, col):
     r = np.random.default_rng(22)
-    # a long rug, a gallery of old photographs, a bench under it, the front door, a table with a lamp at the end
-    rx, ry, rl, rw = -9.9, 7.86, 5.0, .92; gx, gy = np.meshgrid(np.linspace(-.5, .5, 90), np.linspace(-.5, .5, 24), indexing='ij'); P = np.stack([rx + gx * rl, ry + gy * rw, F + .010 + .0018 * np.sin(gx * 60) * np.sin(gy * 7 + 1)], -1); m.grid(P, np.stack([gy * .62 + .5, gx * 2.4 * .7 + .5], -1), M['rug'], True)
-    for s in (-1, 1): [m.tube([(rx + s * rl / 2, ry + y, F + .010), (rx + s * (rl / 2 + .08), ry + y + r.normal(0, .01), F + .003)], .0022, M['fringe'], 5) for y in np.linspace(-rw / 2 + .01, rw / 2 - .01, 60)]
+    # a long rug, a row of photographs, a bench under it, the front door, a table with a lamp at the end
+    hm.rug(m, M, -9.9, 7.86, 5.0, .92, .010, .07)
     yw = HY1; G = ((-12.75, 1.92, .52, .66, 0), (-12.12, 2.02, .42, .54, 1), (-12.18, 1.42, .46, .36, 3), (-12.78, 1.30, .40, .32, 2), (-11.58, 1.70, .50, .64, 2)); [frame(m, M, (x, yw, F + z), w, h, 'y-', f'photo{k}', 'walnut' if i % 2 else 'bronzed', .055, .018) for i, (x, z, w, h, k) in enumerate(G)]
     m.box((-12.95, yw - .40, F + .42), (-11.35, yw - .03, F + .46), M['walnutx'], .01, 2, 'x'); [m.box((x, yw - .37, F), (x + .04, yw - .06, F + .42), M['walnut'], .004) for x in (-12.85, -11.49)]; pr.pillow(M, 'pillow_b', 'ochre', (-12.60, yw - .17, F + .67), 1.2, .1, .82, .6, col); pr.pillow(M, 'pillow_a', 'cushion', (-11.74, yw - .17, F + .67), 1.18, -.12, .80, .6, col, True); put(pr.thing('wicker_basket_02'), (-12.45, yw - .22, F), .4, 1.35, col); put(pr.thing('wicker_basket_01'), (-11.85, yw - .22, F), .05, 1.05, col)
     x0, x1 = -10.93, -9.97; m.box((x0, yw + .02, F + .01), (x1, yw + .065, F + 2.23), M['oakd'], .004); [m.box((x0 + .12, yw + .008, F + z0), (x1 - .12, yw + .022, F + z1), M['oakd'], .006) for z0, z1 in ((.14, .92), (1.08, 2.08))]; m.lathe((x1 - .07, yw - .02, F + 1.05), [(.001, -.03), (.024, -.022), (.028, 0), (.02, .02), (.012, .045)], M['brass'], 24, 'y'); [m.box((x - .012, yw - .02, F + 1.72), (x + .012, yw, F + 1.80), M['brass'], .003) for x in np.linspace(-9.55, -8.75, 5)]; m.box((-9.68, yw - .02, F + 1.70), (-8.62, yw, F + 1.82), M['walnutx'], .004); [m.tube([(x, yw - .02, F + 1.75), (x, yw - .09, F + 1.74), (x, yw - .10, F + 1.79)], .007, M['brass'], 8) for x in np.linspace(-9.55, -8.75, 5)]
