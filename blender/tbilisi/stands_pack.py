@@ -41,7 +41,7 @@ def tiles(a):
 def distances(a):
     from encode import depth
     p, out = a; r = os.path.basename(p)[:-4]; z = np.load(p)['z'].astype('f4'); W = z.shape[1]; near = {}; y = (1 / np.clip(wrapped(z), .05, 900)).astype('f4'); y = np.where(y > 1 / 40, y, np.interp(y, [1 / 60, 1 / 40], [1 / 140, 1 / 40]).astype('f4'))      # the town and the sky above it move as one
-    K = np.ones((13, 13), 'u1'); c = cv2.morphologyEx(y, cv2.MORPH_CLOSE, K); y = np.where(c > .8 * cv2.dilate(y, np.ones((29, 29), 'u1')), c, y)      # a cord, seen in dots, becomes whole; what shows between the leaves of a plant moves along with the plant. But a gap between two things that are not equally far away, a lamp and the frame of a door, stays a gap
+    c = np.maximum(*[cv2.morphologyEx(y, cv2.MORPH_CLOSE, np.ones(k, 'u1')) for k in ((5, 5), (13, 1))]); y = np.where(c > .8 * cv2.dilate(y, np.ones((29, 29), 'u1')), c, y)      # a cord, seen in dots, becomes whole, and so do the small holes between leaves. But a gap between two things stays a gap: between the stalks in a vase, or a lamp and the frame of a door
     v = np.clip((y - 1 / 145) * 3400, 0, 255).astype('u1'); m = cv2.medianBlur(v, 31); y = np.where((v < 250) & (m < 250), m / 3400 + 1 / 145, y).astype('f4'); y = 1 / cv2.dilate(y, np.ones((3, 3), 'u1'))      # the soft edge of a leaf belongs to the leaf
     for t, k in (('', 2), ('-s', 4)): v, q = depth(y, None, (W + 2 * PAD) // k, part=.6); near[r + t] = round(q, 6); cv2.imwrite(f'{out}/{r}{t}.webp', v[:, PAD // k:-PAD // k, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 101])
     return near

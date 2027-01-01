@@ -18,7 +18,7 @@ float inv(sampler2D s,float m,vec2 u){vec2 e=textureLod(s,u,0.).rg*255.;return(f
 // 1, or .6 beside the outline of a thing, where the picture may already show what is behind it
 float rim(sampler2D d,float m,vec2 u,float w){vec2 e=2.5/vec2(textureSize(d,0));return min(min(inv(d,m,u+vec2(e.x,0)),inv(d,m,u-vec2(e.x,0))),min(inv(d,m,u+vec2(0,e.y)),inv(d,m,u-vec2(0,e.y))))<.85*w?.6:1.;}
 // whether from one place one looks straight past the point x (from there), to something well behind it: then nothing can be there
-bool past(sampler2D d,float m,vec3 x){float l=length(x);vec2 u=at(x/l),e=3./vec2(textureSize(d,0));return max(inv(d,m,u),max(max(inv(d,m,u+vec2(e.x,0)),inv(d,m,u-vec2(e.x,0))),max(inv(d,m,u+vec2(0,e.y)),inv(d,m,u-vec2(0,e.y)))))<.8/l;}
+bool past(sampler2D d,float m,vec3 x){float l=length(x);vec2 u=at(x/l),e=1.5/vec2(textureSize(d,0));return max(inv(d,m,u),max(max(inv(d,m,u+vec2(e.x,0)),inv(d,m,u-vec2(e.x,0))),max(inv(d,m,u+vec2(0,e.y)),inv(d,m,u-vec2(0,e.y)))))<.8/l;}
 // What a ray from the eye meets, read out of the picture taken at a. Seen from there, the ray is an arc across the picture:
 // follow it from near to far until it runs into something. Where it only slips behind the edge of a nearer thing, go on;
 // if nothing better comes, take what is beside that edge and trust it little (alpha). e is a rough map of the nearest
@@ -175,8 +175,8 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     }
     if (V.face !== null && !drag) { const w = 3.2, x = wrap(V.yaw - V.face), e = Math.exp(-w * dt), k = (V.vy + w * x) * dt; V.yaw = wrap(V.face + (x + k) * e); V.vy = (V.vy - w * k) * e; V.pitch += (-0.05 - V.pitch) * Math.min(1, dt * 1.6); if (!moving() && Math.abs(x) < 0.002 && Math.abs(V.vy) < 0.004) { V.face = null; V.vy = 0; } } else V.yaw = wrap(V.yaw + V.vy * dt);
     const w = canvas.clientWidth, h = canvas.clientHeight, ty = Math.tan((w > h ? 27.5 : 38) * D), tx = ty * w / h, most = info.lat - Math.atan(ty) - 0.01; V.pitch = Math.min(most, Math.max(-most, V.pitch + V.vp * dt)); V.tx = tx; V.ty = ty;
-    const busy = moving() && V.v > 0.02; if (busy) { slow = slow * 0.9 + Math.min(gone, 60) * 0.1; if (slow > 24 && V.scale > 0.5) { V.scale *= 0.8; slow = 14; } }
-    const r = Math.min(devicePixelRatio || 1, 2, (busy ? 1920 : 2560) / Math.max(w, h)) * (busy ? V.scale : 1), W = Math.round(w * r), H = Math.round(h * r); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const busy = moving() && V.v > 0.02; if (busy) { slow = slow * 0.9 + Math.min(gone, 60) * 0.1; if (slow > 24 && V.scale > 0.5) { V.scale *= 0.8; slow = 14; V.slow = (V.slow || 0) + 1; } }
+    const r = Math.min(devicePixelRatio || 1, 2, (busy ? 1600 : 2560) / Math.max(w, h)) * (busy ? V.scale : 1), W = Math.round(w * r), H = Math.round(h * r); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     V.sh += ((moving() || fade ? 0 : 1) - V.sh) * Math.min(1, dt * 6); if (V.sh > 0.99) V.sh = 1; if (V.sh < 0.01) V.sh = 0; if (!moving() && !fade && isSharp(key(V.at)) && sharp.k < 1) sharp.k = Math.min(1, sharp.k + dt * 3.5);
     me.setAttribute('transform', `translate(${V.eye[0].toFixed(2)} ${(-V.eye[1]).toFixed(2)}) rotate(${(V.yaw / D).toFixed(1)})`);
     draw(now); if (moving() || fade || drag || turning || step || queue.length || V.face !== null || V.sh > 0 && V.sh < 1 || isSharp(key(V.at)) && sharp.k < 1 || Math.abs(V.vy) + Math.abs(V.vp) > 0.002) wake();
@@ -200,7 +200,8 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   onLangChange(words);
   // in the hall no button is lit
   function place(n) { const r = ROOM[n] || n; if (r === V.room) return; V.room = r; for (const b of el.querySelectorAll('[data-room]')) b.setAttribute('aria-pressed', String(b.dataset.room === r)); said.textContent = t(`look.${r}`); }
-  function arrive() { V.scale = Math.min(1, V.scale * 1.25); place(V.at); light.setAttribute('aria-pressed', String(V.evening)); words(); V.over = null; load(V.at); map(V.at); sharpen(); ahead(); outside(); wake(); }
+  function arrive() { if (!(V.slow > 2)) V.scale = Math.min(1, V.scale * 1.25);      // perhaps it was only busy for a moment; but not again and again
+    place(V.at); light.setAttribute('aria-pressed', String(V.evening)); words(); V.over = null; load(V.at); map(V.at); sharpen(); ahead(); outside(); wake(); }
 
   // ---- the hand ----
   let drag = null; const touch = () => hint.classList.add('is-gone');
