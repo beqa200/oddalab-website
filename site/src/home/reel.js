@@ -26,23 +26,23 @@ export class Reel {
   constructor(canvas, base, data, kind, wake) {
     this.canvas = canvas; this.base = base; this.kind = kind; this.data = data; this.n = data.frames; this.marks = data.marks; this.wake = wake; this.size = data.size; this.go = data.moves; this.glass = glass(canvas); this.two = false; this.at = 0; this.way = 1; this.paused = false; this.stopped = false;
     this.small = []; this.full = []; this.maps = []; this.open = new Map(); this.fine = new Map(); this.near = new Map(); this.seen = new Map(); this.busy = [0, 0, 0];     // packed: small, sharp, maps; unpacked: small, sharp, maps; which kind was on the screen last
-    this.speed = 0; this.lag = 30; this.cost = 60; this.last = [0, 0]; this.got = 0; this.all = 1;                                 // pictures a second; how long a small and a sharp one take to unpack, in ms; bytes that are there, and all that the page waits for
+    this.speed = 0; this.lag = 30; this.cost = 60; this.last = [0, 0]; this.got = 0; this.all = 1; this.net = 0; this.line = 0;                                 // pictures a second; how long a small and a sharp one take to unpack, in ms; bytes that are there, and all that the page waits for; how many of them came over the line, and how many a second
   }
-  // the sharp ones only where they can be seen, and not on slow lines
-  choose(px, slow) { const two = !slow && this.data.sharp !== false && px > this.data.small.size[0] * 1.02; if (!two && this.two) this.sharp(false); this.two = two; this.ready ??= this.load(); }
+  // the sharp ones only where they can be seen
+  choose(px) { const two = this.data.sharp !== false && px > this.data.small.size[0] * 1.02; if (!two && this.two) this.sharp(false); this.two = two; this.ready ??= this.load(); }
   sharp(on) { if (!on) { for (const b of this.fine.values()) b?.close(); this.fine = new Map(); } }
   get done() { return Math.min(1, this.got / this.all); }
   // everything the movement needs, then the maps, then the sharp pictures. Resolves when the page can open
   async load() {
-    const { small, flow } = this.data, tall = this.kind === 'tall', files = (dir, packs) => packs.map((list, k) => ({ url: `${this.base}${dir}/${String(k).padStart(2, '0')}.bin${__FILM__}`, list, bytes: list.reduce((n, [, b]) => n + b, 0) })), START = 3, EACH = 480000;
+    const { small, flow } = this.data, tall = this.kind === 'tall', files = (dir, packs) => packs.map((list, k) => ({ url: `${this.base}${dir}/${String(k).padStart(2, '0')}.bin${__FILM__}`, list, bytes: list.reduce((n, [, b]) => n + b, 0) })), START = 3, EACH = 480000, t = performance.now();
     const film = files(small.dir, small.packs), maps = this.go ? files(tall ? 'n' : 'm', this.go.packs) : [], far = (p) => Math.min(...p.list.map(([i]) => Math.abs(i - this.at))); this.all = film.reduce((n, p) => n + p.bytes, flow.bytes + (this.two ? START * EACH : 0));
     const rest = film.slice(1); if (this.at > 8) rest.sort((a, b) => far(a) - far(b)); const queue = [film[0], ...rest], work = (list, into) => Promise.all(Array.from({ length: 4 }, async () => { while (list.length && !this.stopped) await this.parcel(list.shift(), into); }));
     const paths = fetch(`${this.base}flow-${this.kind}.webp${__FILM__}`, { cache: 'force-cache' }).then((r) => r.blob()).then(unpack).then((b) => { if (!this.stopped) this.glass.flow(b, flow); this.got += flow.bytes; this.wake(); }).catch(() => {});
     await Promise.all([paths, work(queue, this.small), ...(this.two ? Array.from({ length: START }, (_, k) => this.fetchFull(Math.min(this.at + k, this.n - 1)).then(() => { this.got += EACH; })) : [])]);
-    this.follow(maps, work); return this;
+    this.line = this.net / (performance.now() - t) * 1000; this.follow(maps, work); return this;
   }
   async follow(maps, work) {
-    await work(maps, this.maps); const asked = new Set(), REACH = 150;
+    await work(maps, this.maps); const asked = new Set(), REACH = this.net > 5e6 && this.line < 8e5 ? 12 : 150;      // measured: what browsers say about a line is often wrong, and on a slow one only the sharp pictures close by are fetched
     const next = () => { for (let d = 0; d < REACH; d++) for (const i of [this.at + d * this.way, this.at - (d >> 2) * this.way]) if (i >= 0 && i < this.n && !asked.has(i) && !this.full[i]) return i; return -1; };
     await Promise.all(Array.from({ length: 5 }, async () => { while (!this.stopped) { const i = this.paused || !this.two ? -1 : next(); if (i < 0) { await pause(400); continue; } asked.add(i); await this.fetchFull(i); if (!this.full[i]) asked.delete(i); } }));
   }
@@ -56,7 +56,7 @@ export class Reel {
       let mine = 0; try {
         const keep = await store, had = await keep?.match(url), r = had || await fetch(url, { cache: 'force-cache' }); if (!r.ok) throw 0; const reader = r.body.getReader(), parts = []; let have = 0, k = 0;
         const take = (n) => { const out = []; while (n) { const p = parts[0]; if (p.length <= n) { out.push(p); n -= p.length; parts.shift(); } else { out.push(p.subarray(0, n)); parts[0] = p.subarray(n); n = 0; } } return new Blob(out, { type: 'image/webp' }); };
-        for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); have += value.length; mine += value.length; this.got += value.length; while (k < list.length && have >= list[k][1]) { const [i, n] = list[k++]; into[i] ||= take(n); have -= n; if (Math.abs(i - this.at) < 10) this.wake(); } }
+        for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); have += value.length; mine += value.length; this.got += value.length; if (!had) this.net += value.length; while (k < list.length && have >= list[k][1]) { const [i, n] = list[k++]; into[i] ||= take(n); have -= n; if (Math.abs(i - this.at) < 10) this.wake(); } }
         if (k < list.length) throw 0; if (keep && !had) this.ready?.then(() => pause(3000)).then(() => keep.put(url, new Response(new Blob(list.map(([i]) => into[i]))))).catch(() => {}); return;
       } catch { this.got -= mine; await pause(Math.min(6000, 500 * 2 ** t)); }
     }

@@ -104,7 +104,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   function outside(e = V.evening) { const i = e ? 1 : 0; if (hills[i] || !info.outside || !info.light[e ? 'evening' : 'day']) return; hills[i] = {}; get(`outside-${e ? 'evening' : 'day'}.avif`, 'low').then((b) => createImageBitmap(b)).then((b) => { queue.push(() => { const x = texture(b.width, b.height, gl.LINEAR); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); hills[i].tex = x; }); wake(); }).catch(() => { hills[i] = null; }); }
   // while you stand and look: unpack the places you may go to next, the ones ahead first, and fetch the files of the others
   function ahead() {
-    const near = ways[V.at].map((n) => ({ n, a: Math.cos(bearing(V.at, n) - V.yaw) })).sort((a, b) => b.a - a.a), slow = navigator.connection?.effectiveType && navigator.connection.effectiveType !== '4g';
+    const near = ways[V.at].map((n) => ({ n, a: Math.cos(bearing(V.at, n) - V.yaw) })).sort((a, b) => b.a - a.a), slow = navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '');
     near.forEach(({ n }, i) => { if (i < (slow ? 1 : KEEP - 3)) load(n); else if (!slow) { parts(n, V.evening).forEach((f) => get(f, 'low').catch(() => {})); get(`${n}${fine}.webp`, 'low').catch(() => {}); } });
   }
 
