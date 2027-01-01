@@ -39,25 +39,30 @@ workflow puts the branch `claude/scroll-experience` under `/next/`.
 ## How the film works
 
 There is no 3D scene in the browser. The film was rendered beforehand with a path tracer (Blender Cycles), which is what gives it
-real light, soft shadows and reflections: 743 pictures for wide screens and 520 for upright ones, each in two sizes: a small one for
-the movement and a sharp one (3,200 or 1,080 pixels wide) for the eye that stops. A frame costs the same whatever the scene holds.
+real light, soft shadows and reflections: 743 pictures for wide screens and about 400 for upright ones. A frame costs the same
+whatever the scene holds.
 
-- **First everything is loaded, then the page opens.** The small pictures lie together in a few files (`s/`, `q/`: 59 and 28 MB), which
-  `site/src/home/loader.js` waits for behind a wall with a window: about 8 seconds on a line of 75 Mbit/s. They stay in the browser
-  (Cache Storage), so a second visit opens at once. "Start now" appears after 5 seconds, and nobody waits longer than 25. Who comes to a
-  part of the page (`#about`) or uses the menu does not wait at all. The sharp pictures follow in the background, the nearest first.
-- `site/src/home/reel.js` keeps the pictures near the screen unpacked, takes the sharp ones where one goes slowly or stops, and draws any
-  moment in between. What stands still is moved exactly as the camera moves, worked out from the depth of both pictures
-  (`m/`, `n/`, made by `between.py`), so walls stay straight and no railing is seen twice. While the seeds fly, hundreds of things go their
-  own way: there both neighbours are bent along the way every point goes (`flow-*.webp`).
+- **The movement is a video that is played by hand** (`site/src/home/tape.js`, WebCodecs, H.264). Every eighth picture stands for itself,
+  so any place is reached within eight pictures, forwards and back, and the graphics card unpacks them all: the page only says which
+  ones it wants next. There are two sizes, 2,560 pixels wide (`v/`) for large screens on a quick line and 1,920 (`u/`), and one for upright
+  screens (`t/`). Where a browser has no such player, small single pictures (`s/`, `q/`) take its place.
+- **First everything is loaded, then the page opens.** `site/src/home/loader.js` waits for the movement, or until what is still on its
+  way will be there before even a quick visitor gets to it. It stays in the browser (Cache Storage), so a second visit opens at once.
+  "Start now" appears after 5 seconds, and nobody waits longer than 25. Who comes to a part of the page (`#about`) or uses the menu does
+  not wait at all. The sharp single pictures (`w/`, `p/`) follow in the background, the nearest first.
+- `site/src/home/reel.js` lays the sharp picture on the screen where one stops, and draws any moment in between two pictures. What
+  stands still is moved exactly as the camera moves, worked out from the depth of both pictures (`m/`, `n/`, made by `between.py`), so
+  walls stay straight and no railing is seen twice. While the seeds fly, hundreds of things go their own way: there both neighbours
+  are bent along the way every point goes (`flow-*.webp`).
 - `site/src/home/home.js` reads how far the page is scrolled and smooths that one number. `TEMPO` says how
   many screens of scroll each part of the way takes, `CAPS` when each caption comes and goes. When nothing moves, nothing runs.
-- **The title stands behind the dandelion.** `front-*.webp` says where the dandelion and the roofs are in the first picture; the title is drawn only where they are not.
+- **The title stands behind the dandelion and the town.** `sky-s/` and `sky-q/` say for each of the first pictures where the hills and the sky are; the letters are drawn only there.
 - **Floors** marked on the tower come from `site/src/home/floors.json` (`singles.py floors`).
-- **Walking by yourself** (`site/src/walk/visit.js`) is loaded when it is asked for. There are 24 places to stand in, two or three
-  steps apart, at sunset and at night. Each has a picture of everything round it and a map of how far away that is
-  (`site/public/flight/places`). On the way from one place to the next the view is worked out from both pictures. Where one stands still
-  a sharper picture (8,192 pixels all the way round, 5,120 on a phone) takes its place.
+- **Walking by yourself** (`site/src/walk`) is loaded when it is asked for. One can go anywhere: arrow keys or W A S D, a click on the
+  floor, the wheel, or a round pad for the thumb. `home.mesh` is the real shape of the home, `floor.json` says where one can stand
+  (`floor.js`: sliding along walls, the way round the furniture). There are 54 panoramas, at sunset and at night, each with a map of how
+  far away everything in it is. `stage.js` colours every point of the shape from the nearest panoramas that see it, so the light is the
+  rendered one from every spot. Where one stands still a sharper picture (8,192 pixels all the way round, 5,120 on a phone) takes its place.
 - **Less motion.** With `prefers-reduced-motion`, data saving, or without WebGL 2, the film stands still: one picture for each
   caption, from `site/public/flight/still`. Without scripts everything can still be read.
 - **Versions.** Files keep their names and every address carries the mark of its version (`vite.config.js`), so that right after
@@ -68,32 +73,33 @@ the movement and a sharp one (3,200 or 1,080 pixels wide) for the eye that stops
 
 - **One idea.** The visitor stands in the home before it is built. The film carries the page; the words stay few and stand still.
 - **Colour** comes from the materials: travertine, oak, ink, ivory, leaf green, and one ember tone taken from the low sun.
-  There is no light blue: the clear part of the sky turns to the rose grey of dusk.
+  There is no light blue: only the sky in the film is blue, as it is.
 - **Type.** Fraunces and Noto Serif Georgian for headlines, Google Sans for everything else, all under the SIL Open Font License
   (texts in `site/public/fonts`). The tokens are at the top of `site/src/styles.css`.
 
 ## The scene
 
 `blender/tbilisi/now.json` names what is rendered: `film.json` (the film) or `walk.json` (the places to walk to, and the single
-pictures of part 2). Pushing the branch `claude/film-render` starts `.github/workflows/film.yml`, which renders it on twenty machines
+pictures of part 2). Pushing the branch `claude/film-render` starts `.github/workflows/film.yml`, which renders it on nineteen machines
 at once and keeps the results in a draft release. A machine that runs out of time goes on where it stopped when its job is run again.
 
 | Script in `blender/tbilisi` | What it does |
 | --- | --- |
 | `assets.py`, `art.py`, `tiles.py`, `cloth.py`, `leafart.py` | Photo-scanned objects, materials and skies from Poly Haven (CC0); the rugs, paintings and photographs in the home; encaustic tiles; pillows and blankets; vine leaves. |
-| `quarter.py`, `blocks.py`, `yard.py`, `land.py`, `town.py`, `flora.py`, `meadow.py` | The four houses, the yard, the slope, the hills and the city round them, the plants, and the hill with the dandelion. |
+| `quarter.py`, `blocks.py`, `yard.py`, `land.py`, `city.py`, `trees.py`, `green.py`, `flora.py`, `meadow.py` | The four houses, the yard, the slope, the hills and the city round them, the plants, and the hill with the dandelion. |
 | `home.py`, `rooms.py`, `props.py`, `more.py` | The home, room by room, what stands in it, and what only those see who walk by themselves. |
 | `build.py` | Puts all of it into one scene file. |
 | `flight.py`, `act.py` | The film: camera, light and dandelion for every place on the way; what moves. |
-| `stands.py`, `singles.py` | The places to walk to, and the single pictures of part 2. |
+| `walkmesh.py`, `walkmesh_pack.py`, `spots.py` | The shape of the home for walking, where one can stand, and the best places for the panoramas. |
+| `stands.py`, `singles.py` | The panoramas, and the single pictures of part 2. |
 | `parts.py`, `film.sh`, `shoot.py` | Split the work between machines; render to linear EXR files with depth. |
 | `pack.py`, `keep.py`, `between.py`, `stands_pack.py` | Develop and pack everything for the page. |
 
 `blender/src` holds the tools these scripts share (light, haze and colour in `look.py` and `post.py`, render settings in `cine.py`,
 packing in `film_pack.py`) and the scripts of the earlier sample building, which the page no longer shows.
 
-To show one of OddaLab's own buildings, open it in Blender in place of the sample, set the path in `flight.py` and the places in
-`stands.py`, and run the steps from there on. The page does not change.
+To show one of OddaLab's own buildings, open it in Blender in place of the sample, set the path in `flight.py`, let
+`spots.py` choose the places, and run the steps from there on. The page does not change.
 
 ## Checks
 
