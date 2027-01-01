@@ -1,29 +1,31 @@
 // Walking through the apartment by yourself. There are places to stand in, two or three steps apart, and ways between them
-// (public/film/places/places.json, made by blender/src/places.py). Each place has a picture of everything round it and a
-// map of how far away that is. Standing still, the picture is shown as it is. On the way from one place to the next, the
+// (public/flight/places/places.json, made by blender/tbilisi/stands.py). Each place has a picture of everything round it and a
+// map of how far away that is. Standing still, the picture is shown as it is, and a larger, sharper one takes its place. On the way from one place to the next, the
 // view from exactly where the eye is gets worked out from both pictures, so walking is one movement and not a row of
 // pictures. Click or tap on the floor, or hold the arrow up, to walk; drag, or the arrows left and right, to look around.
 import { t, onLangChange } from '../i18n.js';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
-const ROOMS = { living: { at: 'living', yaw: 64 }, kitchen: { at: 'kitchen', yaw: 14 }, bedroom: { at: 'bedroom', yaw: -80 }, terrace: { at: 'terrace', yaw: 116 } };
-const ROOM = { step: 'living', hall: 'living', corner: 'living', lamp: 'living', bar: 'kitchen', island: 'kitchen', stove: 'kitchen', door: 'kitchen', beyond: 'bedroom', window: 'bedroom', balcony: 'terrace', rail2: 'terrace', rail3: 'terrace', rail4: 'terrace' };
+// the rooms with a button: where one comes to stand, and the way one looks there, in degrees from north to the right
+const ROOMS = { living: { at: 'living', yaw: -88 }, kitchen: { at: 'kitchen', yaw: 48 }, child: { at: 'nursery', yaw: -172 }, bedroom: { at: 'bedroom', yaw: -112 }, terrace: { at: 'terrace', yaw: -150 } };
+const ROOM = { sill: 'living', chairs: 'living', sofa: 'living', arch: 'living', table: 'living', side: 'living', dining: 'living', stove: 'kitchen', breakfast: 'kitchen', pass: 'kitchen', front: 'hall', corner: 'hall', nursery: 'child', way: 'bedroom', chest: 'bedroom', window: 'bedroom', rail: 'terrace', balcony: 'terrace' };
 const VS = '#version 300 es\nin vec2 a;out vec2 q;void main(){q=a;gl_Position=vec4(a,0,1);}';
 const FS = `#version 300 es
 precision highp float;precision highp sampler2D;in vec2 q;out vec4 o;
-uniform sampler2D c0,c1,d0,d1,e0,e1,far;uniform vec3 p0,p1,P,M[8],po;uniform vec2 t,ov;uniform mat3 R;uniform float k,m0,m1,lat,fl,sh;uniform int mode;
+uniform sampler2D c0,c1,d0,d1,e0,e1,far,c2,d2,e2,c3,d3,e3;uniform vec3 p0,p1,p2,p3,P,M[8],po;uniform vec2 t,ov;uniform mat3 R;uniform float k,m0,m1,m2,m3,lat,fl,sh;uniform int mode,more;
 vec2 at(vec3 d){return vec2(.5+atan(d.x,d.y)/6.2831853,.5-asin(clamp(d.z,-1.,1.))/(2.*lat));}
 float inv(sampler2D s,float m,vec2 u){vec2 e=textureLod(s,u,0.).rg*255.;return(floor(e.x+.5)*16.+floor(e.y/16.+.5))/4095.*m;}
 // What a ray from the eye meets, read out of the picture taken at a. Seen from there, the ray is an arc across the picture:
 // follow it from near to far until it runs into something. Where it only slips behind the edge of a nearer thing, go on;
 // if nothing better comes, take what is beside that edge and trust it little (alpha). e is a rough map of the nearest
-// thing in each neighbourhood, to pass quickly through what is empty without missing anything thin.
-vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,out float s){
+// thing in each neighbourhood, to pass quickly through what is empty without missing anything thin. f: 1 where the eye can be seen
+// from a; 0 where a wall may stand between them, so that the ray has to come out from behind it first.
+vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,float f,out float s){
   vec3 v=P-a;float L=length(v);vec2 u=at(r);
   if(L<.004){s=1./max(inv(d,m,u),1e-4);return vec4(textureLod(c,u,0.).rgb,1);}
   v/=L;float ct=dot(v,r),st=length(cross(v,r));
   if(st<.02){float w=inv(d,m,u);s=w<.0167?120.:max(1./w-L*ct,.1);return vec4(textureLod(c,u,0.).rgb,1);}
-  float T=atan(st,ct),a1=atan(L*st,L*ct+.35),n=floor(clamp(a1/.036,6.,64.)),was=a1,f=1.;vec2 fu=u;s=50.;
+  float T=atan(st,ct),a1=atan(L*st,L*ct+.35),n=floor(clamp(a1/.036,6.,64.)),was=a1;vec2 fu=u;s=50.;
   #define DIR(x) ((sin(T-(x))*r+sin(x)*v)/st)
   #define NEAR(x) (sin(x)/(L*st))
   for(float i=1.;i<=n;i++){
@@ -35,16 +37,22 @@ vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,out float s){
         lo=min(lo+.012,a1);fu=wl<wh?at(DIR(lo)):uh;}
       f=1.-b;y0=y1;}}
   s=1./max(inv(d,m,fu),1e-4);return vec4(textureLod(c,fu,0.).rgb,.003);}
+// Standing still, the picture is read with a curve through four points each way (Catmull and Rom) instead of a straight line between two: crisper where a large screen shows it larger than it is
+vec3 fine(sampler2D s,vec2 u){vec2 z=vec2(textureSize(s,0)),p=u*z,c=floor(p-.5)+.5,f=p-c,w0=f*(f*(1.-.5*f)-.5),w1=1.+f*f*(1.5*f-2.5),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(.5*f-.5),w=w1+w2,a=(c-1.)/z,b=(c+w2/w)/z,e=(c+2.)/z;
+  #define T(x,y) textureLod(s,vec2(x,y),0.).rgb
+  return max((T(a.x,a.y)*w0.x+T(b.x,a.y)*w.x+T(e.x,a.y)*w3.x)*w0.y+(T(a.x,b.y)*w0.x+T(b.x,b.y)*w.x+T(e.x,b.y)*w3.x)*w.y+(T(a.x,e.y)*w0.x+T(b.x,e.y)*w.x+T(e.x,e.y)*w3.x)*w3.y,0.);}
 void main(){
   float px=abs(dFdy(q.y))*t.y;vec3 r=normalize(R*vec3(q.x*t.x,1.,q.y*t.y));vec3 col;float s=0.;
-  if(mode==1){float s0,s1;vec4 a=hit(c0,d0,e0,m0,p0,r,s0),b=hit(c1,d1,e1,m1,p1,r,s1);
+  if(mode==1){float s0,s1;vec4 a=hit(c0,d0,e0,m0,p0,r,1.,s0),b=hit(c1,d1,e1,m1,p1,r,1.,s1);
     float n=min(a.a>.5?s0:1e4,b.a>.5?s1:1e4),l0=length(P+r*s0-p0),l1=length(P+r*s1-p1);if(n>9e3)n=max(s0,s1);
     float h=clamp(k,.001,.999),wa=(1.-h)*mix(.02,1.,smoothstep(.8,.93,n/s0))/(1.+l0*l0),wb=h*mix(.02,1.,smoothstep(.8,.93,n/s1))/(1.+l1*l1);
     if(a.a<.5&&b.a>.5)wa=0.;if(b.a<.5&&a.a>.5)wb=0.;                              // what one place really sees always goes before what the other can only guess
     if(max(a.a,b.a)<.5){float f=max(s0,s1);wa*=smoothstep(.4,.9,s0/f)+1e-3;wb*=smoothstep(.4,.9,s1/f)+1e-3;}       // seen from neither place: what lies further back is likelier
     col=(a.rgb*wa+b.rgb*wb)/max(wa+wb,1e-20);s=n;
-    if(max(a.a,b.a)<.5&&max(s0,s1)>60.&&ov.y>0.){vec2 u=at(normalize(P+r*140.-po));u.y=clamp((u.y-ov.x)/(ov.y-ov.x),.004,.996);col=textureLod(far,u,0.).rgb;}}   // and behind a window it is the hills
-  else{vec2 u=at(r);col=textureLod(c0,u,0.).rgb;if(mode==2)col=mix(col,textureLod(c1,u,0.).rgb,k);if(sh>0.)s=1./max(inv(d0,m0,u),1e-4);}
+    if(max(a.a,b.a)<.5){float z;vec4 c=vec4(0);if(more>0)c=hit(c2,d2,e2,m2,p2,r,0.,z);if(more>1&&c.a<.5)c=hit(c3,d3,e3,m3,p3,r,0.,z);      // perhaps a third place sees it: what lies beyond a door one passes
+      if(c.a>.5){col=c.rgb;s=z;}
+      else if(max(s0,s1)>60.&&ov.y>0.){vec2 u=at(normalize(P+r*140.-po));u.y=clamp((u.y-ov.x)/(ov.y-ov.x),.004,.996);col=textureLod(far,u,0.).rgb;}}}   // and behind a window it is the hills
+  else{vec2 u=at(r);col=mode==2&&k>=1.?fine(c1,u):fine(c0,u);if(mode==2&&k>0.&&k<1.)col=mix(col,fine(c1,u),k);if(sh>0.)s=1./max(inv(d0,m0,u),1e-4);}
   // rings on the floor where one can go; as soft as a pixel is large there, which is long and narrow where one looks along the floor
   if(sh>0.){vec3 X=P+r*s;if(r.z<-.01&&abs(X.z-fl)<.05+.012*s){s=(fl-P.z)/r.z;X=P+r*s;float g=0.,a=px*s,l=s/max(P.z-fl,.1);vec2 h=r.xy/max(length(r.xy),1e-3);for(int i=0;i<8;i++){if(M[i].z<=0.)continue;vec2 b=X.xy-M[i].xy;float d=length(b),c=dot(b,h)/max(d,1e-3),e=.8*a*sqrt(1.+c*c*(l*l-1.));g=max(g,M[i].z*(smoothstep(e,-e,abs(d-.27)-max(.012,.45*e))+.16*smoothstep(e,-e,d-.27)+.75*smoothstep(e,-e,d-.05)));}col=mix(col,vec3(.96,.93,.89),g*sh);}}
   float gr=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;o=vec4(col+gr*.01,1);}`;
@@ -53,7 +61,9 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const dir = `${base}places/`, info = await (await fetch(`${dir}places.json${__FILM__}`)).json(), has = (n, e) => !!info.light[e ? 'evening' : 'day']?.includes(n);
   const names = Object.keys(info.at).filter((n) => has(n, false)), ways = Object.fromEntries(names.map((n) => [n, []])), pos = (n) => [...info.at[n], info.eye], gap = (a, b) => Math.hypot(info.at[a][0] - info.at[b][0], info.at[a][1] - info.at[b][1]);
   for (const [a, b] of info.ways) if (ways[a] && ways[b]) { ways[a].push(b); ways[b].push(a); }
-  const evenings = Object.values(ROOMS).every((r) => has(r.at, true)), small = !matchMedia('(pointer: fine)').matches || Math.min(screen.width, screen.height) < 700, [TW, TH] = small ? [1024, 1536] : [1280, 1920], KEEP = small ? 5 : 6, fine = small ? '-s' : '';
+  const help = (a, b) => (info.help?.[`${a}-${b}`] || info.help?.[`${b}-${a}`] || []).slice(0, small ? 1 : 2);      // the places that see what the two ends of a way do not
+  const evenings = Object.values(ROOMS).every((r) => has(r.at, true)), small = !matchMedia('(pointer: fine)').matches || Math.min(screen.width, screen.height) < 700, [TW, TH] = small ? [1024, 1536] : [1280, 1920], KEEP = small ? 6 : 9, fine = small ? '-s' : '';
+  const [BIG, BW, BH] = small ? ['b', 1280, 1920] : ['l', 2048, 3072];                 // the sharp picture of the place one stands at
 
   const el = document.createElement('div'); el.className = 'look'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
   el.innerHTML = `<canvas tabindex="0"></canvas>
@@ -62,7 +72,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     <button class="look__go" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
     <div class="look__bar"><div class="look__rooms">${Object.keys(ROOMS).map((r) => `<button type="button" data-room="${r}" aria-pressed="false"></button>`).join('')}</div>
     <button class="look__light" type="button" aria-pressed="false"${evenings ? '' : ' hidden'}><i></i><span></span></button></div>
-    <svg class="look__plan" viewBox="-10.2 -.2 29 12.6" aria-hidden="true"><path class="rim" d="${info.plan.rim}"/><path class="floor" d="${info.plan.floor}"/><path class="things" d="${info.plan.things}"/><path class="glass" d="${info.plan.glass}"/><path class="walls" d="${info.plan.walls}"/><g><path class="cone" d="M0 0L-2.5 -3.4A4.2 4.2 0 0 1 2.5 -3.4Z"/><circle r=".5"/></g></svg><p class="sr-only" role="status"></p>`;
+    <svg class="look__plan" viewBox="-25.3 -11.9 22.2 14.6" aria-hidden="true"><path class="rim" d="${info.plan.rim}"/><path class="floor" d="${info.plan.floor}"/><path class="things" d="${info.plan.things}"/><path class="glass" d="${info.plan.glass}"/><path class="walls" d="${info.plan.walls}"/><g><path class="cone" d="M0 0L-2.5 -3.4A4.2 4.2 0 0 1 2.5 -3.4Z"/><circle r=".5"/></g></svg><p class="sr-only" role="status"></p>`;
   document.body.append(el);
   const canvas = el.querySelector('canvas'), hint = el.querySelector('.look__hint'), said = el.querySelector('[role="status"]'), light = el.querySelector('.look__light'), go = el.querySelector('.look__go'), plan = el.querySelector('.look__plan'), me = plan.querySelector('g'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const V = { at: 'living', evening: false, yaw: 0, pitch: -0.05, vy: 0, vp: 0, eye: [0, 0, info.eye], ve: [0, 0], way: ['living'], s: 0, v: 0, face: null, sh: 0, scale: 1, room: null };
@@ -72,7 +82,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const prog = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(prog, o); }
   gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('shader: ' + gl.getProgramInfoLog(prog)); gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(prog, 'a'), 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['c0', 'c1', 'd0', 'd1', 'e0', 'e1', 'far', 'p0', 'p1', 'po', 'P', 'M', 't', 'ov', 'R', 'k', 'm0', 'm1', 'lat', 'fl', 'sh', 'mode'].map((n) => [n, gl.getUniformLocation(prog, n)])); ['c0', 'c1', 'd0', 'd1', 'e0', 'e1'].forEach((n, i) => gl.uniform1i(U[n], i)); gl.uniform1i(U.far, 7); gl.uniform1f(U.lat, info.lat); gl.uniform1f(U.fl, info.floor);
+  const U = Object.fromEntries(['c0', 'c1', 'd0', 'd1', 'e0', 'e1', 'far', 'c2', 'd2', 'e2', 'c3', 'd3', 'e3', 'p0', 'p1', 'p2', 'p3', 'm2', 'm3', 'more', 'po', 'P', 'M', 't', 'ov', 'R', 'k', 'm0', 'm1', 'lat', 'fl', 'sh', 'mode'].map((n) => [n, gl.getUniformLocation(prog, n)])); ['c0', 'c1', 'd0', 'd1', 'e0', 'e1'].forEach((n, i) => gl.uniform1i(U[n], i)); gl.uniform1i(U.far, 7); ['c2', 'd2', 'e2', 'c3', 'd3', 'e3'].forEach((n, i) => gl.uniform1i(U[n], 8 + i)); gl.uniform1f(U.lat, info.lat); gl.uniform1f(U.fl, info.floor);
   const texture = (w, h, f, wrap = gl.REPEAT) => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); for (const [a, v] of [[gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f]]) gl.texParameteri(gl.TEXTURE_2D, a, v); return x; };
 
   // ---- the pictures: files are kept as they came; unpacked ones, which are large, only for the places nearby ----
@@ -96,16 +106,24 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     const p = { done: 0, tex: null, n }; pics.set(id, p); let ok; const all = new Promise((r) => { ok = r; });
     for (const [i, f] of parts(n, e).entries()) get(f).then((b) => createImageBitmap(b)).then((b) => { queue.push(() => { if (pics.get(id) !== p) return b.close(); p.tex ??= texture(TW * 4, TH, gl.LINEAR); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, i * TW, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); if (++p.done === 4) ok(); }); wake(); }).catch((x) => { if (pics.get(id) === p) pics.delete(id); p.fail?.(x); });
     p.load = Promise.all([Promise.race([all, new Promise((_, no) => { p.fail = no; })]), map(n)]); p.load.catch(() => {});
-    const using = new Set([...V.way.slice(leg().i, leg().i + 3).map((x) => key(x)), id, fade && key(V.at, !V.evening)]); for (const [old, q] of pics) { if (pics.size <= KEEP) break; if (!using.has(old)) { if (q.tex) gl.deleteTexture(q.tex); pics.delete(old); } }
+    const L = leg().i, using = new Set([...V.way.slice(L, L + 3), ...(moving() ? help(V.way[L], V.way[L + 1]) : [])].map((x) => key(x)).concat(id, fade && key(V.at, !V.evening))); for (const [old, q] of pics) { if (pics.size <= KEEP) break; if (!using.has(old)) { if (q.tex) gl.deleteTexture(q.tex); pics.delete(old); } }
     return p.load;
   }
+  // the sharp picture: only for the place one stands at, in one texture that is used again and again. It fades in over the other one;
+  // when one walks away it stays for the way out of this place, so that nothing jumps
+  const sharp = { id: null, tex: null, done: 0, k: 0 }, large = (n, e) => (small || info.large.includes(`${n}-${e ? 'evening' : 'day'}`)) && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= BW * 4 && !navigator.connection?.saveData, bigs = (n, e) => [0, 1, 2, 3].map((i) => `${n}-${e ? 'evening' : 'day'}/${BIG}${i}.avif`);
+  function sharpen(n = V.at, e = V.evening) {
+    const id = key(n, e); if (sharp.id === id || !large(n, e)) return; Object.assign(sharp, { id, done: 0, k: 0 });
+    bigs(n, e).forEach((f, i) => get(f).then((b) => (sharp.id === id ? createImageBitmap(b) : null)).then((b) => { if (!b) return; queue.push(() => { if (sharp.id !== id) return b.close(); sharp.tex ??= texture(BW * 4, BH, gl.LINEAR); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, sharp.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, i * BW, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); sharp.done++; }); wake(); }).catch(() => { if (sharp.id === id) sharp.id = null; }));
+  }
+  const isSharp = (id) => sharp.id === id && sharp.done === 4, best = (p, id) => (p && isSharp(id) && sharp.k === 1 ? { ...p, tex: sharp.tex } : p);
   // the hills and the sky without the house, for the gaps in the windows that no place nearby can see into
   const hills = [null, null];
   function outside(e = V.evening) { const i = e ? 1 : 0; if (hills[i] || !info.outside || !info.light[e ? 'evening' : 'day']) return; hills[i] = {}; get(`outside-${e ? 'evening' : 'day'}.avif`, 'low').then((b) => createImageBitmap(b)).then((b) => { queue.push(() => { const x = texture(b.width, b.height, gl.LINEAR); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); hills[i].tex = x; }); wake(); }).catch(() => { hills[i] = null; }); }
   // while you stand and look: unpack the places you may go to next, the ones ahead first, and fetch the files of the others
   function ahead() {
     const near = ways[V.at].map((n) => ({ n, a: Math.cos(bearing(V.at, n) - V.yaw) })).sort((a, b) => b.a - a.a), slow = navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '');
-    near.forEach(({ n }, i) => { if (i < (slow ? 1 : KEEP - 3)) load(n); else if (!slow) { parts(n, V.evening).forEach((f) => get(f, 'low').catch(() => {})); get(`${n}${fine}.webp`, 'low').catch(() => {}); } });
+    near.forEach(({ n }, i) => { if (i < (slow ? 1 : small ? 2 : 3)) { load(n); if (!i && !slow) help(V.at, n).forEach((h) => load(h)); } else if (!slow) { parts(n, V.evening).forEach((f) => get(f, 'low').catch(() => {})); get(`${n}${fine}.webp`, 'low').catch(() => {}); } });
   }
 
   // ---- the way ----
@@ -119,10 +137,11 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   // the way as far as its pictures are there; the walk slows down before the end of it and goes on as soon as there is more
   function open() { const now = leg().i; let d = 0; for (let i = 0; i < V.way.length - 1; i++) { if (i >= now && !ready(V.way[i + 1])) return d; d += gap(V.way[i], V.way[i + 1]); } return d; }   // those already passed may have been put away again
   // the pictures of the next places on the way; asked for again if the walk had to stop because one did not come
-  function further() { const { i } = leg(); V.way.slice(i + 1, i + 4).forEach((n) => { load(n).catch(() => {}); map(n).catch(() => {}); }); }
+  function further() { const { i } = leg(); [...V.way.slice(i + 1, i + 4), ...V.way.slice(i, i + 2).flatMap((n, j) => (V.way[i + j + 1] ? help(n, V.way[i + j + 1]) : []))].forEach((n) => { load(n).catch(() => {}); map(n).catch(() => {}); }); }
   function walk(to, { face = null, guided = false } = {}) {
     if (fade || !ways[to]) return; if (calm.matches) return jump(to, V.evening, face); touch(); let w;
     if (moving()) { const { i, s, L } = leg(), a = V.way[i], b = V.way[i + 1], on = route(b, to), back = route(a, to), len = (r) => r.slice(1).reduce((x, n, j) => x + gap(r[j], n), 0); if (!on) return; if (len(on) + L - s <= len(back) + s + 0.4) { w = [a, ...on]; V.s = s; } else { w = [b, ...back]; V.s = L - s; V.v = 0; } } else { if (to === V.at) { if (face !== null) V.face = face; return wake(); } w = route(V.at, to); if (!w) return; V.s = 0; V.v = 0; }
+    if (large(to, V.evening)) bigs(to, V.evening).forEach((f) => get(f, 'low').catch(() => {}));
     V.way = w; V.guided = guided || w.length > 2 || Math.abs(wrap(bearing(w[0], w[1]) - V.yaw)) > 0.8; V.face = null; V.last = face; V.leg = w[0]; V.asked = performance.now(); further(); wake();
   }
   let fade = null; const held = new Set();
@@ -149,17 +168,18 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     if (V.face !== null && !drag) { const w = 3.2, x = wrap(V.yaw - V.face), e = Math.exp(-w * dt), k = (V.vy + w * x) * dt; V.yaw = wrap(V.face + (x + k) * e); V.vy = (V.vy - w * k) * e; V.pitch += (-0.05 - V.pitch) * Math.min(1, dt * 1.6); if (!moving() && Math.abs(x) < 0.002 && Math.abs(V.vy) < 0.004) { V.face = null; V.vy = 0; } } else V.yaw = wrap(V.yaw + V.vy * dt);
     const w = canvas.clientWidth, h = canvas.clientHeight, ty = Math.tan((w > h ? 27.5 : 38) * D), tx = ty * w / h, most = info.lat - Math.atan(ty) - 0.01; V.pitch = Math.min(most, Math.max(-most, V.pitch + V.vp * dt)); V.tx = tx; V.ty = ty;
     const busy = moving() && V.v > 0.02; if (busy) { slow = slow * 0.9 + Math.min(gone, 60) * 0.1; if (slow > 24 && V.scale > 0.5) { V.scale *= 0.8; slow = 14; } }
-    const r = Math.min(devicePixelRatio || 1, 2, 1920 / Math.max(w, h)) * (busy ? V.scale : 1), W = Math.round(w * r), H = Math.round(h * r); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    V.sh += ((moving() || fade ? 0 : 1) - V.sh) * Math.min(1, dt * 6); if (V.sh > 0.99) V.sh = 1; if (V.sh < 0.01) V.sh = 0;
+    const r = Math.min(devicePixelRatio || 1, 2, (busy ? 1920 : 2560) / Math.max(w, h)) * (busy ? V.scale : 1), W = Math.round(w * r), H = Math.round(h * r); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    V.sh += ((moving() || fade ? 0 : 1) - V.sh) * Math.min(1, dt * 6); if (V.sh > 0.99) V.sh = 1; if (V.sh < 0.01) V.sh = 0; if (!moving() && !fade && isSharp(key(V.at)) && sharp.k < 1) sharp.k = Math.min(1, sharp.k + dt * 3.5);
     me.setAttribute('transform', `translate(${V.eye[0].toFixed(2)} ${(-V.eye[1]).toFixed(2)}) rotate(${(V.yaw / D).toFixed(1)})`);
-    draw(now); if (moving() || fade || drag || turning || step || queue.length || V.face !== null || V.sh > 0 && V.sh < 1 || Math.abs(V.vy) + Math.abs(V.vp) > 0.002) wake();
+    draw(now); if (moving() || fade || drag || turning || step || queue.length || V.face !== null || V.sh > 0 && V.sh < 1 || isSharp(key(V.at)) && sharp.k < 1 || Math.abs(V.vy) + Math.abs(V.vp) > 0.002) wake();
   }
   function draw(now) {
-    let a, b, k = 0, mode = 0; if (fade) { k = Math.min(1, (now - fade.t0) / fade.ms); a = pics.get(fade.from); b = pics.get(fade.to); mode = 2; if (k === 1) { const f = fade; fade = null; a = b; mode = 0; k = 0; f.done(); } k = k * k * (3 - 2 * k); } else if (moving()) { const l = leg(); a = pic(V.way[l.i]); b = pic(V.way[l.i + 1]); mode = 1; k = Math.min(1, Math.max(0, (l.f - 0.08) / 0.84)); k = k * k * (3 - 2 * k); if (b?.done !== 4 || !maps.get(b.n)?.tex) { b = a; k = 0; } } else a = pic(V.at);
+    let a, b, k = 0, mode = 0; if (fade) { k = Math.min(1, (now - fade.t0) / fade.ms); a = best(pics.get(fade.from), fade.from); b = pics.get(fade.to); mode = 2; if (k === 1) { const f = fade; fade = null; a = b; mode = 0; k = 0; f.done(); } k = k * k * (3 - 2 * k); } else if (moving()) { const l = leg(); a = best(pic(V.way[l.i]), key(V.way[l.i])); b = best(pic(V.way[l.i + 1]), key(V.way[l.i + 1])); mode = 1; k = Math.min(1, Math.max(0, (l.f - 0.08) / 0.84)); k = k * k * (3 - 2 * k); if (b?.done !== 4 || !maps.get(b.n)?.tex) { b = a; k = 0; } } else { a = pic(V.at); if (sharp.k && isSharp(key(V.at)) && a) { b = { ...a, tex: sharp.tex }; k = sharp.k; mode = 2; } }
     if (!a?.tex || a.done !== 4) return; b ??= a; const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch), A = maps.get(a.n), B = maps.get(b.n); if (!A?.tex) return;
     [a.tex, b.tex, A.tex, B.tex, A.rough, B.rough].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); }); const H = hills[V.evening ? 1 : 0]?.tex; if (H) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, H); gl.uniform3fv(U.po, [...info.outside.at, info.eye]); } gl.uniform2f(U.ov, ...(H ? info.outside.v : [0, 0])); gl.viewport(0, 0, canvas.width, canvas.height);
+    const H2 = mode === 1 && a !== b ? help(a.n, b.n).filter((n) => ready(n)) : []; H2.forEach((n, i) => { const m = maps.get(n); [pic(n).tex, m.tex, m.rough].forEach((x, j) => { gl.activeTexture(gl.TEXTURE8 + i * 3 + j); gl.bindTexture(gl.TEXTURE_2D, x); }); gl.uniform3fv(U[`p${i + 2}`], pos(n)); gl.uniform1f(U[`m${i + 2}`], m.near); }); gl.uniform1i(U.more, H2.length);
     gl.uniform1i(U.mode, mode); gl.uniform1f(U.k, k); gl.uniform3fv(U.P, V.eye); gl.uniform3fv(U.p0, pos(a.n)); gl.uniform3fv(U.p1, pos(b.n)); gl.uniform1f(U.m0, A.near); gl.uniform1f(U.m1, B.near); gl.uniform2f(U.t, V.tx, V.ty);
-    gl.uniformMatrix3fv(U.R, false, [cy, -sy, 0, sy * cp, cy * cp, sp, -sy * sp, -cy * sp, cp]); gl.uniform1f(U.sh, mode ? 0 : V.sh);
+    gl.uniformMatrix3fv(U.R, false, [cy, -sy, 0, sy * cp, cy * cp, sp, -sy * sp, -cy * sp, cp]); gl.uniform1f(U.sh, moving() || fade ? 0 : V.sh);
     const m = new Float32Array(24); if (V.sh) names.filter((n) => n !== V.at && gap(n, V.at) < 9).sort((x, y) => gap(x, V.at) - gap(y, V.at)).slice(0, 8).forEach((n, i) => m.set([...info.at[n], n === V.over ? 1 : 0.5], i * 3)); gl.uniform3fv(U.M, m); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -169,8 +189,9 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     for (const b of el.querySelectorAll('[data-room]')) b.textContent = t(`look.${b.dataset.room}`); light.querySelector('span').textContent = t(V.evening ? 'look.evening' : 'look.day');
   }
   onLangChange(words);
+  // in the hall no button is lit
   function place(n) { const r = ROOM[n] || n; if (r === V.room) return; V.room = r; for (const b of el.querySelectorAll('[data-room]')) b.setAttribute('aria-pressed', String(b.dataset.room === r)); said.textContent = t(`look.${r}`); }
-  function arrive() { V.scale = Math.min(1, V.scale * 1.25); place(V.at); light.setAttribute('aria-pressed', String(V.evening)); words(); V.over = null; load(V.at); map(V.at); ahead(); outside(); wake(); }
+  function arrive() { V.scale = Math.min(1, V.scale * 1.25); place(V.at); light.setAttribute('aria-pressed', String(V.evening)); words(); V.over = null; load(V.at); map(V.at); sharpen(); ahead(); outside(); wake(); }
 
   // ---- the hand ----
   let drag = null; const touch = () => hint.classList.add('is-gone');
@@ -199,7 +220,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   for (const b of el.querySelectorAll('[data-room]')) b.addEventListener('click', () => walk(ROOMS[b.dataset.room].at, { face: ROOMS[b.dataset.room].yaw * D, guided: true }));
   plan.addEventListener('click', (e) => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(plan.getScreenCTM().inverse()), n = nearest(q.x, -q.y); if (n) walk(n, { guided: true }); });
   el.querySelector('.look__close').addEventListener('click', () => close());
-  light.addEventListener('click', () => { if (fade || moving()) return; const e = !V.evening, to = has(V.at, e) ? V.at : ROOMS[V.room]?.at || 'living'; jump(to, e, to === V.at ? null : ROOMS[V.room].yaw * D); });
+  light.addEventListener('click', () => { if (fade || moving()) return; const e = !V.evening, to = has(V.at, e) ? V.at : ROOMS[V.room]?.at || 'living'; jump(to, e, to === V.at ? null : (ROOMS[V.room] || ROOMS.living).yaw * D); });
 
   let from = null;
   async function start(room = 'living', evening = false) {
@@ -210,7 +231,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const close = () => (history.state?.visit ? history.back() : shut()); addEventListener('popstate', () => { if (!el.hidden && !history.state?.visit) shut(); });
   function shut() { held.clear(); el.classList.remove('is-in'); for (const x of document.body.children) x.inert = false; document.documentElement.classList.remove('is-looking'); onclose?.(); from?.focus({ preventScroll: true }); setTimeout(() => { el.hidden = true; }, 420); }
   // for checks: stand still at any point between two places
-  async function hold(a, b) { await Promise.all([load(a), load(b)]); Object.assign(V, { at: a, way: [a, b] }); V.held = true; }
+  async function hold(a, b) { await Promise.all([a, b, ...help(a, b)].map((n) => load(n))); Object.assign(V, { at: a, way: [a, b] }); V.held = true; }
   function show(f, yaw, pitch = -0.05) { const [A, B] = V.way.map((n) => info.at[n]); V.s = f * gap(...V.way); V.yaw = yaw; V.pitch = pitch; V.eye = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, info.eye]; draw(0); }
-  addEventListener('resize', wake); return { start, close, walk, wake, V, ready, hold, show };
+  addEventListener('resize', wake); return { start, close, walk, wake, V, info, ways, help, sharp, draw, ready, hold, show };
 }

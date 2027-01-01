@@ -77,10 +77,3 @@ export async function play({ base, LAST, CAPS, TITLE, place }) {
   document.fonts?.ready.then(measure); onLangChange(() => requestAnimationFrame(measure));
   return { S, LAST, reel: () => reel, settle() { S.y = scrollY; S.v = 0; S.rest = 1; wake(); }, pause(v) { live = !v; if (reel) reel.paused = v; if (!v) { last = performance.now(); wake(); } } };
 }
-
-// A smooth curve through the given points that never turns back (Fritsch and Carlson).
-export function monotone(X, Y) {
-  const n = X.length, h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h[i] = X[i + 1] - X[i]; s[i] = (Y[i + 1] - Y[i]) / h[i]; }
-  m[0] = s[0]; m[n - 1] = 0; for (let i = 1; i < n - 1; i++) { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / s[i - 1] + b / s[i]); }
-  return (x) => { if (x <= X[0]) return Y[0]; if (x >= X[n - 1]) return Y[n - 1]; let i = 0; while (x > X[i + 1]) i++; const t = (x - X[i]) / h[i], t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * Y[i] + (t3 - 2 * t2 + t) * h[i] * m[i] + (3 * t2 - 2 * t3) * Y[i + 1] + (t3 - t2) * h[i] * m[i + 1]; };
-}

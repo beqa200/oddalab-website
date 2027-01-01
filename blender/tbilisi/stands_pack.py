@@ -49,5 +49,6 @@ def pack(src, out):
         for n, size in ex.map(tiles, [(p, out) for p in J]): r, l = n.rsplit('-', 1); info['light'].setdefault(l, []).append(r); 'l' in size and info['large'].append(n); print(n, {k: v // 1000 for k, v in size.items()}, 'kB', flush=True)
     for l in info['light']:
         if os.path.exists(f'{src}/outside-{l}.jpg'): Image.open(f'{src}/outside-{l}.jpg').save(f'{out}/outside-{l}.avif', quality=58, speed=5); info['outside'] = dict(at=stands.OUTSIDE, v=[round(.5 - math.radians(a) / 2 / LAT, 5) for a in stands.BAND[::-1]])
+    import helpers; info['help'] = helpers.find(src)                               # who sees what the two ends of a way do not
     json.dump(info, open(f'{out}/places.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in info['light'].items()}, sum(os.path.getsize(p) for p in glob.glob(f'{out}/**/*.*', recursive=True)) // 1000000, 'MB')
 if __name__ == '__main__': dict(develop=develop, pack=pack)[sys.argv[1]](*sys.argv[2:])

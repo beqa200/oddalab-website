@@ -1,21 +1,27 @@
 // The page. Part 1 is the film (film.js). Part 2 is a page like any other; the menu jumps to it over the film.
 import { able } from './reel.js';
 import { drop } from './loader.js';
-import { play, monotone, clamp, smooth, upright, less } from './film.js';
+import { play, clamp, smooth, upright, less } from './film.js';
 import { initLang } from '../i18n.js';
 import { initMenu, initJumps, initContact } from '../chrome.js';
 import { initUnit, initForm } from '../form.js';
 import floors from './floors.json';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const base = new URL('film/', document.baseURI).href, debug = new URLSearchParams(location.search).has('debug'), root = document.documentElement;
+const base = new URL('flight/', document.baseURI).href, debug = new URLSearchParams(location.search).has('debug'), root = document.documentElement;
 
-// ---- how the flight lies along the scroll: at how many screens of scroll the camera passes which place (blender/src/flight.py) ----
-const AT = { river: 0, quay: 2.0, garden: 3.0, court: 4.0, rise: 5.0, balcony: 6.3, door: 7.4, raw: 8.1, bare: 11.8, living: 14.5, sunset: 15.7 }, LAST = 16.1;
-const place = ({ marks }) => { const names = Object.keys(AT); return monotone(names.map((n) => AT[n]), names.map((n) => (n === 'river' ? 0 : n === 'sunset' ? 1 : marks[n]))); };
-// when each caption comes and goes; the last one stays. Between the sixth and the seventh the room is built, and nothing stands in front of it
-const CAPS = [[-1, -0.5, 0.3, 0.7], [1.75, 2.1, 2.7, 3.05], [3.5, 3.85, 4.45, 4.8], [4.95, 5.3, 5.85, 6.15], [6.2, 6.55, 7.1, 7.4], [7.7, 8.0, 8.5, 8.8], [12.2, 12.55, 13.25, 13.6], [14.6, 15.05, 99, 100]];
-const TITLE = [0.42, 0.95];                                          // the title fades on the way to the towers that rise in front of it
+// ---- how the flight lies along the scroll ----
+// The way is measured in steps (blender/tbilisi/flight.py). How many screens of scroll one step takes, from which place on:
+// more where the camera turns round in the rooms or goes up the house close to the wall, so that it never whirls
+const TEMPO = [[0, 0.8], [6.4, 0.8], [6.9, 1], [8.3, 1], [8.7, 0.8], [10.2, 0.8], [10.7, 1.15], [11.4, 1.15], [11.8, 0.95], [12.9, 0.95], [13.3, 1.15], [18.2, 1.15], [18.7, 0.9], [19.6, 0.9], [20, 1.15], [21, 1.15], [21.6, 0.85], [23.4, 0.85]], FINE = 100;
+const WAY = [0]; for (let i = 1, k = 0; i <= TEMPO.at(-1)[0] * FINE; i++) { const s = (i - 0.5) / FINE; while (s > TEMPO[k + 1][0]) k++; const [a, p] = TEMPO[k], [b, q] = TEMPO[k + 1]; WAY.push(WAY.at(-1) + (p + (q - p) * (s - a) / (b - a)) / FINE); }
+// between two known places it goes evenly: where x stands in the rising list L, as a number between 0 and its last place
+const find = (L, x) => { let a = 0, b = L.length - 1; if (x <= L[0]) return 0; if (x >= L[b]) return b; while (b - a > 1) { const m = (a + b) >> 1; if (L[m] > x) b = m; else a = m; } return a + (x - L[a]) / (L[b] - L[a]); };
+const screens = (s) => WAY[Math.min(WAY.length - 1, Math.round(s * FINE))], LAST = WAY.at(-1), FADE = 0.36, at = (a, b) => [screens(a), screens(a) + FADE, screens(b) - FADE, screens(b)];
+const place = ({ steps }) => (t) => find(steps, find(WAY, t) / FINE) / (steps.length - 1);
+// when each caption comes and goes; the last one stays. While the dandelion bursts nothing stands in front of it
+const CAPS = [[-1, -0.5, 0.3, 0.7], at(1.8, 3.6), at(4.6, 6.2), at(6.7, 8.2), at(8.8, 10.3), at(12.0, 13.6), at(15.0, 16.9), [screens(21.4), screens(21.4) + FADE, 99, 100]];
+const TITLE = [0.62, 1.0];                                           // the title fades before the camera rises from the hill
 
 addEventListener('pagehide', () => { try { sessionStorage.setItem('oddalab-y', Math.round(scrollY)); } catch { /* private window */ } });      // whoever comes back in the middle does not get the loading screen (index.html)
 initLang(); $('#year').textContent = new Date().getFullYear(); initMenu(); initContact(); initUnit(); initForm(); part2();
@@ -23,7 +29,7 @@ let film = null; initJumps((id) => jump(id)); begin();
 
 async function begin() {
   if (less.matches || navigator.connection?.saveData === true || !able()) return standStill();
-  try { film = await play({ base, LAST, CAPS, TITLE, place }); film.AT = AT; if (debug) window.__film = film; } catch (e) { console.warn('[film] standing still:', e); standStill(); }
+  try { film = await play({ base, LAST, CAPS, TITLE, place }); film.screens = screens; if (debug) window.__film = film; } catch (e) { console.warn('[film] standing still:', e); standStill(); }
 }
 
 // ---- the menu: near places are scrolled to; for far ones the picture dips, so that the film is not run through ----
@@ -36,7 +42,7 @@ function jump(id) {
 let visit = null;
 for (const b of $$('[data-look]')) b.addEventListener('click', async () => {
   if (b.classList.contains('is-busy')) return; b.classList.add('is-busy');
-  try { visit ??= import('../walk/visit.js').then(({ createVisit }) => createVisit(base, { onopen: () => film?.pause(true), onclose: () => film?.pause(false) })); const v = await visit; if (debug) window.__visit = v; await v.start(b.dataset.look, false); } catch (e) { console.warn('[visit]', e); visit = null; }
+  try { visit ??= import('../walk/visit.js').then(({ createVisit }) => createVisit(base, { onopen: () => film?.pause(true), onclose: () => film?.pause(false) })); const v = await visit; if (debug) window.__visit = v; await v.start(b.dataset.look, b.dataset.light === 'night'); } catch (e) { console.warn('[visit]', e); visit = null; }
   b.classList.remove('is-busy');
 });
 

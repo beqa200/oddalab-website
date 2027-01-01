@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" href="/brand/favicon.png">
 <link rel="apple-touch-icon" href="/brand/icon-180.png">
 <!-- the first picture and the headline's typeface are on screen before anything else is asked for -->
-<link rel="preload" as="image" href="/film/first-wide.jpg" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
-<link rel="preload" as="image" href="/film/first-tall.jpg" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" href="/flight/first-wide.jpg" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" href="/flight/first-tall.jpg" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
 <link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-latin.woff2" crossorigin>
 <link rel="stylesheet" href="/src/styles.css">
 <link rel="stylesheet" href="/src/home/home.css">
@@ -57,48 +57,48 @@
     </div>
     <div class="film__stage">
       <div class="film__picture" aria-hidden="true">
-        <picture class="film__poster"><source media="(max-aspect-ratio: 4/5)" srcset="/film/first-tall.jpg"><img src="/film/first-wide.jpg" alt="" width="1920" height="1080"></picture>
+        <picture class="film__poster"><source media="(max-aspect-ratio: 4/5)" srcset="/flight/first-tall.jpg"><img src="/flight/first-wide.jpg" alt="" width="1920" height="1080"></picture>
         <div class="film__shade"></div>
         <ol class="film__ticks"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
         <svg class="load__lines" viewBox="0 0 463 524"><use href="#logo-lines"/></svg>
         <div class="film__dip"></div>
       </div>
 
-      <div class="cap cap--title" data-still="river">
+      <div class="cap cap--title" data-still="hill">
         <h1><span class="line"><span data-i18n="hero.h1a">Step inside</span></span> <span class="line"><span data-i18n="hero.h1b">before it’s built.</span></span></h1>
-        <!-- the towers once more, cut out, so that the title stands behind them until the film runs -->
-        <picture class="film__front" aria-hidden="true"><source media="(max-aspect-ratio: 4/5)" srcset="/film/first-tall.jpg"><img src="/film/first-wide.jpg" alt="" width="1920" height="1080"></picture>
+        <!-- the dandelion, the meadow and the town once more, cut out, so that the title stands behind them until the film runs -->
+        <picture class="film__front" aria-hidden="true"><source media="(max-aspect-ratio: 4/5)" srcset="/flight/first-tall.jpg"><img src="/flight/first-wide.jpg" alt="" width="1920" height="1080"></picture>
         <div class="cap__foot">
           <p data-i18n="hero.p">Explore the apartment in your browser. OddaLab turns an apartment plan into a tour your buyers can walk through on your own website.</p>
           <p class="cap__act"><button class="btn btn--light" type="button" data-look="living"><span data-i18n="look.self">Walk by yourself</span></button> <span class="cap__go"><span data-i18n="film.go">Scroll to begin</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></p>
         </div>
       </div>
-      <div class="cap" data-still="quay">
+      <div class="cap" data-still="flight">
         <h2 data-i18n="film.2h">Every home starts as a plan.</h2>
         <p data-i18n="film.2p">We turn the drawings into a 3D model, with its courtyard, its streets and its light.</p>
       </div>
-      <div class="cap" data-still="court">
+      <div class="cap" data-still="yard">
         <h2 data-i18n="film.3h">Buyers choose while you build.</h2>
         <p data-i18n="film.3p">The model opens in the browser, on your own website.</p>
       </div>
-      <div class="cap" data-still="rise">
+      <div class="cap" data-still="facade">
         <h2 data-i18n="floors.h2">Pick a floor. Find the apartment.</h2>
       </div>
-      <div class="cap" data-still="balcony">
+      <div class="cap" data-still="door">
         <h2 data-i18n="film.5h">See what is available.</h2>
-        <p class="cap__unit"><b data-i18n="unit.name">Apartment 801</b> <span data-i18n="unit.meta">Floor 8, 3 bedrooms, 120 m²</span> <i data-i18n="unit.tag">Available</i></p>
+        <p class="cap__unit"><b data-i18n="unit.name">Apartment 801</b> <span data-i18n="unit.meta">Floor 8, 2 bedrooms, 170 m²</span> <i data-i18n="unit.tag">Available</i></p>
       </div>
-      <div class="cap" data-still="raw">
+      <div class="cap" data-still="burst">
         <h2 data-i18n="film.6h">Stand in a room that does not exist yet.</h2>
       </div>
-      <div class="cap" data-still="bare">
+      <div class="cap" data-still="rooms">
         <h2 data-i18n="film.7h">The plan becomes a home.</h2>
         <p data-i18n="film.7p">Walls, floors and light follow your architect’s drawings.</p>
       </div>
-      <div class="cap" data-still="living">
+      <div class="cap" data-still="night">
         <h2 data-i18n="film.8h">Now walk by yourself.</h2>
         <p data-i18n="film.8p">Go from room to room and look around, at sunset and at night.</p>
-        <p class="cap__act"><button class="btn btn--light" type="button" data-look="living"><span data-i18n="look.self">Walk by yourself</span></button> <a class="btn btn--line" href="#product"><span data-i18n="film.on">Continue</span></a></p>
+        <p class="cap__act"><button class="btn btn--light" type="button" data-look="living" data-light="night"><span data-i18n="look.self">Walk by yourself</span></button> <a class="btn btn--line" href="#product"><span data-i18n="film.on">Continue</span></a></p>
       </div>
 
       <p class="film__note" data-i18n="tour.note">Sample building, modelled for illustration.</p>
@@ -116,18 +116,18 @@
 
       <article class="pick" aria-labelledby="pick-h">
         <div class="pick__house">
-          <picture><source media="(max-aspect-ratio: 4/5)" srcset="/film/still/floors-m.jpg"><img src="/film/still/floors.jpg" alt="The sample tower: curved terraces of pale stone above a green courtyard." data-i18n-attr="alt:alt.house" loading="lazy" width="2000" height="1300"></picture>
+          <picture><source media="(max-aspect-ratio: 4/5)" srcset="/flight/still/house-m.jpg"><img src="/flight/still/house.jpg" alt="The sample house: red brick with iron balconies, above a yard with trees and small shops." data-i18n-attr="alt:alt.house" loading="lazy" width="2000" height="1300"></picture>
           <svg class="pick__marks" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"></svg>
         </div>
         <div class="pick__list">
           <h3 id="pick-h" data-i18n="f1.t">Floor selector</h3>
           <p data-i18n="f1.p">Buyers pick a floor and an apartment on the building. When a home is unavailable, the tour says so in words.</p>
-          <ul class="floors" aria-label="Floors of the sample tower" data-i18n-attr="aria-label:fl.list">
-            <li><button type="button" data-floor="12" aria-pressed="false"><b>12</b><span data-i18n="fl.5">Penthouse</span><em data-i18n="fl.sold">Sold</em></button></li>
+          <ul class="floors" aria-label="Floors of the sample house" data-i18n-attr="aria-label:fl.list">
+            <li><button type="button" data-floor="11" aria-pressed="false"><b>11</b><span data-i18n="fl.5">Penthouse</span><em data-i18n="fl.sold">Sold</em></button></li>
             <li><button type="button" data-floor="10" aria-pressed="false"><b>10</b><span data-i18n="fl.4">Apartment 1001</span><em data-i18n="fl.asked">Requested</em></button></li>
             <li><button type="button" data-floor="8" aria-pressed="true"><b>8</b><span data-i18n="unit.name">Apartment 801</span><em data-i18n="unit.tag">Available</em></button></li>
             <li><button type="button" data-floor="5" aria-pressed="false"><b>5</b><span data-i18n="fl.2">Apartment 501</span><em data-i18n="fl.sold">Sold</em></button></li>
-            <li><button type="button" data-floor="1" aria-pressed="false"><b>1</b><span data-i18n="fl.1">Lobby and courtyard</span><em></em></button></li>
+            <li><button type="button" data-floor="0" aria-pressed="false"><b>0</b><span data-i18n="fl.1">Lobby and courtyard</span><em></em></button></li>
           </ul>
           <p class="small" data-i18n="product.caption">Illustrative interface. Price and availability are examples.</p>
         </div>
@@ -135,7 +135,7 @@
 
       <div class="pair">
         <article class="pair__walk" aria-labelledby="walk-h">
-          <button class="pair__open" type="button" data-look="living"><img src="/film/still/kitchen.jpg" alt="" loading="lazy" width="1800" height="1200"><span class="btn btn--light"><span data-i18n="look.open">Walk through it yourself</span></span></button>
+          <button class="pair__open" type="button" data-look="kitchen"><img src="/flight/still/kitchen.jpg" alt="" loading="lazy" width="1800" height="1200"><span class="btn btn--light"><span data-i18n="look.open">Walk through it yourself</span></span></button>
           <h3 id="walk-h" data-i18n="f2.t">Walkthrough</h3>
           <p data-i18n="f2.p">A browser tour that starts at the entrance and shows how the rooms connect. The camera waits for the visitor’s choice before it moves.</p>
         </article>
@@ -145,8 +145,8 @@
           <!-- an example of the card a buyer sees; its button works, and changes nothing but the card -->
           <div class="unit" data-state="free">
             <p class="unit__name"><b data-i18n="unit.name">Apartment 801</b> <span class="unit__tag"><span class="unit__free" data-i18n="unit.tag">Available</span><span class="unit__held" data-i18n="fl.asked">Requested</span></span></p>
-            <p class="unit__meta" data-i18n="unit.meta">Floor 8, 3 bedrooms, 120 m²</p>
-            <p class="unit__price"><span data-i18n="unit.price">Apartment price</span> <b>$132,000</b></p>
+            <p class="unit__meta" data-i18n="unit.meta">Floor 8, 2 bedrooms, 170 m²</p>
+            <p class="unit__price"><span data-i18n="unit.price">Apartment price</span> <b>$320,000</b></p>
             <button class="btn unit__btn" type="button"><span class="unit__free" data-i18n="unit.btn">Reserve apartment</span><span class="unit__held" data-i18n="unit.undo">Take the request back</span></button>
             <p class="unit__say" role="status"><span class="unit__held" data-i18n="unit.sent">Requested, not yet reserved. A salesperson will confirm it.</span></p>
           </div>
@@ -155,8 +155,8 @@
 
       <article class="light" aria-labelledby="light-h">
         <div class="light__pair" style="--at: 58%">
-          <img src="/film/still/sunset.jpg" alt="" loading="lazy" width="1920" height="1080">
-          <img class="light__late" src="/film/still/night.jpg" alt="" loading="lazy" width="1920" height="1080">
+          <img src="/flight/still/room-sunset.jpg" alt="" loading="lazy" width="2400" height="1230">
+          <img class="light__late" src="/flight/still/room-night.jpg" alt="" loading="lazy" width="2400" height="1230">
           <span class="light__name" data-i18n="day.day" aria-hidden="true">Sunset</span><span class="light__name light__name--late" data-i18n="day.evening" aria-hidden="true">Night</span>
           <span class="light__line" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span>
           <input type="range" min="0" max="100" value="58" aria-label="From sunset to night" data-i18n-attr="aria-label:day.label">
@@ -184,7 +184,7 @@
     </section>
 
     <section class="about" id="about" aria-labelledby="about-h">
-      <figure class="about__scene"><picture><source media="(max-aspect-ratio: 4/5)" srcset="/film/still/end-m.jpg"><img src="/film/still/end.jpg" alt="The sample complex at night, its windows lit, above the courtyard garden." data-i18n-attr="alt:alt.end" loading="lazy" width="2200" height="1020"></picture></figure>
+      <figure class="about__scene"><picture><source media="(max-aspect-ratio: 4/5)" srcset="/flight/still/yard-night-m.jpg"><img src="/flight/still/yard-night.jpg" alt="The sample complex at night, its windows lit, above the courtyard garden." data-i18n-attr="alt:alt.end" loading="lazy" width="2400" height="1110"></picture></figure>
       <div class="about__text">
         <h2 id="about-h" data-i18n="about.h2">Make a future home easier to imagine.</h2>
         <p class="lead" data-i18n="about.p">Our goal is a visit before construction ends. We respect the buyer by separating confirmed dimensions from illustrative furniture.</p>
