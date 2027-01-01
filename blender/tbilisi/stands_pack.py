@@ -27,18 +27,21 @@ def develop(src, out):
         x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; cv2.imwrite(f'{out}/{n}.jpg', (x[..., ::-1].clip(0, 1) * 255 + .5).astype('u1'), [cv2.IMWRITE_JPEG_QUALITY, 97, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
         if os.path.exists(P[0][:-4] + '.far'): D = [np.minimum(far(q[:-4] + '.far'), 9e3) for q in P]; o = OVER * D[0].shape[0] // rgb.shape[0]; np.savez_compressed(f"{out}/{r}.npz", z=np.concatenate([a[:, o:-o] for a in D], 1).astype("f2"))
         print(n, x.shape[1::-1], flush=True)
-TILES = (('l', (2048, 3072), 58), ('b', (1280, 1920), 62), ('s', (1024, 1536), 60))
+TILES = (('l', (2048, 3072), 68), ('b', (1280, 1920), 66), ('s', (1024, 1536), 62))
 def tiles(a):
     p, out = a; n = os.path.basename(p)[:-4]; im = Image.open(p).convert('RGB'); W = im.width; d = f'{out}/{n}'; os.makedirs(d, exist_ok=True); size = {}
     for k, z, q in TILES:
         if W < z[0] * 4: continue
         x = im if W == z[0] * 4 else im.resize((z[0] * 4, z[1]), Image.LANCZOS)
-        for t in range(4): f = f'{d}/{k}{t}.avif'; x.crop((t * z[0], 0, (t + 1) * z[0], z[1])).save(f, quality=q, speed=6, subsampling='4:2:0'); size[k] = size.get(k, 0) + os.path.getsize(f)
+        for t in range(4):
+            f = f'{d}/{k}{t}.avif'                                                   # what is newer than its picture can stay, so that the places can be packed as they come
+            if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(p): x.crop((t * z[0], 0, (t + 1) * z[0], z[1])).save(f, quality=q, speed=6, subsampling='4:2:0')
+            size[k] = size.get(k, 0) + os.path.getsize(f)
     return n, size
 def distances(a):
     from encode import depth
     p, out = a; r = os.path.basename(p)[:-4]; z = np.load(p)['z'].astype('f4'); W = z.shape[1]; near = {}; y = (1 / np.clip(wrapped(z), .05, 900)).astype('f4'); y = np.where(y > 1 / 40, y, np.interp(y, [1 / 60, 1 / 40], [1 / 140, 1 / 40]).astype('f4'))      # the town and the sky above it move as one
-    y = cv2.morphologyEx(y, cv2.MORPH_OPEN, np.ones((5, 5), 'u1')); y = cv2.morphologyEx(y, cv2.MORPH_CLOSE, np.ones((13, 13), 'u1'))      # a wire is thinner than the map can hold: it moves along with what is behind it; what shows between the leaves of a plant moves along with the plant
+    y = cv2.morphologyEx(y, cv2.MORPH_CLOSE, np.ones((13, 13), 'u1'))      # a cord, seen in dots, becomes whole; what shows between the leaves of a plant moves along with the plant
     v = np.clip((y - 1 / 145) * 3400, 0, 255).astype('u1'); m = cv2.medianBlur(v, 31); y = np.where((v < 250) & (m < 250), m / 3400 + 1 / 145, y).astype('f4'); y = 1 / cv2.dilate(y, np.ones((3, 3), 'u1'))      # the soft edge of a leaf belongs to the leaf
     for t, k in (('', 2), ('-s', 4)): v, q = depth(y, None, (W + 2 * PAD) // k, part=.6); near[r + t] = round(q, 6); cv2.imwrite(f'{out}/{r}{t}.webp', v[:, PAD // k:-PAD // k, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 101])
     return near

@@ -23,8 +23,8 @@ def way(a):
     return w, hidden / n, L
 def find(src, least=1., more=1.5):
     with ProcessPoolExecutor(4) as ex:
-        C = dict(ex.map(cloud, [(src, r) for r in stands.PLACES])); near = lambda w: {r: c for r, c in C.items() if min(math.dist(stands.PLACES[r], stands.PLACES[q]) for q in w) < 7}
+        C = dict(ex.map(cloud, [(src, r) for r in stands.PLACES if os.path.exists(f'{src}/{r}.npz')])); near = lambda w: {r: c for r, c in C.items() if min(math.dist(stands.PLACES[r], stands.PLACES[q]) for q in w) < 7}
         out = {}
-        for w, h, L in ex.map(way, [(w.split('-'), near(w.split('-'))) for w in stands.WAYS]): print('-'.join(w).ljust(20), f'{h:5.1f}', *[f'{r} {v:.1f}' for v, r in L], flush=True); H = [r for (v, r), k in zip(L, (least, more)) if v >= k]; H and out.update({'-'.join(w): H})
+        for w, h, L in ex.map(way, [(w.split('-'), near(w.split('-'))) for w in stands.WAYS if all(r in C for r in w.split('-'))]): print('-'.join(w).ljust(20), f'{h:5.1f}', *[f'{r} {v:.1f}' for v, r in L], flush=True); H = [r for (v, r), k in zip(L, (least, more)) if v >= k]; H and out.update({'-'.join(w): H})
     return out
 if __name__ == '__main__': print(find(sys.argv[1]))

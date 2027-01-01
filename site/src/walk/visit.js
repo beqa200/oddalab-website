@@ -7,7 +7,7 @@ import { t, onLangChange } from '../i18n.js';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
 // the rooms with a button: where one comes to stand, and the way one looks there, in degrees from north to the right
-const ROOMS = { living: { at: 'living', yaw: -88 }, kitchen: { at: 'kitchen', yaw: 48 }, child: { at: 'nursery', yaw: -172 }, bedroom: { at: 'bedroom', yaw: -112 }, terrace: { at: 'terrace', yaw: -150 } };
+const ROOMS = { living: { at: 'living', yaw: -88 }, kitchen: { at: 'kitchen', yaw: 48 }, child: { at: 'nursery', yaw: -172 }, bedroom: { at: 'bedroom', yaw: -112 }, terrace: { at: 'terrace', yaw: -137 } };
 const ROOM = { sill: 'living', chairs: 'living', sofa: 'living', arch: 'living', table: 'living', side: 'living', dining: 'living', stove: 'kitchen', breakfast: 'kitchen', pass: 'kitchen', front: 'hall', corner: 'hall', nursery: 'child', way: 'bedroom', chest: 'bedroom', window: 'bedroom', rail: 'terrace', balcony: 'terrace' };
 const VS = '#version 300 es\nin vec2 a;out vec2 q;void main(){q=a;gl_Position=vec4(a,0,1);}';
 const FS = `#version 300 es
@@ -15,6 +15,8 @@ precision highp float;precision highp sampler2D;in vec2 q;out vec4 o;
 uniform sampler2D c0,c1,d0,d1,e0,e1,far,c2,d2,e2,c3,d3,e3;uniform vec3 p0,p1,p2,p3,P,M[8],po;uniform vec2 t,ov;uniform mat3 R;uniform float k,m0,m1,m2,m3,lat,fl,sh;uniform int mode,more;
 vec2 at(vec3 d){return vec2(.5+atan(d.x,d.y)/6.2831853,.5-asin(clamp(d.z,-1.,1.))/(2.*lat));}
 float inv(sampler2D s,float m,vec2 u){vec2 e=textureLod(s,u,0.).rg*255.;return(floor(e.x+.5)*16.+floor(e.y/16.+.5))/4095.*m;}
+// 1, or .6 beside the outline of a thing, where the picture may already show what is behind it
+float rim(sampler2D d,float m,vec2 u,float w){vec2 e=2.5/vec2(textureSize(d,0));return min(min(inv(d,m,u+vec2(e.x,0)),inv(d,m,u-vec2(e.x,0))),min(inv(d,m,u+vec2(0,e.y)),inv(d,m,u-vec2(0,e.y))))<.85*w?.6:1.;}
 // What a ray from the eye meets, read out of the picture taken at a. Seen from there, the ray is an arc across the picture:
 // follow it from near to far until it runs into something. Where it only slips behind the edge of a nearer thing, go on;
 // if nothing better comes, take what is beside that edge and trust it little (alpha). e is a rough map of the nearest
@@ -33,7 +35,7 @@ vec4 hit(sampler2D c,sampler2D d,sampler2D e,float m,vec3 a,vec3 r,float f,out f
     float y0=x0;for(float j=1.;j<=6.;j++){float y1=mix(x0,x,j/6.),b=step(NEAR(y1),inv(d,m,at(DIR(y1))));
       if(b*f>.5){float lo=y0,hi=y1;for(int z=0;z<4;z++){float y=(lo+hi)*.5;if(NEAR(y)<=inv(d,m,at(DIR(y))))hi=y;else lo=y;}
         vec2 ul=at(DIR(lo)),uh=at(DIR(hi));float wl=inv(d,m,ul),wh=inv(d,m,uh);
-        if(abs(wl-wh)<.12*max(wl,wh)+.003){s=wh<.0167?120.:wh<.05?cos(hi)/wh-L*ct:L*sin(T-hi)/sin(hi);return vec4(textureLod(c,uh,0.).rgb,1);}   // far away the angle says little, so the map says it; the hills count as equally far from everywhere
+        if(abs(wl-wh)<.12*max(wl,wh)+.003){s=wh<.0167?120.:wh<.05?cos(hi)/wh-L*ct:L*sin(T-hi)/sin(hi);return vec4(textureLod(c,uh,0.).rgb,rim(d,m,uh,wh));}   // far away the angle says little, so the map says it; the hills count as equally far from everywhere
         lo=min(lo+.012,a1);fu=wl<wh?at(DIR(lo)):uh;}
       f=1.-b;y0=y1;}}
   s=1./max(inv(d,m,fu),1e-4);return vec4(textureLod(c,fu,0.).rgb,.003);}
@@ -46,6 +48,7 @@ void main(){
   if(mode==1){float s0,s1;vec4 a=hit(c0,d0,e0,m0,p0,r,1.,s0),b=hit(c1,d1,e1,m1,p1,r,1.,s1);
     float n=min(a.a>.5?s0:1e4,b.a>.5?s1:1e4),l0=length(P+r*s0-p0),l1=length(P+r*s1-p1);if(n>9e3)n=max(s0,s1);
     float h=clamp(k,.001,.999),wa=(1.-h)*mix(.02,1.,smoothstep(.8,.93,n/s0))/(1.+l0*l0),wb=h*mix(.02,1.,smoothstep(.8,.93,n/s1))/(1.+l1*l1);
+    if(abs(s0-s1)<.1*n){if(a.a<.9)wa*=.04;if(b.a<.9)wb*=.04;}                         // both see it: the one that looks at it straight, not along its edge
     if(a.a<.5&&b.a>.5)wa=0.;if(b.a<.5&&a.a>.5)wb=0.;                              // what one place really sees always goes before what the other can only guess
     if(max(a.a,b.a)<.5){float f=max(s0,s1);wa*=smoothstep(.4,.9,s0/f)+1e-3;wb*=smoothstep(.4,.9,s1/f)+1e-3;}       // seen from neither place: what lies further back is likelier
     col=(a.rgb*wa+b.rgb*wb)/max(wa+wb,1e-20);s=n;
