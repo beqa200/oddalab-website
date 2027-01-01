@@ -19,6 +19,11 @@ def distances(f, p):
     for k, v in old: setattr(c, k, v)
     for t, o, b in was: t.links.new(b, o.inputs[0])
     r.filepath = path
+def fill(f):
+    """Under the vines and before the house the dandelion is in the shade, where white down looks brown. There it gets a soft light of its own from the side of the sun, which touches nothing else: it is only there in the pass of the dandelion."""
+    import bpy, flight as fl; from mathutils import Vector; k = float(fl.smooth(5.2, 5.5, f['s']) * (1 - fl.smooth(6.85, 7.1, f['s']))); o = bpy.data.objects.get('dandelion_fill')
+    if not o: o = bpy.data.objects.new('dandelion_fill', bpy.data.lights.new('dandelion_fill', 'AREA')); bpy.context.scene.collection.objects.link(o); o.data.shape = 'DISK'; o.data.size = .6; o.data.color = (1., .95, .88)
+    a, e = math.radians(f['az']), math.radians(max(f['elev'], 20)); d = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))); o.location = Vector(fl.at(fl.HEAD, f['s'])) + d * .8; o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); o.data.energy = k * .62 * f['sun'] * math.pi * .64; o.hide_render = k <= 0; return o
 def passes(f, p):
     """The dandelion and its seeds are rendered on their own, with many samples and without the denoiser, which would smear hairs this fine. Everything
     else is a holdout in that pass: it covers what is behind it and costs next to nothing. The room gets its own clean picture. look.py lays one over the other."""
@@ -34,7 +39,7 @@ def passes(f, p):
     r.film_transparent = True; r.use_border = r.use_crop_to_border = True; W, H = f['w'], f['h']; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (x0 + .5) / W, (x1 + .5) / W, (H - y1 + .5) / H, (H - y0 + .5) / H
     c.samples = f.get('fly', 128); c.adaptive_threshold = .006; c.adaptive_min_samples = 64; c.use_denoising = False; cam.clip_end = far      # what is behind the last seed need not even be looked for
     for k, v in zip(bounce, (3, 2, 1, 2)): setattr(c, k, v)
-    r.filepath = p[:-4] + '.part2'; go()
+    r.filepath = p[:-4] + '.part2'; o = fill(f); go(); o.hide_render = True
     q = r.filepath; os.replace(q if os.path.exists(q) else q + '.exr', p[:-4] + '.fly'); f['flybox'] = [x0, y0, x1, y1]; json.dump(f, open(p[:-4] + '.json', 'w'))
     for o in rest: o.is_holdout = False
     r.film_transparent = r.use_border = r.use_crop_to_border = False; r.filepath = path; c.samples, c.adaptive_threshold, c.adaptive_min_samples, c.use_denoising = keep[:4]; cam.clip_end = end
