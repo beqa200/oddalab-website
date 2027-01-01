@@ -12,11 +12,13 @@ const ROOM = { sill: 'living', chairs: 'living', sofa: 'living', arch: 'living',
 const VS = '#version 300 es\nin vec2 a;out vec2 q;void main(){q=a;gl_Position=vec4(a,0,1);}';
 const FS = `#version 300 es
 precision highp float;precision highp sampler2D;in vec2 q;out vec4 o;
-uniform sampler2D c0,c1,d0,d1,e0,e1,far,c2,d2,e2,c3,d3,e3;uniform vec3 p0,p1,p2,p3,P,M[8],po;uniform vec2 t,ov;uniform mat3 R;uniform float k,m0,m1,m2,m3,lat,fl,sh;uniform int mode,more;
+uniform sampler2D c0,c1,d0,d1,e0,e1,far,c2,d2,e2,c3,d3,e3;uniform vec3 p0,p1,p2,p3,P,M[8],po;uniform vec2 t,ov;uniform mat3 R;uniform vec4 g;uniform float k,m0,m1,m2,m3,lat,fl,sh;uniform int mode,more;
 vec2 at(vec3 d){return vec2(.5+atan(d.x,d.y)/6.2831853,.5-asin(clamp(d.z,-1.,1.))/(2.*lat));}
 float inv(sampler2D s,float m,vec2 u){vec2 e=textureLod(s,u,0.).rg*255.;return(floor(e.x+.5)*16.+floor(e.y/16.+.5))/4095.*m;}
 // 1, or .6 beside the outline of a thing, where the picture may already show what is behind it
 float rim(sampler2D d,float m,vec2 u,float w){vec2 e=2.5/vec2(textureSize(d,0));return min(min(inv(d,m,u+vec2(e.x,0)),inv(d,m,u-vec2(e.x,0))),min(inv(d,m,u+vec2(0,e.y)),inv(d,m,u-vec2(0,e.y))))<.85*w?.6:1.;}
+// whether from one place one looks straight past the point x (from there), to something well behind it: then nothing can be there
+bool past(sampler2D d,float m,vec3 x){float l=length(x);vec2 u=at(x/l),e=3./vec2(textureSize(d,0));return max(inv(d,m,u),max(max(inv(d,m,u+vec2(e.x,0)),inv(d,m,u-vec2(e.x,0))),max(inv(d,m,u+vec2(0,e.y)),inv(d,m,u-vec2(0,e.y)))))<.8/l;}
 // What a ray from the eye meets, read out of the picture taken at a. Seen from there, the ray is an arc across the picture:
 // follow it from near to far until it runs into something. Where it only slips behind the edge of a nearer thing, go on;
 // if nothing better comes, take what is beside that edge and trust it little (alpha). e is a rough map of the nearest
@@ -45,16 +47,17 @@ vec3 fine(sampler2D s,vec2 u){vec2 z=vec2(textureSize(s,0)),p=u*z,c=floor(p-.5)+
   return max((T(a.x,a.y)*w0.x+T(b.x,a.y)*w.x+T(e.x,a.y)*w3.x)*w0.y+(T(a.x,b.y)*w0.x+T(b.x,b.y)*w.x+T(e.x,b.y)*w3.x)*w.y+(T(a.x,e.y)*w0.x+T(b.x,e.y)*w.x+T(e.x,e.y)*w3.x)*w3.y,0.);}
 void main(){
   float px=abs(dFdy(q.y))*t.y;vec3 r=normalize(R*vec3(q.x*t.x,1.,q.y*t.y));vec3 col;float s=0.;
-  if(mode==1){float s0,s1;vec4 a=hit(c0,d0,e0,m0,p0,r,1.,s0),b=hit(c1,d1,e1,m1,p1,r,1.,s1);
+  if(mode==1){float s0,s1;vec4 a=hit(c0,d0,e0,m0,p0,r,1.,s0),b=hit(c1,d1,e1,m1,p1,r,1.,s1);a.rgb*=g.x;b.rgb*=g.y;                 // g: every place is developed a little lighter or darker; on the way all are brought to the same
+    bool x0=a.a>.5&&s0<40.&&past(d1,m1,P+r*s0-p1),x1=b.a>.5&&s1<40.&&past(d0,m0,P+r*s1-p0);if(x0)a.a=.01;if(x1)b.a=.01;      // what one place sees through cannot be there
     float n=min(a.a>.5?s0:1e4,b.a>.5?s1:1e4),l0=length(P+r*s0-p0),l1=length(P+r*s1-p1);if(n>9e3)n=max(s0,s1);
     float h=clamp(k,.001,.999),wa=(1.-h)*mix(.02,1.,smoothstep(.8,.93,n/s0))/(1.+l0*l0),wb=h*mix(.02,1.,smoothstep(.8,.93,n/s1))/(1.+l1*l1);
     if(abs(s0-s1)<.1*n){if(a.a<.9)wa*=.04;if(b.a<.9)wb*=.04;}                         // both see it: the one that looks at it straight, not along its edge
     if(a.a<.5&&b.a>.5)wa=0.;if(b.a<.5&&a.a>.5)wb=0.;                              // what one place really sees always goes before what the other can only guess
     if(max(a.a,b.a)<.5){float f=max(s0,s1);wa*=smoothstep(.4,.9,s0/f)+1e-3;wb*=smoothstep(.4,.9,s1/f)+1e-3;}       // seen from neither place: what lies further back is likelier
     col=(a.rgb*wa+b.rgb*wb)/max(wa+wb,1e-20);s=n;
-    if(max(a.a,b.a)<.5){float z;vec4 c=vec4(0);if(more>0)c=hit(c2,d2,e2,m2,p2,r,0.,z);if(more>1&&c.a<.5)c=hit(c3,d3,e3,m3,p3,r,0.,z);      // perhaps a third place sees it: what lies beyond a door one passes
-      if(c.a>.5){col=c.rgb;s=z;}
-      else if(max(s0,s1)>60.&&ov.y>0.){vec2 u=at(normalize(P+r*140.-po));u.y=clamp((u.y-ov.x)/(ov.y-ov.x),.004,.996);col=textureLod(far,u,0.).rgb;}}}   // and behind a window it is the hills
+    if(min(a.a,b.a)<.5){float z;vec4 c=vec4(0);if(more>0){c=hit(c2,d2,e2,m2,p2,r,0.,z);c.rgb*=g.z;}if(more>1&&c.a<.5){c=hit(c3,d3,e3,m3,p3,r,0.,z);c.rgb*=g.w;}      // perhaps a third place sees it: what lies beyond a door one passes, or what stands before the thing that only one of the two sees
+      bool none=max(a.a,b.a)<.5;vec3 X=P+r*z;if(c.a>.5&&(none||z<.9*s&&!(a.a>.5?past(d0,m0,X-p0):past(d1,m1,X-p1)))){col=c.rgb;s=z;}
+      else if(none&&max(s0,s1)>60.&&ov.y>0.){vec2 u=at(normalize(P+r*140.-po));u.y=clamp((u.y-ov.x)/(ov.y-ov.x),.004,.996);col=textureLod(far,u,0.).rgb;}}}   // and behind a window it is the hills
   else{vec2 u=at(r);col=mode==2&&k>=1.?fine(c1,u):fine(c0,u);if(mode==2&&k>0.&&k<1.)col=mix(col,fine(c1,u),k);if(sh>0.)s=1./max(inv(d0,m0,u),1e-4);}
   // rings on the floor where one can go; as soft as a pixel is large there, which is long and narrow where one looks along the floor
   if(sh>0.){vec3 X=P+r*s;if(r.z<-.01&&abs(X.z-fl)<.05+.012*s){s=(fl-P.z)/r.z;X=P+r*s;float g=0.,a=px*s,l=s/max(P.z-fl,.1);vec2 h=r.xy/max(length(r.xy),1e-3);for(int i=0;i<8;i++){if(M[i].z<=0.)continue;vec2 b=X.xy-M[i].xy;float d=length(b),c=dot(b,h)/max(d,1e-3),e=.8*a*sqrt(1.+c*c*(l*l-1.));g=max(g,M[i].z*(smoothstep(e,-e,abs(d-.27)-max(.012,.45*e))+.16*smoothstep(e,-e,d-.27)+.75*smoothstep(e,-e,d-.05)));}col=mix(col,vec3(.96,.93,.89),g*sh);}}
@@ -85,7 +88,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const prog = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(prog, o); }
   gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('shader: ' + gl.getProgramInfoLog(prog)); gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(prog, 'a'), 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['c0', 'c1', 'd0', 'd1', 'e0', 'e1', 'far', 'c2', 'd2', 'e2', 'c3', 'd3', 'e3', 'p0', 'p1', 'p2', 'p3', 'm2', 'm3', 'more', 'po', 'P', 'M', 't', 'ov', 'R', 'k', 'm0', 'm1', 'lat', 'fl', 'sh', 'mode'].map((n) => [n, gl.getUniformLocation(prog, n)])); ['c0', 'c1', 'd0', 'd1', 'e0', 'e1'].forEach((n, i) => gl.uniform1i(U[n], i)); gl.uniform1i(U.far, 7); ['c2', 'd2', 'e2', 'c3', 'd3', 'e3'].forEach((n, i) => gl.uniform1i(U[n], 8 + i)); gl.uniform1f(U.lat, info.lat); gl.uniform1f(U.fl, info.floor);
+  const U = Object.fromEntries(['c0', 'c1', 'd0', 'd1', 'e0', 'e1', 'far', 'c2', 'd2', 'e2', 'c3', 'd3', 'e3', 'p0', 'p1', 'p2', 'p3', 'm2', 'm3', 'more', 'g', 'po', 'P', 'M', 't', 'ov', 'R', 'k', 'm0', 'm1', 'lat', 'fl', 'sh', 'mode'].map((n) => [n, gl.getUniformLocation(prog, n)])); ['c0', 'c1', 'd0', 'd1', 'e0', 'e1'].forEach((n, i) => gl.uniform1i(U[n], i)); gl.uniform1i(U.far, 7); ['c2', 'd2', 'e2', 'c3', 'd3', 'e3'].forEach((n, i) => gl.uniform1i(U[n], 8 + i)); gl.uniform1f(U.lat, info.lat); gl.uniform1f(U.fl, info.floor);
   const texture = (w, h, f, wrap = gl.REPEAT) => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); for (const [a, v] of [[gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f]]) gl.texParameteri(gl.TEXTURE_2D, a, v); return x; };
 
   // ---- the pictures: files are kept as they came; unpacked ones, which are large, only for the places nearby ----
@@ -181,6 +184,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     if (!a?.tex || a.done !== 4) return; b ??= a; const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch), A = maps.get(a.n), B = maps.get(b.n); if (!A?.tex) return;
     [a.tex, b.tex, A.tex, B.tex, A.rough, B.rough].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); }); const H = hills[V.evening ? 1 : 0]?.tex; if (H) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, H); gl.uniform3fv(U.po, [...info.outside.at, info.eye]); } gl.uniform2f(U.ov, ...(H ? info.outside.v : [0, 0])); gl.viewport(0, 0, canvas.width, canvas.height);
     const H2 = mode === 1 && a !== b ? help(a.n, b.n).filter((n) => ready(n)) : []; H2.forEach((n, i) => { const m = maps.get(n); [pic(n).tex, m.tex, m.rough].forEach((x, j) => { gl.activeTexture(gl.TEXTURE8 + i * 3 + j); gl.bindTexture(gl.TEXTURE_2D, x); }); gl.uniform3fv(U[`p${i + 2}`], pos(n)); gl.uniform1f(U[`m${i + 2}`], m.near); }); gl.uniform1i(U.more, H2.length);
+    if (mode === 1) { const ev = info.ev?.[V.evening ? 'evening' : 'day'] || {}, [x, y] = [a.n, b.n].map((n) => ev[n] || 0), to = x + (y - x) * k; gl.uniform4fv(U.g, [0, 1, 2, 3].map((i) => 2 ** ((to - (ev[[a.n, b.n, ...H2][i]] || 0)) / 2.2))); }
     gl.uniform1i(U.mode, mode); gl.uniform1f(U.k, k); gl.uniform3fv(U.P, V.eye); gl.uniform3fv(U.p0, pos(a.n)); gl.uniform3fv(U.p1, pos(b.n)); gl.uniform1f(U.m0, A.near); gl.uniform1f(U.m1, B.near); gl.uniform2f(U.t, V.tx, V.ty);
     gl.uniformMatrix3fv(U.R, false, [cy, -sy, 0, sy * cp, cy * cp, sp, -sy * sp, -cy * sp, cp]); gl.uniform1f(U.sh, moving() || fade ? 0 : V.sh);
     const m = new Float32Array(24); if (V.sh) names.filter((n) => n !== V.at && gap(n, V.at) < 9).sort((x, y) => gap(x, V.at) - gap(y, V.at)).slice(0, 8).forEach((n, i) => m.set([...info.at[n], n === V.over ? 1 : 0.5], i * 3)); gl.uniform3fv(U.M, m); gl.drawArrays(gl.TRIANGLES, 0, 3);

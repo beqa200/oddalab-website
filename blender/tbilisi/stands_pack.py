@@ -41,7 +41,7 @@ def tiles(a):
 def distances(a):
     from encode import depth
     p, out = a; r = os.path.basename(p)[:-4]; z = np.load(p)['z'].astype('f4'); W = z.shape[1]; near = {}; y = (1 / np.clip(wrapped(z), .05, 900)).astype('f4'); y = np.where(y > 1 / 40, y, np.interp(y, [1 / 60, 1 / 40], [1 / 140, 1 / 40]).astype('f4'))      # the town and the sky above it move as one
-    y = cv2.morphologyEx(y, cv2.MORPH_CLOSE, np.ones((13, 13), 'u1'))      # a cord, seen in dots, becomes whole; what shows between the leaves of a plant moves along with the plant
+    K = np.ones((13, 13), 'u1'); c = cv2.morphologyEx(y, cv2.MORPH_CLOSE, K); y = np.where(c > .8 * cv2.dilate(y, np.ones((29, 29), 'u1')), c, y)      # a cord, seen in dots, becomes whole; what shows between the leaves of a plant moves along with the plant. But a gap between two things that are not equally far away, a lamp and the frame of a door, stays a gap
     v = np.clip((y - 1 / 145) * 3400, 0, 255).astype('u1'); m = cv2.medianBlur(v, 31); y = np.where((v < 250) & (m < 250), m / 3400 + 1 / 145, y).astype('f4'); y = 1 / cv2.dilate(y, np.ones((3, 3), 'u1'))      # the soft edge of a leaf belongs to the leaf
     for t, k in (('', 2), ('-s', 4)): v, q = depth(y, None, (W + 2 * PAD) // k, part=.6); near[r + t] = round(q, 6); cv2.imwrite(f'{out}/{r}{t}.webp', v[:, PAD // k:-PAD // k, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 101])
     return near
@@ -52,6 +52,13 @@ def pack(src, out):
         for n, size in ex.map(tiles, [(p, out) for p in J]): r, l = n.rsplit('-', 1); info['light'].setdefault(l, []).append(r); 'l' in size and info['large'].append(n); print(n, {k: v // 1000 for k, v in size.items()}, 'kB', flush=True)
     for l in info['light']:
         if os.path.exists(f'{src}/outside-{l}.jpg'): Image.open(f'{src}/outside-{l}.jpg').save(f'{out}/outside-{l}.avif', quality=58, speed=5); info['outside'] = dict(at=stands.OUTSIDE, v=[round(.5 - math.radians(a) / 2 / LAT, 5) for a in stands.BAND[::-1]])
+    info['ev'] = {l: {r: v for r, v in stands.EV[l].items() if v} for l in stands.LIGHT}      # how much lighter or darker than the rest a place is developed: on the way, the page evens it out
     import helpers; info['help'] = helpers.find(src)                               # who sees what the two ends of a way do not
     json.dump(info, open(f'{out}/places.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in info['light'].items()}, sum(os.path.getsize(p) for p in glob.glob(f'{out}/**/*.*', recursive=True)) // 1000000, 'MB')
-if __name__ == '__main__': dict(develop=develop, pack=pack)[sys.argv[1]](*sys.argv[2:])
+def maps(src, out):
+    """Only the distances again, and what goes with them."""
+    info = json.load(open(f'{out}/places.json'))
+    with ProcessPoolExecutor(4) as ex:
+        for q in ex.map(distances, [(f'{src}/{r}.npz', out) for r in stands.PLACES if os.path.exists(f'{src}/{r}.npz')]): info['near'].update(q)
+    json.dump(info, open(f'{out}/places.json', 'w'), separators=(',', ':'))
+if __name__ == '__main__': dict(develop=develop, pack=pack, maps=maps)[sys.argv[1]](*sys.argv[2:])
