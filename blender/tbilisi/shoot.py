@@ -13,7 +13,7 @@ def distances(f, p):
     """How far away everything is, at five eighths of the size and without the panes of the windows: one clean ray for every point."""
     import bpy; sc = bpy.context.scene; r, c = sc.render, sc.cycles; path = r.filepath; Q = ('samples', 1), ('use_adaptive_sampling', False), ('use_denoising', False), ('filter_width', .01), ('max_bounces', 0); old = [(k, getattr(c, k)) for k, _ in Q]; was = []
     for m in bpy.data.materials:
-        if m.name.split('.')[0] in ('glass', 'tumbler', 'jet'): t = m.node_tree; o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL' and n.is_active_output); was.append((t, o, o.inputs[0].links[0].from_socket)); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], o.inputs[0])
+        if m.name.split('.')[0] in ('glass', 'jet'): t = m.node_tree; o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL' and n.is_active_output); was.append((t, o, o.inputs[0].links[0].from_socket)); t.links.new(t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], o.inputs[0])
     for k, v in Q: setattr(c, k, v)
     r.resolution_x, r.resolution_y = f['w'] * 5 // 8, f['h'] * 5 // 8; r.filepath = p[:-4] + '.part2'; bpy.ops.render.render(write_still=True); q = r.filepath; os.replace(q if os.path.exists(q) else q + '.exr', p[:-4] + '.far')
     for k, v in old: setattr(c, k, v)

@@ -52,6 +52,14 @@ def frame(cam, look):
     F = np.array(look, 'f8') - cam; F /= np.linalg.norm(F); R_ = np.cross(F, (0, 0, 1.)); R_ /= np.linalg.norm(R_); return F, R_, np.cross(R_, F)
 EYE = np.array((66., -302., 0.)); LOOK = np.array((-14., 0., 33.)); EYE[2] = land.z(66., -302.) + .60
 HEAD = (.40, -.105, .012)                                # where the dandelion is, seen from the camera: ahead, to the right, up
+def greener(m, hue=.535, sat=1.04, val=.80):
+    """The photographed grass is late summer's; this is June."""
+    t = m.node_tree
+    if t.nodes.get('june'): return
+    for n in [n for n in t.nodes if n.type == 'TEX_IMAGE' and n.image and 'diff' in n.image.name + n.image.filepath]:
+        L = [l.to_socket for l in n.outputs['Color'].links]; h = t.nodes.new('ShaderNodeHueSaturation'); h.name = 'june'; h.inputs['Hue'].default_value, h.inputs['Saturation'].default_value, h.inputs['Value'].default_value = hue, sat, val; t.links.new(n.outputs['Color'], h.inputs['Color'])
+        for k in L: t.links.new(h.outputs[0], k)
+    print('greener', m.name, bool(t.nodes.get('june')))
 def build(M):
     col = coll('meadow'); clock_mats(M); R = np.random.default_rng(4); F, X, U = frame(EYE, LOOK)
     M['pstem'] = fl.leafmat('flower_stem', '#6d7d43', '#8a9458', .3); M['pleaf'] = fl.leafmat('flower_leaf', '#4b6429', '#87a04c', .4); M['petal'] = fl.leafmat('daisy_petal', '#ebe5d8', '#f7f3ea', .45, .5, .1); M['yolk'] = plain('daisy_core', '#d9a02c', .8, bump=.6)
@@ -59,6 +67,7 @@ def build(M):
     seeds = seeds_(M)[:4]; p = EYE + F * HEAD[0] + X * HEAD[1] + U * HEAD[2]; g = lambda q: np.array((q[0], q[1], land.z(q[0], q[1]))); clock(M, 'hero', p, g(p + X * -.03 - F * .02), 1.30, 138, col, seeds, k=3); M['hero'] = p
     for i, (a, b, c, s) in enumerate(((1.05, .30, -.13, 1.), (1.6, -.78, -.26, 1.), (1.9, .86, -.30, .95), (2.4, .12, -.42, 1.), (3.1, -1.1, -.52, 1.05), (3.3, 1.55, -.55, 1.), (4.2, .5, -.8, 1.))): q = EYE + F * a + X * b; h = land.z(q[0], q[1]); q[2] = max(q[2] + c, h + .22); q[2] = min(q[2], h + .42); clock(M, f'clock{i}', q, g(q + R.normal(0, .02, 3)), s, 130, col, seeds, lost=.35 if i == 4 else 0, k=10 + i)
     gm = lambda a, n: center(model(a, [n])); tall = [gm('grass_medium_01', f'grass_medium_01_tall_{k}_LOD0') for k in 'abc'] + [gm('grass_medium_02', f'grass_medium_02_{k}') for k in 'cde']; low = [gm('grass_medium_02', f'grass_medium_02_{k}') for k in 'ab'] + [fl.tuft(f'sward{i}', 20 + i, [g1, g1, g2], 70, .11 + .03 * i, .08, .0017, .06) for i in range(2)]; fine = [fl.tuft(f'bent{i}', i, [g1, g2, g1, g3][: 3 + i % 2], 46, .26 + .05 * i, .13, .0013, .05, (ear, .16, .05)) for i in range(3)]; dry = [fl.tuft(f'straw{i}', 30 + i, [g3, g3, g2], 34, .34 + .05 * i, .13, .0011, .04, (ear, .5, .06)) for i in range(2)]; dai = [daisy(M, f'daisy{i}', i, .19) for i in range(3)]
+    for m in {s.material for c in tall + low[:2] for o in c.all_objects for s in o.material_slots if s.material}: greener(m)
     dn = [center(model('dandelion_01', [f'dandelion_01_{k}_LOD0'])) for k in 'abc']; kinds = tall + low + fine + dry + dai + dn; w = np.array([.09, .09, .09, .10, .09, .08, .08, .08, .07, .06, .05, .05, .04, .012, .010, .007, .006, .005, .008, .007, .007]); w /= w.sum(); TALL = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14]; LOW = [6, 7, 8, 9]
     # the nearer, the denser; a clear lane from the lens to the dandelion and to the complex
     n = 60000; d = .45 * (75 / .45) ** (R.random(n) ** .86); a = R.uniform(-.80, .80, n); f2, x2 = F[:2] / np.linalg.norm(F[:2]), X[:2]; q = EYE[:2] + (d * np.cos(a))[:, None] * f2 + (d * np.sin(a))[:, None] * x2; pk = R.choice(len(kinds), n, p=w); sc = R.uniform(.75, 1.2, n); hz = land.height(q[:, 0], q[:, 1])

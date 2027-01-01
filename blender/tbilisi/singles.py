@@ -21,8 +21,8 @@ def captions(src, out):
     import numpy as np; from PIL import Image
     os.makedirs(out, exist_ok=True)
     for q in json.load(open(HERE + '/film.json'))['sets']:
-        k = q['kind'][0]; S = fl.steps(q['n'], k == 't')
-        for n, s in SCENES.items(): im = Image.open(f'{src}/{k}{int(np.abs(S - s).argmin()):04d}.jpg').convert('RGB'); im.resize((2000, 1125) if k == 'w' else (900, 1600), Image.LANCZOS).save(f'{out}/{n}{"" if k == "w" else "-m"}.jpg', quality=82, optimize=True, progressive=True)
+        k = q['kind'][0]; I = np.array(fl.kept(q['kind'], q['n'])); S = fl.steps(q['n'], k == 't')[I]
+        for n, s in SCENES.items(): im = Image.open(f'{src}/{k}{int(I[np.abs(S - s).argmin()]):04d}.jpg').convert('RGB'); im.resize((2000, 1125) if k == 'w' else (900, 1600), Image.LANCZOS).save(f'{out}/{n}{"" if k == "w" else "-m"}.jpg', quality=82, optimize=True, progressive=True)
 def develop(src, out):
     import look; from PIL import Image
     L = {f['name']: f for f in pictures()}; os.makedirs(out, exist_ok=True)
@@ -31,7 +31,7 @@ def develop(src, out):
         if not os.path.exists(p): continue
         f = json.load(open(p[:-4] + '.json')); rgb, z, mist, _ = look.post.read(p); x = look.develop(rgb, z, mist, f, None, None, **L[n]['look_']); Image.fromarray((x * 255 + .5).astype('u1')).save(f'{out}/{n}.jpg', quality=84, optimize=True, progressive=True); print(n, x.shape[1::-1])
 def floors(out):
-    """The outline of every storey of the house, along its walls and balconies, in the picture that the floor selector shows: 0 is the ground floor with its arches."""
+    """The outline of every storey of the house, along its walls and balconies, in the picture that the floor selector shows: 0 is the ground floor with the shops."""
     import numpy as np, re; src = open(HERE + '/quarter.py').read(); plan = eval(re.search(r"\n    a=(\(.*?\)),\n", src).group(1)); H, H0, W = (float(re.search(r'^H, H0, W, CEIL = ([\d.]+), ([\d.]+), ([\d.]+)', open(HERE + '/base.py').read(), re.M).group(i)) for i in (1, 2, 3)); n = int(re.search(r"A_ = dict\(name='a', nx=7, ny=5, n=(\d+)", src).group(1)); R = {}
     def run(i):
         """From the north-west corner round to the south-east one, as the eye in the yard sees it."""

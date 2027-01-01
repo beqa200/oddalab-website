@@ -13,6 +13,6 @@ else:
     import flight; i = int(sys.argv[1]); os.makedirs(sys.argv[2], exist_ok=True); A = {}
     for kind, s in sets.items():
         w, h = (int(v) for v in s['size'].split('x')); tall = 'tall' in kind
-        A[kind] = [dict(name=f'{"y" if tall else "x"}{round(q * 100):04d}', **flight.frame(q, tall, w, h, s['spp'])) for q in s['steps']] if 'steps' in s else flight.frames(s['n'], tall, w, h, s['spp'])
+        A[kind] = [dict(name=f'{"y" if tall else "x"}{round(q * 100):04d}', **flight.frame(q, tall, w, h, s['spp'])) for q in s['steps']] if 'steps' in s else [F for L in [flight.frames(s['n'], tall, w, h, s['spp'])] for F in ([L[i] for i in flight.kept(kind, s['n'])] if s.get('kept') else L)]
     for k, o in enumerate(S['order']):
         kind, _, share = o.partition(' '); a, b = (int(v) for v in (share or '0/1').split('/')); L = A[kind][a::b][i::S['jobs']]; json.dump(L, open(f'{sys.argv[2]}/{k:02d}-{kind}.json', 'w')); print(o, len(L), 'pictures')

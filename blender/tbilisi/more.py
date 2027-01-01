@@ -1,7 +1,7 @@
 """What only someone who walks through the home by himself gets to see, because the film never looks there: pictures on the walls behind the camera,
 a console with a lamp, a child's drawings, lamps on the balconies, and the lamp to the light in the middle of the bedroom. build.py adds it when walk.json is rendered."""
 from base import *
-import land, green
+import land
 from home import *
 import home as hm, interior as it, props as pr, rooms as rm
 def build(M):
@@ -30,7 +30,3 @@ def build(M):
         q = rm.lamps(M, 'porch')
         for x in (-22.55, -19.35, -8.75): rm.globe(m, q, x, -.98, F + 2.86, .10, F + 3.20); light('POINT', (x, -.98, F + 2.86), 11, '#ffdcb4', .10, name='porch_lamp')
     m.make('home_more', col)
-    # the hill where the film begins is kept bare for the camera; seen from the balconies it is a wood with glades, like the slopes beside it
-    R = np.random.default_rng(77); x0, y0 = land.CAM; q = np.c_[R.uniform(x0 - 90, x0 + 90, 2600), R.uniform(y0 - 90, y0 + 90, 2600)]; bare = np.hypot(q[:, 0] - 66, q[:, 1] + 302) < 76; bare |= (q[:, 0] > 18) & (q[:, 0] < 120) & (q[:, 1] > -302) & (q[:, 1] < -226)
-    q = q[bare & (land.fbm(q[:, 0], q[:, 1], .021, 4) + R.normal(0, .22, len(q)) > -.06)]; G = green.kinds(M)['mid']; K = [G[k] for k in ('oakA', 'oakB', 'limeA', 'limeB', 'mapleA', 'mapleB', 'fira', 'firb')]; pk = R.choice(8, len(q), p=[.16, .15, .16, .15, .13, .11, .07, .07])
-    scatter('glade', K, np.c_[q, land.height(q[:, 0], q[:, 1]) - .15], np.c_[R.normal(0, .03, (len(q), 2)), R.uniform(0, 6.28, len(q))], R.uniform(.4, .95, len(q)), pk, col); print('trees on the hill', len(q))

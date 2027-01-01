@@ -29,16 +29,34 @@ def press(src, kind, N):
     def one(n):
         todo = [(z, v, p, cap) for z, v, p, cap in ((small, qs, webp(n, c), .10), (large, ql, webp(n, C), .125)) if not os.path.exists(p) or os.path.getmtime(p) < os.path.getmtime(n)]
         if not todo: return
-        im = Image.open(n).convert('RGB'); s = f'{src}/sky/{os.path.basename(n)[:-4]}.png'
-        if os.path.exists(s): im.putalpha(Image.open(s).point(lambda v: 128 + v // 2))              # never below one half, so that no browser loses the colour under it
+        im = Image.open(n).convert('RGB')
         for z, v, p, cap in todo:
             x = im if im.size == z else im.resize(z, Image.LANCZOS)
             for v in (v, v - 10, v - 20):
-                x.save(p + '.tmp', 'WEBP', quality=v, method=4, exact=True, alpha_quality=90)
+                x.save(p + '.tmp', 'WEBP', quality=v, method=4)
                 if os.path.getsize(p + '.tmp') <= z[0] * z[1] * cap: break              # leaves everywhere: nobody sees the difference, and the line does
             os.rename(p + '.tmp', p)
     with ThreadPoolExecutor(4) as ex: list(ex.map(one, N))
-def encode(src, out, every='wide=1,tall=1', maps=''):
+# The video of the movement: large where the screen shows it, smaller for a slow line. Every EIGHTH picture stands for itself, so that any place is reached at once, forwards and back
+EIGHTH = 8; TAPE = dict(wide=[('v', (2560, 1440), 24), ('u', (1920, 1080), 24)], tall=[('t', (1080, 1920), 25)])
+def tape(N, out, d, size, crf, codec='h264'):
+    """The pictures N as a video in a few files: the first holds the keys, the others four groups each. What the player needs to know about it."""
+    import subprocess; L = f'{out}/{d}.txt'; open(L, 'w').write(''.join(f"file '{os.path.abspath(n)}'\n" for n in N)); raw = f'{out}/{d}.{"h264" if codec == "h264" else "ivf"}'; E = EIGHTH
+    how = ['-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-aq-mode', '3', '-bf', '0', '-sc_threshold', '0', '-f', 'h264'] if codec == 'h264' else ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', str(crf + 13), '-auto-alt-ref', '0', '-lag-in-frames', '0', '-deadline', 'realtime', '-cpu-used', '7', '-row-mt', '1']      # the second one only for browsers in which the page is checked
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-r', '30', '-f', 'concat', '-safe', '0', '-i', L, '-vf', f'scale={size[0]}:{size[1]}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p', *how[:-2 if codec == 'h264' else None], '-g', str(E), '-keyint_min', str(E), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-color_range', 'tv', *(['-f', 'h264'] if codec == 'h264' else []), raw], check=True)
+    P = json.loads(subprocess.run(['ffprobe', '-v', 'error', *(['-f', 'h264'] if codec == 'h264' else []), '-show_packets', '-of', 'json', raw], check=True, capture_output=True).stdout)['packets']; B = open(raw, 'rb').read(); C, o = [], 0
+    for q in P: z = int(q['size']); o = o if codec == 'h264' else int(q['pos']) + 12; C.append(B[o:o + z]); o += z             # in an ivf file each picture has a head of twelve bytes
+    assert len(C) == len(N) and all(('K' in q['flags']) == (i % E == 0) for i, q in enumerate(P)), (len(C), len(N)); k = B.find(b'\x00\x00\x01\x67') + 4; name = 'avc1.' + B[k:k + 3].hex() if codec == 'h264' else 'vp09.00.50.08'
+    os.makedirs(f'{out}/{d}', exist_ok=True); [os.remove(p) for p in glob.glob(f'{out}/{d}/*.bin')]; rest = [i for i in range(len(C)) if i % E]; packs = []
+    for j, part in enumerate([list(range(0, len(C), E))] + [rest[a:a + 28] for a in range(0, len(rest), 28)]): open(f'{out}/{d}/{j:02d}.bin', 'wb').write(b''.join(C[i] for i in part)); packs.append([[i, len(C[i])] for i in part])
+    os.remove(raw); os.remove(L); print('video', d, name, round(sum(map(len, C)) / 1e6, 1), 'MB'); return dict(dir=d, codec=name, size=list(size), every=E, packs=packs)
+def letters(src, N, steps, out, d, size):
+    """Where the sky is in the first pictures, for the letters that stand in it."""
+    t = f'{src}/{d}'; os.makedirs(t, exist_ok=True); L = {}
+    for i, n in enumerate(N):
+        if steps[i] < TITLE: p = f'{t}/f{i:03d}.webp'; Image.open(f'{src}/sky/{os.path.basename(n)[:-4]}.png').convert('L').resize(size, Image.LANCZOS).convert('RGB').save(p, 'WEBP', quality=72, method=6); L[i] = p
+    os.makedirs(f'{out}/{d}', exist_ok=True); open(f'{out}/{d}/00.bin', 'wb').write(b''.join(open(p, 'rb').read() for p in L.values())); l = [[i, os.path.getsize(p)] for i, p in L.items()]; b = sum(x for _, x in l); print('letters', d, len(l), 'pictures', b // 1000, 'kB'); return dict(dir=d, list=l, bytes=b)
+def encode(src, out, every='wide=1,tall=1', maps='', codec='h264'):
     """every: wide=4 takes every fourth picture, for a first look while the others are still being rendered. maps: the folder of between.py, made with the same steps."""
     import flight; import film_pack as fp; os.makedirs(out, exist_ok=True); info = json.load(open(f'{out}/film.json')) if os.path.exists(f'{out}/film.json') else {}; E = {k: int(v) for k, v in (q.split('=') for q in every.split(','))}
     for q in SETS:
@@ -49,11 +67,11 @@ def encode(src, out, every='wide=1,tall=1', maps=''):
         for i, n in enumerate(N): shutil.copyfile(webp(n, C), f'{out}/{D}/f{i:03d}.webp')
         z = (1920, 1080) if kind == 'wide' else (900, 1600); Image.open(N[0]).convert('RGB').resize(z, Image.LANCZOS).save(f'{out}/first-{kind}.jpg', quality=84, optimize=True, progressive=True)
         a = Image.open(f'{src}/sky/{os.path.basename(N[0])[:-4]}.png').resize(z, Image.LANCZOS).point(lambda v: 255 - v); m = Image.new('RGBA', z, (0, 0, 0, 0)); m.putalpha(a); m.save(f'{out}/front-{kind}.webp', quality=50, method=6, alpha_quality=85)
-        fl = fp.flow(N, f'{out}/flow-{kind}.webp', *((160, 90, 24) if kind == 'wide' else (90, 160, 24))); fl['bytes'] = os.path.getsize(f'{out}/flow-{kind}.webp'); steps = flight.steps(q['n'], kind == 'tall'); mb = lambda g: round(sum(os.path.getsize(p) for p in glob.glob(g)) / 1e6, 1)
+        fl = fp.flow(N, f'{out}/flow-{kind}.webp', *((160, 90, 24) if kind == 'wide' else (90, 160, 24))); fl['bytes'] = os.path.getsize(f'{out}/flow-{kind}.webp'); steps = flight.steps(q['n'], kind == 'tall'); tapes = [tape(N, out, *a, codec) for a in TAPE[kind]] if e == 1 or codec != 'h264' else None; air = letters(src, N, [steps[i] for i in I], out, 'sky-' + d, (960, 540) if kind == 'wide' else (540, 960)); mb = lambda g: round(sum(os.path.getsize(p) for p in glob.glob(g)) / 1e6, 1)
         g = 'm' if kind == 'wide' else 'n'
         import between; t = f'{src}/maps-{g}'; go = between.pack(maps, k, I, t, .4 if e > 1 else .2) if maps else None
         if go: go['packs'] = fp.bundle(sorted(glob.glob(f'{t}/f*.webp')), f'{out}/{g}'); print('exact steps', sum(v > 0 for v in go['most']), 'of', len(N) - 1, mb(f'{t}/f*.webp'), 'MB')
-        info[kind] = dict(frames=len(N), small=dict(dir=d, size=list(small), packs=fp.bundle({i: webp(n, c) for i, n in enumerate(N)}, f'{out}/{d}')), moves=go, size=list(large), marks={}, steps=[round(float(steps[i]), 3) for i in I], flow=fl)
+        info[kind] = dict(frames=len(N), small=dict(dir=d, size=list(small), packs=fp.bundle({i: webp(n, c) for i, n in enumerate(N)}, f'{out}/{d}')), moves=go, size=list(large), tape=tapes, sky=air, marks={}, steps=[round(float(steps[i]), 3) for i in I], flow=fl)
         print(kind, len(N), 'pictures, small', mb(f'{out}/{d}/*.bin'), 'MB, large', mb(f'{out}/{D}/f*.webp'), 'MB, largest step', max(fl['most']), 'flow', fl['bytes'] // 1000, 'kB')
     info['end'] = flight.END; info['caps'] = {k: list(v) for k, v in flight.CAPS.items()}; json.dump(info, open(f'{out}/film.json', 'w'), separators=(',', ':'))
 if __name__ == '__main__': dict(develop=develop, encode=encode, press=lambda src: [press(src, k, sorted(glob.glob(f'{src}/{k[0]}[0-9]*.jpg'))) for k in SMALL])[sys.argv[1]](*sys.argv[2:])

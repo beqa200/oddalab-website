@@ -9,7 +9,7 @@ M = materials(); info = {}
 if 'q' in parts: import quarter; info = quarter.build(M); say('quarter')
 if 'l' in parts: import land; land.build(M); say('land')
 if 'y' in parts: import yard; yard.build(M, info); say('yard')
-if 't' in parts: import city; city.build(M); say('city')
+if 't' in parts: import city; city.OPEN = 'w' not in parts; city.build(M); say('city')
 if 'h' in parts: import home; home.build(M); say('home')
 if 'w' in parts: import more; more.build(M); say('more')
 if 'd' in parts: import meadow; meadow.build(M); say('meadow')
