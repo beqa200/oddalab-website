@@ -25,7 +25,7 @@ export async function play({ base, LAST, CAPS, TITLE, place }) {
   }
   function measure() { S.vw = stage.clientWidth || root.clientWidth; S.vh = stage.clientHeight; section.style.height = `${Math.round((LAST + 2) * S.vh)}px`; top = site.getBoundingClientRect().top + scrollY; if (reel) { size(); words(); } wake(); }
   function size() {
-    const k = Math.min(devicePixelRatio || 1, 2), most = reel.kind === 'tall' ? 1300 : 3456, w = Math.round(Math.min(S.vw * k, most) * S.scale), h = Math.round(w * S.vh / S.vw), c = reel.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const k = Math.min(devicePixelRatio || 1, 2), most = reel.kind === 'tall' ? 1300 : 2880, w = Math.round(Math.min(S.vw * k, most) * S.scale), h = Math.round(w * S.vh / S.vw), c = reel.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     reel.choose(Math.max(S.vw, S.vh * reel.size[0] / reel.size[1]) * k);
   }
   // the title as a picture for the sky behind the towers, drawn exactly where the page has it
