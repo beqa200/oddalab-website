@@ -86,7 +86,7 @@ def leaf(m, M, hinge, ang, w, h, sg=1):
     co, si = math.cos(ang), math.sin(ang)
     def b(u0, u1, z0, z1, d0=-.02, d1=.02, mt='oakd'):
         V = [(hinge[0] + u * co - d * si, hinge[1] + u * si + d * co, F + z) for z in (z0, z1) for u, d in ((u0, d0), (u1, d0), (u1, d1), (u0, d1))]; L_ = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]; m.add(V, L_, [[(V[i][2] if k > 1 else 0, (u0, u1, u1, u0)[i % 4] if k in (2, 4) else (d0, d0, d1, d1)[i % 4]) for i in f] for k, f in enumerate(L_)], M[mt])
-    s = .10; b(0, s, 0.01, h); b(w - s, w, 0.01, h); b(s, w - s, .01, .16); b(s, w - s, .78, .90); b(s, w - s, h - s, h); b(s + .01, w - s - .01, .16, .78, -.010, .010); b(s + .06, w - s - .06, .24, .70, -.018, .018); b(w / 2 - .014, w / 2 + .014, .90, h - s, -.014, .014)
+    s = .10; b(0, s, 0.01, h); b(w - s, w, 0.01, h); b(s, w - s, .01, .16); b(s, w - s, .78, .90); b(s, w - s, h - s, h); b(s - .004, w - s + .004, .155, .785, -.010, .010); b(s + .06, w - s - .06, .24, .70, -.018, .018); b(w / 2 - .014, w / 2 + .014, .90, h - s, -.014, .014)
     for z in (1.42, 1.94): b(s, w - s, z - .014, z + .014, -.014, .014)
     V = [(hinge[0] + u * co, hinge[1] + u * si, F + z) for u, z in ((s, .9), (w - s, .9), (w - s, h - s), (s, h - s))]; m.add(V, [(0, 1, 2, 3)], [[(0, 0)] * 4], M['glass']); q = w - .05; m.tube([(hinge[0] + q * co - d * si, hinge[1] + q * si + d * co, F + 1.05) for d in (-.06, .06)], .008, M['brass'], 8)
     for d in (-.055, .055): m.tube([(hinge[0] + (q - u) * co - d * si, hinge[1] + (q - u) * si + d * co, F + 1.05) for u in (0, .11)], .008, M['brass'], 8)
@@ -159,7 +159,7 @@ def build(M):
     if 'wine' not in M: yd.things(M)
     materials(M); [M.__setitem__(f'bk{i}', cloth(f'book{i}', c, 'linen', .2, .3, sheen=0)) for i, c in enumerate(('#5b2a22', '#2f3a34', '#c7b592', '#28304a', '#8a5a2c', '#6d6353'))]; M['runner'] = cloth('runner', '#d6c8ae', 'linen', .25, .8); M['ear'] = yd.fl.leafmat('dry_ear', '#b99a62', '#dcc593', .4)
     import rooms as rm; rm.materials(M); col = coll('home'); m = M3()
-    with rm.Room('living'): S, W_, line = shell(m, M); boards(col, 'parquet', X0 - .02, Y0 - .06, X1, 7.02); living(m, rm.lamps(M, 'living'), S, W_, col)
+    with rm.Room('living'): S, W_, line = shell(m, M); boards(col, 'parquet', X0 - .02, Y0 - .06, X1, 7.03); living(m, rm.lamps(M, 'living'), S, W_, col)
     rm.shell(m, M, col, S, W_, line)
     with rm.Room('kitchen'): rm.kitchen(m, rm.lamps(M, 'kitchen'), W_, col)
     with rm.Room('hall'): rm.hall(m, rm.lamps(M, 'hall'), col)

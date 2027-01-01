@@ -67,8 +67,9 @@ def shell(m, M, col, S, W_, line):
         for i in range(3): y = 5.20 + i * .575; q = sorted((x - sg * .002, x - sg * .022)); m.box((q[0], y, F + .08), (q[1], y + .565, F + 2.42), M['walnut'], .004); m.tube([(x - sg * .045, y + (.05 if i % 2 else .515), z) for z in (F + 1.0, F + 1.28)], .006, M['brass'], 8)
     m.bx((X0 - .3, Y0 - .1, C), (BX1 + .3, KY1 + .2, C + .1), M['ceil'])
     # floors
-    boards(col, 'parquet_hall', HX0 - .15, 6.94, HX1, HY1, seed=9); boards(col, 'parquet_child', CX0, Y0 - .06, CX1, 6.96, seed=11); boards(col, 'parquet_bed', BX0, Y0 - .06, BX1, BY1 + .06, seed=8); boards(col, 'parquet_way', PX0, BY1 + .06, PX1, 6.95, seed=13)
-    m.add([(X0 - .1, KY0 - .14, F), (KX1 + .03, KY0 - .14, F), (KX1 + .03, KY1, F), (X0 - .1, KY1, F)], [(0, 1, 2, 3)], [[(x, y) for x, y in ((0, 0), (KX1 - X0 + .13, 0), (KX1 - X0 + .13, KY1 - KY0 + .14), (0, KY1 - KY0 + .14))]], M['tiles'])
+    boards(col, 'parquet_hall', -13.33, 7.02, HX1, HY1, seed=9); boards(col, 'parquet_child', CX0, Y0 - .06, CX1, 7.02, seed=11); boards(col, 'parquet_bed', BX0, Y0 - .06, BX1, BY1 + .06, seed=8); boards(col, 'parquet_way', PX0, BY1 + .06, PX1, 7.02, seed=13)
+    for a, b, c, d in ((-18.45, 7.03, -17.05, 7.03), (-13.33, 7.26, -13.33, 8.54), (-12.85, 7.02, -11.65, 7.02), (PX0, 7.02, PX1, 7.02), (PX0, BY1 + .06, PX1, BY1 + .06)): m.bx((a - .011, b - .011, F - .01) if a == c else (a, b - .011, F - .01), (c + .011, d, F + .0016) if a == c else (c, d + .011, F + .0016), M['brass'])      # a strip of brass where two floors meet in a door
+    m.add([(X0 - .1, 7.03, F), (-13.33, 7.03, F), (-13.33, KY1, F), (X0 - .1, KY1, F)], [(0, 1, 2, 3)], [[(x, y) for x, y in ((0, 0), (-13.23 - X0, 0), (-13.23 - X0, KY1 - 7.03), (0, KY1 - 7.03))]], M['tiles'])
 SHELF = ('plates', 'bowls', 'white', 'glasses', 'tea', 'brass', 'books', 'plant', 'vase')
 def kitchen(m, M, W_, col):
     n_ = 0; r = np.random.default_rng(21); K = M['front']; yb = KY1                      # the back of the units

@@ -1,1 +1,1 @@
-{"tag": "tbilisi-june2", "jobs": 19, "order": ["wide 0/4", "tall 0/2", "wide 2/4", "wide 1/4", "wide 3/4", "tall 1/2"], "sets": [{"kind": "wide", "n": 960, "size": "2560x1440", "spp": 20, "kept": 1}, {"kind": "tall", "n": 520, "size": "1080x1920", "spp": 20, "kept": 1}], "build": "qlythd"}
+{"tag": "tbilisi-june3", "jobs": 19, "order": ["wide 0/4", "tall 0/2", "wide 2/4", "wide 1/4", "wide 3/4", "tall 1/2"], "sets": [{"kind": "wide", "n": 960, "size": "2560x1440", "spp": 20, "kept": 1}, {"kind": "tall", "n": 520, "size": "1080x1920", "spp": 20, "kept": 1}], "build": "qlythd"}

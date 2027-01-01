@@ -73,7 +73,7 @@ def materials():
     M['slab'] = plaster('slab', '#d9d0c1', .16); M['conc'] = plaster('concrete', '#a9a196', .3, bump=.5); M['dark'] = plain('frame_dark', '#2a2522', .42, .75); M['rail'] = plain('rail_iron', '#26231f', .45, .8)
     M['timber'] = wood('timber', tint='#b59a80', val=.74, sat=.62); M['timberd'] = wood('timber_dark', 'smoked_walnut_veneer', '#b39a82', 1.1, .62, .95); M['soffit'] = wood('soffit', tint='#c9ab8a', val=.9, sat=.7, rot=math.pi / 2)
     M['zinc'] = plain('zinc', '#8d8b86', .45, .7); M['roofing'] = pbr('roof_felt', 'bitumen', (3, 3), val=1.5, sat=.5); M['gravel'] = pbr('roof_gravel', 'gravel_floor_02', (1.7, 1.7), val=1.0, sat=.7, nrm=1.2)
-    M['rooms'] = cx.roomglass('rooms', .46, 5.0, CEIL, 5.4, 1.0, f0=.085, curtain_=.45); M['rooms2'] = cx.roomglass('rooms_city', .36, 3.4, 2.7, 4.2, .85, f0=.08, curtain_=.6); M['shop'] = cx.roomglass('shops', .96, 7.0, 3.9, 6.5, 1.6, curtain_=0, f0=.06)
+    M['rooms'] = cx.roomglass('rooms', .46, 5.0, CEIL, 5.4, 1.0, f0=.085, curtain_=.45); M['roomsc'] = cx.roomglass('rooms_curtains', 1., 5.0, CEIL, 5.4, .8, f0=.07, curtain_=2.); M['rooms2'] = cx.roomglass('rooms_city', .36, 3.4, 2.7, 4.2, .85, f0=.08, curtain_=.6); M['shop'] = cx.roomglass('shops', .96, 7.0, 3.9, 6.5, 1.6, curtain_=0, f0=.06)
     M['glass'] = glass(); M['strip'] = emit('strip', '#ffdcb0', 12); M['strip']['lamp'] = 12.; M['bulb'] = emit('bulb', '#ffe2b8', 10); M['bulb']['lamp'] = 10.
     for k in ('strip', 'bulb'): M[k].cycles.emission_sampling = 'NONE'
     M['tin'] = tin('tin', ['#8f8b84', '#6f5140', '#a29d94', '#7b3b2c', '#8a8378', '#5f6a5c', '#b0a99d', '#7a5a45'], .5); M['cone'] = tin('cone_roof', ['#76705f'], .1, .5)
