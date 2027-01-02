@@ -120,7 +120,7 @@ export class Reel {
     this.around(p, v); const i = Math.min(Math.floor(p), this.n - 2), f = clamp(p - i), A = this.pic(i), B = this.pic(i + 1), cut = this.cut(lean), way = this.way; let ok = false;
     if (A && B) { const m = this.near.get(i); this.glass.draw(i, A, i + 1, B, f, cut, title, m, m ? this.go.most[i - this.go.from] : 0, this.go?.cuts); this.seen = new Map([[i, +(A === this.fine.get(i))], [i + 1, +(B === this.fine.get(i + 1))]]); ok = true; } else { const near = f < 0.5 ? this.best(i, -1) : this.best(i + 1, 1), j = near >= 0 ? near : Math.max(this.best(i, -1), this.best(i + 1, 1)); if (j >= 0) { const b = this.pic(j); this.glass.draw(j, b, j, b, 0, cut, title); this.seen = new Map([[j, +(b === this.fine.get(j))]]); ok = true; } }
     const first = way > 0 ? i + 2 : i - 1; if (ok) this.glass.ahead([first, first + way].map((j) => [j, this.pic(j)]), [i + way, i + 2 * way].map((j) => [j, this.near.get(j)]));
-    const rests = this.speed < 1; if (this.next >= 0 && (rests || !this.glass.fresh)) this.feed(this.next, Math.ceil(this.size[1] / (rests ? 4 : 7))); this.feeding = this.next >= 0; return ok;
+    const rests = this.speed < 1; if (this.next >= 0 && (rests || !this.glass.fresh)) this.feed(this.next, Math.ceil(this.size[1] / (rests ? 4 : 7))); this.feeding = this.next >= 0 || this.speed >= 1; return ok;      // it goes on drawing until the speed is down too: what is unpacked next depends on it
   }
   stop() { this.stopped = true; for (const m of [this.open, this.fine, this.near]) for (const b of m.values()) b?.close(); this.tape?.stop(); this.tape = null; this.parts = []; this.open = new Map(); this.fine = new Map(); this.near = new Map(); this.glass.lose(); }
 }
