@@ -22,17 +22,30 @@ def drawing():
 def looks(l):
     """How the panoramas are developed: as the film is, without darker corners, and all of them the same, because the eye sees several of them at once."""
     L = LIGHT[l][0]; return dict(ev=L['ev'], con=L['con'], sat=L['sat'], hz=L['hz'], airk=L['airk'], dusk=L['dusk'], wb=[L['wr'], 1, L['wb']], vig=0, spread=1 / 6, fine=.8)
-def one(r, l, lon=(-math.pi, math.pi), w=1280, h=480, spp=16, name=None):
-    L, on = LIGHT[l]; p = (*PLACES[r], Z); g = fl.frame(15.)
-    return {**g, **dict(name=name or f'{r}-{l}', s=15., pano=1, lon=lon, lat=(-LAT, LAT), pos=p, rot=[[*R[i], p[i]] for i in range(3)] + [[0, 0, 0, 1]], fov=90, w=w, h=h, spp=spp, on=on, inner=L['inner'] / L['lamps'],
+# The town behind the windows, seen from in front of them, where no glass and no railing is in the way: half a panorama each, two slices from the one that is named
+TOWN = dict(west=((-27.6, 5.0), 0), south=((-14.5, -4.2), 3))
+def one(r, l, lon=(-math.pi, math.pi), w=1280, h=480, spp=16, name=None, lat=(-LAT, LAT)):
+    L, on = LIGHT[l]; p = (*(PLACES.get(r) or TOWN[r][0]), Z); g = fl.frame(15.)
+    return {**g, **dict(name=name or f'{r}-{l}', s=15., pano=1, lon=lon, lat=lat, pos=p, rot=[[*R[i], p[i]] for i in range(3)] + [[0, 0, 0, 1]], fov=90, w=w, h=h, spp=spp, on=on, inner=L['inner'] / L['lamps'],
                     az=L['az'], elev=L['elev'], sun=L['sun'], warm=L['warm'], skygain=L['skygain'], skyrot=L['skyrot'], skysat=L['skysat'], skytint=[L['tr'], L['tg'], L['tb']], burn=L['burn'], lamps=L['lamps'], rooms=L['rooms'],
                     look_=looks(l))}
-def pictures(width=8192, spp=24, only=None):
+def pictures(width=8192, spp=24):
     """The slices of every place and light. Those of sunset also say how far away everything is, without the panes of the windows."""
-    e, out = OVER / width * 2 * math.pi, []
+    e, out, a = OVER / width * 2 * math.pi, [], 2 * math.pi / SLICES
     for l in LIGHT:
-        for r in PLACES:
-            if only and f'{r}-{l}' not in only: continue
-            for i in range(SLICES): a = 2 * math.pi / SLICES; out.append({**one(r, l, (-math.pi + i * a - e, -math.pi + (i + 1) * a + e), width // SLICES + 2 * OVER, width * 3 // 8, spp, f'{r}-{l}.{i}'), 'far': l == 'day'})
+        for r in (*PLACES, *TOWN):
+            for k in range(2 if r in TOWN else SLICES): i = (TOWN[r][1] + k) % SLICES if r in TOWN else k; out.append({**one(r, l, (-math.pi + i * a - e, -math.pi + (i + 1) * a + e), width // SLICES + 2 * OVER, width * 3 // 8, spp, f'{r}-{l}.{k}'), 'far': l == 'day'})
+    return out
+# what was put right after the panoramas had been made, a box in the room each. Only the part of every panorama where one sees it is rendered again, and stands_pack.py lays it over the old one
+MENDED = dict(cabinet=((-16.95, 6.32, F - .01), (-14.30, 7.06, F + .74)))
+def part(r, what, width=8192):
+    """Where a mended thing is in the panorama of a place: x0, y0, x1, y1 in its pixels."""
+    import numpy as np; lo, hi = np.array(MENDED[what]); g = np.stack(np.meshgrid(*(np.linspace(a, b, 24) for a, b in zip(lo, hi)), indexing='ij'), -1).reshape(-1, 3) - (*PLACES[r], Z)
+    lon = np.arctan2(g[:, 0], g[:, 1]); mid = math.atan2(*((lo + hi) / 2 - (*PLACES[r], Z))[:2]); lon = mid + (lon - mid + math.pi) % (2 * math.pi) - math.pi; u = (lon / 2 / math.pi + .5) * width; v = (.5 - np.arcsin(g[:, 2] / np.linalg.norm(g, axis=1)) / 2 / LAT) * width * 3 / 8
+    return max(int(u.min() - 24) // 8 * 8, 0), max(int(v.min() - 24) // 8 * 8, 0), min(-int(-u.max() - 24) // 8 * 8, width), min(-int(-v.max() - 24) // 8 * 8, width * 3 // 8)
+def parts(what, places, width=8192, spp=24):
+    out = []
+    for l in LIGHT:
+        for r in places: x0, y0, x1, y1 = part(r, what, width); q = 2 * math.pi / width; out.append({**one(r, l, (-math.pi + x0 * q, -math.pi + x1 * q), x1 - x0, y1 - y0, spp, f'{r}-{l}.{what}', (LAT - y1 * q, LAT - y0 * q)), 'far': l == 'day'})
     return out
 if __name__ == '__main__': print(len(PLACES), 'places,', len(OUT), 'of them outdoors')

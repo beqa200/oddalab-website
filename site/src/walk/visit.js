@@ -14,12 +14,14 @@ const ROOMS = { living: { at: [-19.35, 4.35], yaw: -88 }, kitchen: { at: [-17.6,
 // which room a point lies in; the first that fits
 const AREAS = [['terrace', -30, -5, 0, 0.1], ['living', -24.4, 0.1, -14.02, 7.05], ['kitchen', -24.4, 7.05, -13.3, 11.1], ['child', -14.02, 0.1, -10.57, 7.05], ['bedroom', -10.57, 0.1, -4, 5.13], ['hall', -13.4, 5.13, -4, 9]];
 const roomAt = (x, y) => AREAS.find(([, a, b, c, d]) => x >= a && x < c && y >= b && y < d)?.[0] || 'hall';
+// the light on thin curtains, by day and in the evening: where the sun is, and what colour the cloth takes
+const CLOTH = [{ sun: [-0.82, -0.57, 0], tone: [0.93, 0.85, 0.74] }, { sun: [-0.5, 0.87, 0], tone: [0.52, 0.42, 0.33] }];
 const WALK = 1.5, RUN = 2.6, TURN = 1.7;                                               // metres and radians in a second
 
 export async function createVisit(base, { onopen, onclose } = {}) {
   const dir = `${base}places/`, json = (f) => fetch(`${dir}${f}${__FILM__}`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }), [info, ground] = await Promise.all([json('places.json'), json('floor.json')]), floor = await createFloor(ground);
   const small = !matchMedia('(pointer: fine)').matches || Math.min(screen.width, screen.height) < 700, calm = matchMedia('(prefers-reduced-motion: reduce)'), eyes = info.eye;
-  // ASK: how many panoramas are asked for every spot; KEEP: how many stay unpacked. [name of the file, width and height of one of its four parts]
+  // ASK: how many panoramas are asked for every spot (and a few more when one stands still, which shows more of what stands behind something); KEEP: how many stay unpacked. [name of the file, width and height of one of its four parts]
   const ASK = small ? 3 : 4, KEEP = small ? 7 : 10, [PIC, TW, TH] = small ? ['s', 1024, 1536] : ['b', 1280, 1920], [BIG, BW, BH] = small ? ['b', 1280, 1920] : ['l', 2048, 3072], BIGS = small ? 1 : 2, fine = small ? '-s' : '';
   const names = Object.keys(info.at).filter((n) => info.light.day?.includes(n)), evenings = names.length && names.every((n) => info.light.evening?.includes(n)), lean = navigator.connection?.saveData;
 
@@ -35,7 +37,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   document.body.append(el);
   const $ = (s) => el.querySelector(s), canvas = $('canvas'), hint = $('.look__hint'), said = $('[role="status"]'), light = $('.look__light'), pad = $('.look__pad'), knob = pad.querySelector('i'), plan = $('.look__plan'), me = plan.querySelector('g');
   const V = { eye: [...ROOMS.living.at, eyes], vel: [0, 0], yaw: 0, pitch: -0.05, vy: 0, vp: 0, evening: false, path: null, face: null, still: 0, bob: 0, room: null, over: null, ring: [0, 0, 0], pad: [0, 0], scale: 1, peak: 1, tx: 1, ty: 1 };
-  const stage = await createStage(canvas, `${dir}home.mesh${__FILM__}`, info, { slots: small ? 5 : 6, smooth: !small || devicePixelRatio < 3 }), { gl } = stage;
+  const stage = await createStage(canvas, `${dir}home.mesh${__FILM__}`, info, { slots: small ? 6 : 8, smooth: !small || devicePixelRatio < 3 }), { gl } = stage;
 
   // ---- the panoramas: files are kept as they came; unpacked ones, which are large, only for the places nearby ----
   const files = new Map(), get = (p, priority = 'auto') => { if (!files.has(p)) files.set(p, fetch(dir + p + __FILM__, { priority }).then((r) => { if (!r.ok) throw new Error(p); return r.blob(); }).catch((e) => { files.delete(p); throw e; })); return files.get(p); };
@@ -49,7 +51,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   function load(n, e = V.evening) {
     const id = key(n, e); let p = pics.get(id); if (p) { pics.delete(id); pics.set(id, p); return p.load; } p = { id, n, e, done: 0, tex: null, at: [...info.at[n], eyes], near: info.near[n + fine], ev: info.ev?.[e ? 'evening' : 'day']?.[n] || 0 }; pics.set(id, p); let ok, no; const all = new Promise((a, b) => { ok = a; no = b; }); p.no = no; const here = () => pics.get(id) === p;
     parts(n, e).forEach((f, i) => get(f).then(unpack).then((b) => { if (!here()) return b.close(); p.tex ??= stage.texture(TW * 4, TH); send(p.tex, i * TW, b, here, () => { if (++p.done === 4) ok(); }); }).catch((x) => { if (here()) pics.delete(id); no(x); }));
-    p.load = Promise.all([all, map(n)]); p.load.then(() => { p.map = maps.get(n)?.tex; p.ready = true; wake(); }, () => {}); const held = new Set([...cast.map((c) => c.pic), ...want.map((m) => pics.get(key(m))), ...[...coming].map((k) => pics.get(k))]);      // coming: what a change of place waits for
+    p.load = Promise.all([all, map(n)]); p.load.then(() => { p.map = maps.get(n)?.tex; p.ready = true; wake(); }, () => {}); const held = new Set([...cast.map((c) => c.pic), ...outs, ...want.map((m) => pics.get(key(m))), ...[...coming].map((k) => pics.get(k))]);      // coming: what a change of place waits for
     for (const [old, q] of pics) { if (pics.size <= KEEP) break; if (old !== id && !held.has(q)) { stage.drop(q.tex); pics.delete(old); q.no(new Error('gone')); } } return p.load;
   }
   // the sharp pictures of the places next to where one stands still; their textures are used again and again
@@ -59,6 +61,14 @@ export async function createVisit(base, { onopen, onclose } = {}) {
     Object.assign(b, { id, n, e, done: 0, ready: false, leave: false }); const here = () => b.id === id;
     parts(n, e, BIG).forEach((f, i) => get(f).then((x) => (here() ? unpack(x) : null)).then((x) => { if (!x) return; if (!here()) return x.close(); b.tex ??= stage.texture(BW * 4, BH); send(b.tex, i * BW, x, here, () => { if (++b.done === 4) b.ready = true; }); }).catch(() => { if (here()) b.id = null; })); return b;
   }
+
+  // the town behind the windows: half a panorama from in front of the west windows, and half a one from in front of the south windows, without glass and railings. Both stay as long as the light does
+  let town = null; const [TPIC, UW, UH] = small || lean || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 ? ['b', 1280, 1920] : ['l', 2048, 3072];
+  async function views(e) {
+    if (!info.town || town?.e === e) return town; const mine = { e, of: Object.entries(info.town).map(([n, [x, y, from]]) => ({ n, at: [x, y, eyes], near: info.near[n + fine], from, tex: null })) };
+    await Promise.all(mine.of.map((p) => Promise.all([map(p.n), ...[0, 1].map((i) => get(`${p.n}-${e ? 'evening' : 'day'}/${TPIC}${i}.avif`).then(unpack).then((b) => new Promise((ok) => { p.tex ??= stage.texture(UW * 2, UH); send(p.tex, i * UW, b, () => true, ok); })))]).then(() => { p.map = maps.get(p.n).tex; }))); return mine;
+  }
+  const settle = (t) => { if (t === town) return; town?.of.forEach((p) => stage.drop(p.tex)); town = t; wake(); };
 
   // ---- which of them are asked ----
   let want = [], cast = [], coming = new Set(), seenFrom = [1e9, 0], order = [], outs = [null, null, 0];
@@ -72,15 +82,17 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   const far = {}, ready = (n, e = V.evening) => pics.get(key(n, e))?.ready;
   function choose(dt) {
     rank(); const on = beyond(order.slice(0, ASK - 1)), near = [...new Set([...order.slice(0, ASK), ...(on ? [on] : []), ...order.slice(ASK, KEEP - 3)])]; let asked = 0; for (const n of near) { const p = pics.get(key(n)); if (!p && asked < 2 && busy() < 3) { load(n); asked++; } else if (p) load(n); }
-    const now = order.filter((n) => ready(n)), next = now.slice(0, ASK - 1), on2 = on && ready(on) && !next.includes(on) ? on : now.find((n) => !next.includes(n)); want = on2 ? [...next, on2] : next; if (!want.length) return;
+    const rest = V.still > 0.25, now = order.filter((n) => ready(n)), next = [...now.slice(0, ASK - 1), ...(rest ? now.slice(ASK - 1, ASK + (small ? 0 : 1)).filter((n) => far[n] < 2.6) : [])], on2 = on && ready(on) && !next.includes(on) ? on : now.find((n) => !next.includes(n)); want = on2 ? [...next, on2] : next; if (!want.length) return;
     // a place comes in slowly and goes out slowly, so that nothing jumps where two of them differ a little
-    const first = !cast.length, rest = V.still > 0.25, step = dt / 0.3; if (rest && !V.fade) want.slice(0, BIGS).forEach((n) => sharpen(n));
+    const first = !cast.length, step = dt / 0.3; if (rest && !V.fade) want.slice(0, BIGS).forEach((n) => sharpen(n));
     for (const n of want) { const p = pics.get(key(n)), b = bigs.find((x) => x.id === p.id && x.ready && !x.leave); for (const q of b ? [b, null] : [null]) if ((q || !b) && !cast.some((c) => c.pic === p && c.big === q) && cast.length < stage.N) cast.push({ pic: p, big: q, on: first ? 1 : 0, tex: q ? q.tex : p.tex, map: p.map, at: p.at, near: p.near }); }
     for (const c of cast) { const b = bigs.find((x) => x.id === c.pic.id && x.ready && !x.leave), on = want.includes(c.pic.n) && c.pic.e === V.evening && (c.big ? c.big === b : !(b && cast.some((d) => d.big === b && d.on > 0.99))); c.up = on; c.on = clamp(c.on + (on ? step : -step)); } cast = cast.filter((c) => c.on > 0 || c.up);
     if (cast.length >= stage.N && want.some((n) => !cast.some((c) => c.pic.n === n))) { const last = cast.filter((c) => !c.up).sort((a, b) => a.on - b.on)[0]; if (last) cast.splice(cast.indexOf(last), 1); }
     // the town behind the windows: from the nearest place outdoors
     const open = (info.out || names).filter((n) => ready(n)).sort((a, b) => far[a] - far[b]), o = pics.get(key(open[0] || want[0])); if (!outs[0] || !outs[0].tex || outs[0].e !== V.evening || !pics.has(outs[0].id)) outs = [o, o, 0]; else if (outs[1] !== outs[0]) { outs[2] = Math.min(1, outs[2] + step); if (outs[2] === 1) outs = [outs[1], outs[1], 0]; } else if (o !== outs[0]) outs = [outs[0], o, 0];
   }
+  // the eye gets used to the light of a room as one comes into it
+  function adapt(dt) { const U = info.used?.[V.evening ? 'evening' : 'day']; if (!U) return; const to = [0, 0, 0, 0]; let sum = 0; for (const n of order) { if (!U[n]) continue; const w = Math.exp(-((far[n] / 1.3) ** 2)) + 1e-6; sum += w; for (let i = 0; i < 4; i++) to[i] += U[n][i] * w; } const k = V.used ? 1 - Math.exp(-dt * 2.4) : 1; V.used ??= [1, 1, 1, 0]; V.far = 0; for (let i = 0; i < 4; i++) { const d = to[i] / sum - V.used[i]; V.used[i] += d * k; V.far = Math.max(V.far, Math.abs(d)); } }
   const busy = () => [...pics.values()].filter((p) => !p.ready).length;
   // everything round the visitor comes over the line beforehand, the nearest first, while nothing else has to
   let fetching = false; async function ahead() { if (fetching || lean) return; fetching = true; const mine = V.evening; for (const n of [...order]) { if (el.hidden || V.evening !== mine) break; if (small && far[n] > 7) continue; await pause(60); while (busy()) await pause(150); await Promise.all([...parts(n, mine), `${n}${fine}.webp`].map((f) => get(f, 'low').catch(() => {}))); } fetching = false; if (V.evening !== mine && !el.hidden) ahead(); }
@@ -105,14 +117,14 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   function frame(now) {
     raf = 0; const gone = now - last, dt = Math.min(0.05, gone / 1000 || 0.016); last = now; if (el.hidden && !V.held) { while (queue.length) feed(1e9); return; }
     const moving = move(dt); V.still = moving || drag?.on ? 0 : V.still + dt; if (queue.length) { let n = V.still > 0.1 ? 4 : 1; while (n-- && queue.length) feed(Math.ceil(1.1e6 / queue[0].b.width)); }
-    size(); const most = info.lat - Math.atan(V.ty) - 0.01; V.pitch = clamp(V.pitch + V.vp * dt, -most, most); choose(dt); V.peak += ((V.still > 0.15 ? 3 : 1) - V.peak) * Math.min(1, dt * 5);
+    size(); const most = info.lat - Math.atan(V.ty) - 0.01; V.pitch = clamp(V.pitch + V.vp * dt, -most, most); choose(dt); adapt(dt); V.peak += ((V.still > 0.15 ? 3 : 1) - V.peak) * Math.min(1, dt * 5);
     if (V.hover && V.still > 0.05 && !drag) { V.over = point(...V.hover)?.floor || null; canvas.classList.toggle('is-way', !!V.over); V.hover = null; } const o = V.goal || (V.still > 0.05 || V.path ? V.over : null), a = V.ring; if (o) { a[0] = o[0]; a[1] = o[1]; } a[2] += ((o ? 0.75 : 0) - a[2]) * Math.min(1, dt * 10); if (a[2] < 0.01) a[2] = 0;
     draw(now); me.setAttribute('transform', `translate(${V.eye[0].toFixed(2)} ${(-V.eye[1]).toFixed(2)}) rotate(${(V.yaw / D).toFixed(1)})`); place(roomAt(V.eye[0], V.eye[1])); if (moving) watch(gone);
-    if (moving || V.fade || drag?.on || queue.length || V.still < 0.9 || cast.some((c) => c.on < 1 || !c.up) || outs[1] !== outs[0] || (a[2] > 0 && a[2] < 0.74) || V.hover || busy()) wake();
+    if (moving || V.fade || drag?.on || queue.length || V.still < 0.9 || cast.some((c) => c.on < 1 || !c.up) || outs[1] !== outs[0] || V.far > 0.004 || (a[2] > 0 && a[2] < 0.74) || V.hover || busy()) wake();
   }
   function draw(now = performance.now()) {
     if (!cast.length || !outs[0]?.tex) return; const to = cast.reduce((s, c) => s + c.pic.ev * c.on, 0) / (cast.reduce((s, c) => s + c.on, 0) || 1), g = (p) => 2 ** ((to - p.ev) / 2.2); for (const c of cast) c.g = g(c.pic); const [a, b, k] = outs, view = { eye: V.eye, yaw: V.yaw, pitch: V.pitch, tx: V.tx, ty: V.ty };
-    stage.draw(view, [...cast].sort((x, y) => y.on - x.on), [{ ...a, g: g(a) }, { ...b, g: g(b) }, k], { ring: V.ring, peak: V.peak, crisp: V.still > 0.15, dbg: V.dbg || 0 }); if (V.fade) { const k = clamp((now - V.fade) / (calm.matches ? 260 : 900)); stage.over(1 - k * k * (3 - 2 * k)); if (k === 1) { V.fade = 0; if (V.wish) { const w = V.wish; V.wish = null; jump(...w); } } }
+    stage.draw(view, [...cast].sort((x, y) => y.on - x.on), [{ ...a, g: g(a) }, { ...b, g: g(b) }, k], { ring: V.ring, peak: V.peak, crisp: V.still > 0.15, used: V.used, town: town?.e === V.evening ? { of: town.of, on: clamp((V.eye[1] + 0.15) / 0.5), g: g({ ev: 0 }) } : null, cloth: CLOTH[V.evening ? 1 : 0], dbg: V.dbg || 0 }); if (V.fade) { const k = clamp((now - V.fade) / (calm.matches ? 260 : 900)); stage.over(1 - k * k * (3 - 2 * k)); if (k === 1) { V.fade = 0; if (V.wish) { const w = V.wish; V.wish = null; jump(...w); } } }
   }
   // If the machine cannot keep up, the picture gives way before the movement does, but only when that helps: a screen that is drawn 30 times a second looks slow too
   function watch(gap) { if (settled || gap > 200) return; sum += gap; if (++count < 40) return; const mean = sum / count; sum = count = 0; if (before && mean > before * 0.85) { V.scale = Math.min(1, V.scale / 0.8); settled = true; return; } before = 0; if (mean > 25 && V.scale > 0.55) { before = mean; V.scale *= 0.8; } }
@@ -131,9 +143,9 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   }
   // somewhere else, or another light, at once: the picture of before fades away over the new one
   async function jump(to, evening, face = null) {
-    const e = [...to, eyes], at = V.eye, was = V.evening; if (V.coming || V.fade) { V.wish = [to, evening, face]; return; } V.coming = true; try { const away = Object.fromEntries(names.map((n) => [n, Math.hypot(info.at[n][0] - to[0], info.at[n][1] - to[1]) + (floor.sees(to, info.at[n]) ? 0 : 2.2)])), near = [...names].sort((a, b) => away[a] - away[b]); const L = near.slice(0, ASK), o = [...(info.out || [])].sort((a, b) => near.indexOf(a) - near.indexOf(b))[0]; if (o && !L.includes(o)) L.push(o); coming = new Set(L.map((n) => key(n, evening))); await Promise.all(L.map((n) => load(n, evening))); } catch { V.coming = false; return; } finally { coming = new Set(); }
+    const e = [...to, eyes], at = V.eye, was = V.evening; let sky = town; if (V.coming || V.fade) { V.wish = [to, evening, face]; return; } V.coming = true; try { const away = Object.fromEntries(names.map((n) => [n, Math.hypot(info.at[n][0] - to[0], info.at[n][1] - to[1]) + (floor.sees(to, info.at[n]) ? 0 : 2.2)])), near = [...names].sort((a, b) => away[a] - away[b]); const L = near.slice(0, ASK), o = [...(info.out || [])].sort((a, b) => near.indexOf(a) - near.indexOf(b))[0]; if (o && !L.includes(o)) L.push(o); coming = new Set(L.map((n) => key(n, evening))); [sky] = await Promise.all([views(evening), ...L.map((n) => load(n, evening))]); } catch { V.coming = false; return; } finally { coming = new Set(); }
     V.coming = false; if (V.wish || el.hidden) { const w = V.wish; V.wish = null; if (w && !el.hidden) jump(...w); return; } draw();      // in the meantime the visitor has thought of another place: then there at once
-    stage.hold(); V.fade = performance.now(); V.path = V.goal = null; V.vel = [0, 0]; if (to[0] !== at[0] || to[1] !== at[1]) V.eye = e; V.evening = evening; if (face !== null) V.yaw = face; cast = []; want = []; outs = [null, null, 0]; order = []; seenFrom = [1e9, 0]; if (was !== evening) { words(); ahead(); } wake();
+    stage.hold(); V.fade = performance.now(); V.path = V.goal = null; V.vel = [0, 0]; if (to[0] !== at[0] || to[1] !== at[1]) V.eye = e; V.evening = evening; settle(sky); V.used = undefined; if (face !== null) V.yaw = face; cast = []; want = []; outs = [null, null, 0]; order = []; seenFrom = [1e9, 0]; if (was !== evening) { words(); ahead(); } wake();
   }
 
   // ---- words, and where one is ----
@@ -173,7 +185,7 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   let from = null;
   async function start(room = 'living', evening = false) {
     const r = ROOMS[room] || ROOMS.living; Object.assign(V, { evening: evening && evenings, yaw: r.yaw * D, pitch: -0.05, vy: 0, vp: 0, eye: [...r.at, eyes], vel: [0, 0], path: null, goal: null, face: null, still: 0, fade: 0, room: null, over: null, hover: null, pad: [0, 0] }); cast = []; want = []; outs = [null, null, 0]; order = []; seenFrom = [1e9, 0]; rank();
-    await Promise.all(order.slice(0, 2).map((n) => load(n))); from = document.activeElement;
+    const [sky] = await Promise.all([views(V.evening), ...order.slice(0, 2).map((n) => load(n))]); settle(sky); from = document.activeElement;
     words(); hint.classList.remove('is-gone'); el.hidden = false; void el.offsetWidth; el.classList.add('is-in'); for (const x of document.body.children) if (x !== el && x.tagName !== 'SCRIPT') x.inert = true; document.documentElement.classList.add('is-looking'); onopen?.(); canvas.focus({ preventScroll: true }); if (!history.state?.visit) history.pushState({ visit: true }, ''); last = performance.now(); wake(); ahead();
   }
   // the cross, Escape and the back button of the browser all lead back to the same place on the page
@@ -181,6 +193,6 @@ export async function createVisit(base, { onopen, onclose } = {}) {
   function shut() { held.clear(); show(); V.path = V.goal = null; V.vel = [0, 0]; el.classList.remove('is-in'); for (const x of document.body.children) x.inert = false; document.documentElement.classList.remove('is-looking'); onclose?.(); from?.focus({ preventScroll: true }); setTimeout(() => { el.hidden = true; }, 420); }
   addEventListener('resize', wake);
   // for checks: stand at any point and look any way, with all that belongs to it there
-  async function stand(x, y, yaw = V.yaw, pitch = -0.05, { evening = V.evening, without = [] } = {}) { V.evening = evening; V.eye = [x, y, eyes]; V.vel = [0, 0]; V.path = V.goal = null; V.yaw = yaw; V.pitch = pitch; order = []; seenFrom = [1e9, 0]; cast = []; want = []; outs = [null, null, 0]; rank(); order = order.filter((n) => !without.includes(n)); await Promise.all([...order.slice(0, ASK), (info.out || [])[0]].filter(Boolean).map((n) => load(n))); wake(); }
+  async function stand(x, y, yaw = V.yaw, pitch = -0.05, { evening = V.evening, without = [] } = {}) { V.evening = evening; V.eye = [x, y, eyes]; V.vel = [0, 0]; V.path = V.goal = null; V.yaw = yaw; V.pitch = pitch; order = []; seenFrom = [1e9, 0]; cast = []; want = []; outs = [null, null, 0]; rank(); order = order.filter((n) => !without.includes(n)); const L = order.slice(0, ASK); coming = new Set(L.map((n) => key(n))); const [sky] = await Promise.all([views(evening), ...L.map((n) => load(n))]); coming = new Set(); settle(sky); wake(); }
   return { start, close, walk, jump, stand, wake, V, info, floor, stage, draw, point, lead, get cast() { return cast; }, get want() { return want; }, get queue() { return queue; }, bigs, pics, busy, ROOMS, roomAt };
 }

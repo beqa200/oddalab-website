@@ -4,11 +4,11 @@ The order: which share of the pictures comes when. "wide 0/4" is every fourth pi
 "wide rest" is what the list "rest" names, spread over all machines: what a run that ended too early left over, or what has to be done again.
 A set can also be a few single pictures to look at: {"kind": "still" | "stilltall", "steps": [0, 5.2], "size": ..., "spp": ...}, then without shares.
 now.json says which of the two is rendered: film.json, or walk.json, the places to walk to (stands.py) and the single pictures of the page (singles.py): {"tag", "jobs", "build": parts of the
-scene, "width": of a place all round, "spp", "single": samples for the single pictures, "stage": pictures of a stage}"""
+scene, "width": of a place all round, "spp", "single": samples for the single pictures, "stage": pictures of a stage, "rest": only these pictures, "mended": {thing of stands.MENDED: places that see it}}"""
 import sys, os, json; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); S = json.load(open(f"{HERE}/{json.load(open(HERE + '/now.json'))['what']}")); sets = {s['kind']: s for s in S.get('sets', [])}
 if len(sys.argv) == 1: print('parts=' + json.dumps([f'{i:02d}' for i in range(S['jobs'])])); print('tag=' + S['tag'])
 elif 'width' in S:
-    import stands, singles; i = int(sys.argv[1]); os.makedirs(sys.argv[2], exist_ok=True); P = stands.pictures(S['width'], S['spp']); day = [f for f in P if '-day' in f['name']]; L = (day + singles.pictures(S['single']) + [f for f in P if f not in day])[i::S['jobs']]; n = S['stage']
+    import stands, singles; i = int(sys.argv[1]); os.makedirs(sys.argv[2], exist_ok=True); P = stands.pictures(S['width'], S['spp']); day = [f for f in P if '-day' in f['name']]; L = (day + singles.pictures(S['single']) + [f for f in P if f not in day]); L = ([f for f in L if f['name'] in S['rest']] if 'rest' in S else L) + [f for w, R in S.get('mended', {}).items() for f in stands.parts(w, R, S['width'], S['spp'])]; L = L[i::S['jobs']]; n = S['stage']
     for k in range(0, len(L), n): json.dump(L[k:k + n], open(f'{sys.argv[2]}/{k // n:02d}-walk.json', 'w')); print(*(f['name'] for f in L[k:k + n]))
 else:
     import flight; i = int(sys.argv[1]); os.makedirs(sys.argv[2], exist_ok=True); A = {}
