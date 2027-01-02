@@ -22,24 +22,27 @@ def lay(a, b, x, y, soft):
 def far(p):
     import OpenEXR
     with OpenEXR.File(p) as f: return next(np.asarray(c.pixels, 'f4').reshape(c.pixels.shape[:2]) for part in f.parts for k, c in part.channels.items() if 'Depth' in k)
+def grown(a):
+    import look; src, out, p = a; clean = lambda a: np.minimum(np.nan_to_num(a, nan=0, posinf=9e4), 9e4)
+    n = os.path.basename(p).split('.')[0]; r, l = n.rsplit('-', 1); half = r in stands.TOWN; P = [f'{src}/{n}.{i}.exr' for i in range(2 if half else SLICES)]
+    if not half and r not in stands.PLACES: return
+    if not all(map(os.path.exists, P)): return print(n, 'is not complete')
+    if os.path.exists(f'{out}/{n}.jpg') and os.path.getmtime(f'{out}/{n}.jpg') > max(map(os.path.getmtime, glob.glob(f'{src}/{n}.*.exr'))): return   # nothing new for this place
+    A = [look.post.read(q) for q in P]; f = json.load(open(P[0][:-4] + '.json')); f['look_'] = {**f['look_'], **stands.looks(l)}; I = [join([clean(a[i]) for a in A], OVER, not half) for i in range(3)]; W = I[0].shape[1] * (2 if half else 1)
+    M = [(w, f'{src}/{n}.{w}.exr') for w in stands.MENDED if os.path.exists(f'{src}/{n}.{w}.exr')]
+    for w, q in M: x, y = stands.part(r, w, W)[:2]; [lay(a, clean(b), x, y, 16) for a, b in zip(I, look.post.read(q))]
+    if half: lo = (stands.TOWN[r][1] / SLICES * 2 - 1) * math.pi; lon, pad = (lo, lo + math.pi), 0
+    else: e = PAD / W * 2 * math.pi; lon, pad = (-math.pi - e, math.pi + e), PAD; I = [wrapped(a) for a in I]
+    x = look.develop(*I, dict(f, lon=lon, lat=(-LAT, LAT)), None, None, **f['look_']); x = x[:, pad:x.shape[1] - pad]
+    x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; cv2.imwrite(f'{out}/{n}.jpg', (x[..., ::-1].clip(0, 1) * 255 + .5).astype('u1'), [cv2.IMWRITE_JPEG_QUALITY, 97, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
+    if os.path.exists(P[0][:-4] + '.far'):
+        D = [np.minimum(far(q[:-4] + '.far'), 9e3) for q in P]; k = D[0].shape[0] / I[0].shape[0]; o = int(OVER * k); z = np.concatenate([a[:, o:-o] for a in D], 1)
+        for w, q in M: x, y = (int(v * k) for v in stands.part(r, w, W)[:2]); b = far(q[:-4] + '.far'); z[y:y + b.shape[0], x:x + b.shape[1]] = b
+        np.savez_compressed(f"{out}/{r}.npz", z=z.astype("f2"))
+    print(n, W, *(w for w, _ in M), flush=True)
 def develop(src, out):
-    import look; os.makedirs(out, exist_ok=True); clean = lambda a: np.minimum(np.nan_to_num(a, nan=0, posinf=9e4), 9e4)
-    for p in sorted(glob.glob(f'{src}/*.0.exr')):
-        n = os.path.basename(p).split('.')[0]; r, l = n.rsplit('-', 1); half = r in stands.TOWN; P = [f'{src}/{n}.{i}.exr' for i in range(2 if half else SLICES)]
-        if not half and r not in stands.PLACES: continue
-        if not all(map(os.path.exists, P)): print(n, 'is not complete'); continue
-        A = [look.post.read(q) for q in P]; f = json.load(open(P[0][:-4] + '.json')); f['look_'] = {**f['look_'], **stands.looks(l)}; I = [join([clean(a[i]) for a in A], OVER, not half) for i in range(3)]; W = I[0].shape[1] * (2 if half else 1)
-        M = [(w, f'{src}/{n}.{w}.exr') for w in stands.MENDED if os.path.exists(f'{src}/{n}.{w}.exr')]
-        for w, q in M: x, y = stands.part(r, w, W)[:2]; [lay(a, clean(b), x, y, 16) for a, b in zip(I, look.post.read(q))]
-        if half: lo = (stands.TOWN[r][1] / SLICES * 2 - 1) * math.pi; lon, pad = (lo, lo + math.pi), 0
-        else: e = PAD / W * 2 * math.pi; lon, pad = (-math.pi - e, math.pi + e), PAD; I = [wrapped(a) for a in I]
-        x = look.develop(*I, dict(f, lon=lon, lat=(-LAT, LAT)), None, None, **f['look_']); x = x[:, pad:x.shape[1] - pad]
-        x = x + (np.random.default_rng(3).random(x.shape[:2] + (1,), 'f4') - .5) / 255; cv2.imwrite(f'{out}/{n}.jpg', (x[..., ::-1].clip(0, 1) * 255 + .5).astype('u1'), [cv2.IMWRITE_JPEG_QUALITY, 97, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
-        if os.path.exists(P[0][:-4] + '.far'):
-            D = [np.minimum(far(q[:-4] + '.far'), 9e3) for q in P]; k = D[0].shape[0] / I[0].shape[0]; o = int(OVER * k); z = np.concatenate([a[:, o:-o] for a in D], 1)
-            for w, q in M: x, y = (int(v * k) for v in stands.part(r, w, W)[:2]); b = far(q[:-4] + '.far'); z[y:y + b.shape[0], x:x + b.shape[1]] = b
-            np.savez_compressed(f"{out}/{r}.npz", z=z.astype("f2"))
-        print(n, W, *(w for w, _ in M), flush=True)
+    os.makedirs(out, exist_ok=True)
+    with ProcessPoolExecutor(2) as ex: list(ex.map(grown, [(src, out, p) for p in sorted(glob.glob(f'{src}/*.0.exr'))]))
 AIM = dict(day=.46, evening=0)                                                       # how bright a room should look, 0 to 1, when the eye has got used to it
 def used(a):
     """What the eye does in a room that is darker and warmer than the ones beside it: [red, green, blue, how much the dark and the middle are lifted]."""
@@ -53,7 +56,7 @@ def tiles(a):
         x = im if W == z[0] * 4 else im.resize((z[0] * m, z[1]), Image.LANCZOS)
         for t in range(m):
             f = f'{d}/{k}{t}.avif'                                                   # what is newer than its picture can stay, so that the places can be packed as they come
-            if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(p): x.crop((t * z[0], 0, (t + 1) * z[0], z[1])).save(f, quality=q, speed=6, subsampling='4:2:0')
+            if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(p): x.crop((t * z[0], 0, (t + 1) * z[0], z[1])).save(f + '.part', 'AVIF', quality=q, speed=6, subsampling='4:2:0'), os.replace(f + '.part', f)   # never half a file under the real name
             size[k] = size.get(k, 0) + os.path.getsize(f)
     return n, size
 def distances(a):

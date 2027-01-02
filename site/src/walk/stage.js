@@ -19,17 +19,22 @@ vec3 pic(sampler2D s,vec2 u){if(crisp==0)return textureLod(s,u,0.).rgb;
 float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5;}
 `;
 const VS = `#version 300 es
-in vec3 a;in float b;uniform vec3 lo,E;uniform float size;uniform mat4 VP;out vec3 X;flat out int kind;out float face;void main(){kind=int(b+.5);face=(b-256.)/1023.-.5;X=lo+a*size;gl_Position=VP*vec4(X-E,1);}`;
+in vec3 a;in float b;uniform vec3 lo,E;uniform float size;uniform mat4 VP;out vec3 X;flat out int kind;out float face;invariant gl_Position;void main(){kind=int(b+.5);face=(b-256.)/1023.-.5;X=lo+a*size;gl_Position=VP*vec4(X-E,1);}`;
 const FS = (N) => COMMON + `in vec3 X;flat in int kind;out vec4 o;uniform vec3 E;uniform vec4 C[${N}],G[${N}],ring,Z[24];uniform float peak,fl,px;uniform int dbg;
 ${Array.from({ length: N }, (_, i) => `uniform sampler2D c${i},d${i};`).join('')}
 // what the panorama at C says about the point X: its colour, and how far it can be trusted
 void ask(sampler2D c,sampler2D d,vec4 C,vec4 G,vec3 n,vec3 e,float le,inout vec4 S,inout vec4 B,inout float sure){
   if(G.x<=0.)return;vec3 v=X-C.xyz;float l=length(v);vec3 r=v/l;vec2 u=at(r);if(u.y<.002||u.y>.998)return;
   float w=inv(d,C.w,u),z=1./max(w,1e-4),f=abs(dot(n,r)),tol=.018+l*.0042/max(f,.06),off=abs(z-l);vec2 q=1.6/vec2(textureSize(d,0));
-  float n0=inv(d,C.w,u+vec2(q.x,0)),n1=inv(d,C.w,u-vec2(q.x,0)),n2=inv(d,C.w,u+vec2(0,q.y)),n3=inv(d,C.w,u-vec2(0,q.y)),near=max(max(n0,n1),max(n2,n3));
-  float see=1.-smoothstep(tol,2.2*tol,off),rim=near*l>1.+2.5*tol/l?.12:1.;        // beside the outline of something nearer the picture may already show that
+  float see=1.-smoothstep(tol,2.2*tol,off);
+  // beside the outline of something nearer the picture may already show that
+  float n0=inv(d,C.w,u+vec2(q.x,0)),n1=inv(d,C.w,u-vec2(q.x,0)),n2=inv(d,C.w,u+vec2(0,q.y)),n3=inv(d,C.w,u-vec2(0,q.y)),near=max(max(n0,n1),max(n2,n3)),rim=near*l>1.+2.5*tol/l?.12:1.;
   float pen=acos(clamp(dot(r,e),-1.,1.))+.16*max(0.,l/le-1.)+.10*max(0.,.35-f)+.012,p=1./(pen*pen),t=see*rim*G.x;vec3 k=pic(c,u)*G.y;
-  sure+=t*p;S+=vec4(k,1)*t*pow(p,peak);B+=vec4(k,1)*G.x*(z>l?1.:.15)*exp(-min(off,4.)*2.)*(p*1e-5+1e-4);}
+  sure+=t;S+=vec4(k,1)*t*pow(p,peak);B+=vec4(k,1)*G.x*mix(.15,1.,smoothstep(-tol,0.,z-l))*exp(-min(off,4.)*2.)*(p*1e-5+1e-4);}
+// what no panorama sees, such as the wall behind a lamp: the colour of the nearest spots of the same flat surface that one of them does see
+void fill(sampler2D c,sampler2D d,vec4 C,vec4 G,vec3 a,vec3 b,inout vec4 F){
+  if(G.x<=0.)return;for(int i=0;i<30;i++){float R=.03*exp2(float(i/6)*.95),h=(float(i%6)+.37*float(i/6))*1.0471976;vec3 v=X+R*(a*cos(h)+b*sin(h))-C.xyz;float l=length(v);vec2 u=at(v/l);if(u.y<.002||u.y>.998)continue;
+  float t=G.x*(1.-smoothstep(.018,.05,abs(1./max(inv(d,C.w,u),1e-4)-l)))/(R*R*R*(1.+l));if(t>0.)F+=vec4(textureLod(c,u,0.).rgb*G.y,1)*t;}}
 // the ball of a lamp looks the same from everywhere: bright in the middle, darker at its rim. So the point p of its disc (-1 to 1) is taken from the same point of the disc that a panorama saw
 void orb(sampler2D c,sampler2D d,vec4 C,vec4 G,vec4 b,vec2 p,vec3 e,float le,inout vec4 S){
   if(G.x<=0.)return;vec3 w=b.xyz-C.xyz;float l=length(w);w/=l;vec3 u=normalize(cross(w,vec3(0,0,1))),v=cross(u,w),r=normalize(w+(u*p.x+v*p.y)*b.w/sqrt(l*l-b.w*b.w));vec2 q=at(r);if(q.y<.002||q.y>.998)return;
@@ -38,7 +43,9 @@ void main(){vec3 n=normalize(cross(dFdx(X),dFdy(X))),e=X-E;float le=length(e),su
   if(kind>0&&kind<255){vec4 b=Z[kind-1];vec3 w=b.xyz-E;float l=length(w);w/=l;vec3 u=normalize(cross(w,vec3(0,0,1))),v=cross(u,w);vec2 p=vec2(dot(e,u),dot(e,v))/dot(e,w)*sqrt(l*l-b.w*b.w)/b.w*.96;p*=min(1.,.96/max(length(p),1e-3));
 ${Array.from({ length: N }, (_, i) => `orb(c${i},d${i},C[${i}],G[${i}],b,p,w,l,S);`).join('')}c=S.rgb/max(S.a,1e-20);}
   else{${Array.from({ length: N }, (_, i) => `ask(c${i},d${i},C[${i}],G[${i}],n,e,le,S,B,sure);`).join('')}
-  float k=smoothstep(0.,30.,sure);vec3 a=S.rgb/max(S.a,1e-20),b=B.rgb/max(B.a,1e-12);c=mix(b,a,k);if(dbg==1)c=mix(vec3(1,0,1),a,k);}c=eyed(c);
+  float k=smoothstep(0.,.1,sure);vec3 a=S.rgb/max(S.a,1e-20),b=B.rgb/max(B.a,1e-12);
+  if(k<1.){vec4 F=vec4(0);vec3 u=normalize(cross(n,abs(n.z)<.8?vec3(0,0,1):vec3(1,0,0))),v=cross(n,u);${Array.from({ length: N }, (_, i) => `fill(c${i},d${i},C[${i}],G[${i}],u,v,F);`).join('')}b=mix(b,F.rgb/max(F.a,1e-9),smoothstep(0.,1.,F.a));}
+  c=mix(b,a,k);if(dbg==1)c=mix(vec3(1,0,1),a,k);}c=eyed(c);
   // the ring on the floor where a click leads; as soft as a pixel is large there
   if(ring.z>0.&&abs(X.z-fl)<.03&&abs(n.z)>.8){vec2 b=X.xy-ring.xy;float d=length(b),l=le/max(E.z-fl,.1),h=dot(b,normalize(e.xy))/max(d,1e-3),s=.8*px*le*sqrt(1.+h*h*(l*l-1.));c=mix(c,vec3(.97,.94,.90),ring.z*(smoothstep(s,-s,abs(d-.24)-max(.011,.45*s))+.16*smoothstep(s,-s,d-.24)+.8*smoothstep(s,-s,d-.045)));}
   o=vec4(c+grain(gl_FragCoord.xy)*.01,1);}`;
@@ -85,6 +92,8 @@ export async function createStage(canvas, url, info, { slots: N = 6, smooth = tr
   // view: eye, yaw, pitch, tx, ty. slots: [{ at, near, tex, map, on, g }], out: [a, b, how much of b], town: { of: [west, south], on: how much of them, g }
   function draw(view, slots, out, { ring = [0, 0, 0], peak = 1, crisp = false, used = [1, 1, 1, 0], town = null, cloth = null, dbg = 0 } = {}) {
     keep = view; const R = turned(view), { tx, ty, eye } = view, w = canvas.width, hh = canvas.height; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, hh); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    // first only how far away everything is, so that the colour is worked out once for a point of the picture and not for what lies behind it
+    gl.colorMask(false, false, false, false); gl.useProgram(Q.p); gl.uniformMatrix4fv(Q.u('VP'), false, matrix(R, tx, ty)); shape(Q, eye); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
     gl.useProgram(A.p); gl.uniform1f(A.u('lat'), info.lat); gl.uniform1i(A.u('crisp'), crisp ? 1 : 0); gl.uniform4fv(A.u('used'), used); gl.uniform1i(A.u('dbg'), dbg); gl.uniform1f(A.u('peak'), peak); gl.uniform1f(A.u('fl'), info.floor); gl.uniform1f(A.u('px'), 2 * ty / hh); gl.uniform4f(A.u('ring'), ring[0], ring[1], ring[2], 0); gl.uniformMatrix4fv(A.u('VP'), false, matrix(R, tx, ty));
     const C = new Float32Array(N * 4), G = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const s = slots[i] || slots[0]; bind(i * 2, s.tex); bind(i * 2 + 1, s.map); gl.uniform1i(A.u(`c${i}`), i * 2); gl.uniform1i(A.u(`d${i}`), i * 2 + 1); C.set([...s.at, s.near], i * 4); if (slots[i]) G.set([s.on, s.g, 0, 0], i * 4); } gl.uniform4fv(A.u('C'), C); gl.uniform4fv(A.u('G'), G); if (h.balls?.length) gl.uniform4fv(A.u('Z'), h.balls.flat()); shape(A, eye);
     // the town last, only where nothing else is
