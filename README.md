@@ -63,6 +63,10 @@ whatever the scene holds.
   (`floor.js`: sliding along walls, the way round the furniture). There are 54 panoramas, at sunset and at night, each with a map of how
   far away everything in it is. `stage.js` colours every point of the shape from the nearest panoramas that see it, so the light is the
   rendered one from every spot. Where one stands still a sharper picture (8,192 pixels all the way round, 5,120 on a phone) takes its place.
+  The town behind the windows has two half panoramas of its own, taken in front of them. The balls of the lamps are drawn as true balls,
+  and thin curtains as cloth one sees through. The eye gets used to a darker room as one comes into it (`used` in `places.json`).
+- **Mending the rooms later.** When something small changes in a room, put its box into `MENDED` in `stands.py` and name the places that
+  see it in `walk.json` (`mended`): then only that part of each panorama is rendered again, and `stands_pack.py` lays it over the old one.
 - **Less motion.** With `prefers-reduced-motion`, data saving, or without WebGL 2, the film stands still: one picture for each
   caption, from `site/public/flight/still`. Without scripts everything can still be read.
 - **Versions.** Files keep their names and every address carries the mark of its version (`vite.config.js`), so that right after

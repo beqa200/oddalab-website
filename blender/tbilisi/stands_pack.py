@@ -73,7 +73,7 @@ def pack(src, out, shape=''):
     with ProcessPoolExecutor(4) as ex:
         for q in ex.map(distances, [(f'{src}/{r}.npz', out) for r in (*stands.PLACES, *stands.TOWN) if os.path.exists(f'{src}/{r}.npz')]): info['near'].update(q)
         for p, q in zip(J, ex.map(used, [(p, p[:-4].rsplit('-', 1)[1]) for p in J])): r, l = os.path.basename(p)[:-4].rsplit('-', 1); info['used'].setdefault(l, {})[r] = q
-        for n, size in ex.map(tiles, [(p, out) for p in J]): r, l = n.rsplit('-', 1); info['light'].setdefault(l, []).append(r); 'l' in size and info['large'].append(n); print(n, {k: v // 1000 for k, v in size.items()}, 'kB', flush=True)
+        for n, size in ex.map(tiles, [(p, out) for p in J]): r, l = n.rsplit('-', 1); r in stands.PLACES and (info['light'].setdefault(l, []).append(r), 'l' in size and info['large'].append(n)); print(n, {k: v // 1000 for k, v in size.items()}, 'kB', flush=True)
     if shape: [shutil.copyfile(f'{shape}/{f}', f'{out}/{f}') for f in ('home.mesh', 'floor.json')]
     json.dump(info, open(f'{out}/places.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in info['light'].items()}, sum(os.path.getsize(p) for p in glob.glob(f'{out}/**/*.*', recursive=True)) // 1000000, 'MB')
 def maps(src, out):
